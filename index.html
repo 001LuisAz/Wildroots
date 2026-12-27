@@ -792,6 +792,7 @@ class Figure {
       case 'sit': this.sit(); la.rotation.x = -0.7; ra.rotation.x = -0.7 + Math.max(0, s(t * 1.7)) * -0.6; this.head.rotation.y = s(t * 0.7) * 0.4; break;
       case 'talk': ra.rotation.x = -0.5 - Math.max(0, s(t * 3)) * 0.8; ra.rotation.z = 0.3; la.rotation.x = -Math.max(0, s(t * 2 + 2)) * 0.6; this.head.rotation.x = s(t * 4) * 0.08; break;
       case 'argue': ra.rotation.x = -1.6 + s(t * 9) * 0.5; la.rotation.x = -1.6 - s(t * 9) * 0.5; this.head.rotation.y = s(t * 10) * 0.2; break;
+      case 'couple': this.body.position.y = Math.abs(s(t * 4)) * 0.14; la.rotation.x = -1.35; ra.rotation.x = -1.35; la.rotation.z = -0.15; ra.rotation.z = 0.15; ll.rotation.x = s(t * 4) * 0.35; rl.rotation.x = -s(t * 4) * 0.35; this.head.rotation.z = s(t * 2) * 0.12; break;
       case 'dance': this.body.position.y = Math.abs(s(t * 6)) * 0.3; this.body.rotation.y = s(t * 1.5) * 2; la.rotation.z = -2.2 + s(t * 6) * 0.5; ra.rotation.z = 2.2 + s(t * 6) * 0.5; ll.rotation.x = s(t * 6) * 0.4; rl.rotation.x = -s(t * 6) * 0.4; break;
       case 'stars': this.sit(); this.head.rotation.x = -0.6; this.torso.rotation.x = -0.3; la.rotation.x = 0.4; ra.rotation.x = 0.4; break;
       case 'swim': {
@@ -1019,6 +1020,7 @@ const ACTIVITIES = {
 
 const INTERACTIONS = {
   chat:    { icon: '💬', label: 'Chat', dur: 30, friend: 6, romance: 0 },
+  couple:  { icon: '💃', label: 'Dance together', dur: 45, friend: 7, romance: 7 },
   argue:   { icon: '💢', label: 'Argue', dur: 15, friend: -12, romance: -8 },
   private: { icon: '🤫', label: 'Talk privately', dur: 40, friend: 5, romance: 8, romantic: true },
   walk:    { icon: '🚶', label: 'Walk together', dur: 60, friend: 5, romance: 9, romantic: true },
@@ -1147,7 +1149,7 @@ function poseFor(p) {
   if (!t) return p.moving ? 'walk' : 'idle';
   if (t.phase === 'walk') return p.running ? 'run' : 'walk';
   if (t.phase === 'return') return 'carry';
-  if (t.id === 'social') return t.type === 'argue' ? 'argue' : t.type === 'stars' ? 'stars' : t.type === 'walk' ? 'idle' : t.type === 'camping' || t.type === 'alone' ? 'sit' : 'talk';
+  if (t.id === 'social') return t.type === 'argue' ? 'argue' : t.type === 'couple' ? 'couple' : t.type === 'stars' ? 'stars' : t.type === 'walk' ? 'idle' : t.type === 'camping' || t.type === 'alone' ? 'sit' : 'talk';
   if (t.id === 'stories') return p.id % 3 === 0 ? 'talk' : 'sit';
   return POSE[t.id] || 'idle';
 }
@@ -1253,6 +1255,14 @@ class View {
       const pose = poseFor(p), t = p.task;
       const tool = t && t.phase === 'work' || t && t.id === 'explore' ? TOOL[t.id] : null;
       f.animate(p, pose, time, tool);
+      // dance partners turn around the spot between them, face to face
+      const mate = pose === 'couple' && byId(s, t.targetId);
+      if (mate && mate.task && mate.task.phase === 'work') {
+        const cx = (p.x + mate.x) / 2, cz = (p.z + mate.z) / 2, a = time * 1.3 + (t.lead ? 0 : Math.PI);
+        const x = cx + Math.sin(a) * 0.55, z = cz + Math.cos(a) * 0.55;
+        f.root.position.set(x, height(x, z), z);
+        f.root.rotation.y = a + Math.PI;
+      }
       // a person asleep in a hut lies along the bed
       if (pose === 'sleep' && t.hutId) f.root.rotation.y = 0;
       if (f.load) f.load.visible = !!(t && t.phase === 'return' && p.carry);
@@ -1783,6 +1793,7 @@ function finishInteraction(state, a, b, id) {
     p.fun = clamp(p.fun + (friend > 0 ? (it.romantic ? 25 : 12) : -10));
     p.happiness = clamp(p.happiness + (friend > 0 ? (it.romantic ? 6 : 2) : -5));
     if (id === 'camping' || id === 'stars') p.comfort = clamp(p.comfort + 10);
+    if (id === 'couple' && friend > 0) p.fun = clamp(p.fun + 25);
   }
 }
 
@@ -2000,7 +2011,9 @@ function socialise(s, p, q, type) {
   if (q.task && (q.task.id === 'defend' || q.task.id === 'fightFire')) return `${q.name} is busy with an emergency`;
   endTask(s, p); endTask(s, q);
   const spots = { walk: [8, 36], alone: [-20, 34], stars: [-18, -22], camping: [-30, 52], private: [16, 30] };
-  const spot = spots[type] ? { x: spots[type][0], z: spots[type][1] } : { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+  // couples dance by the campfire when there is one
+  const fire = type === 'couple' && s.buildings.find(b => b.type === 'campfire' && b.done !== false);
+  const spot = fire ? { x: fire.x, z: fire.z + 3.5 } : spots[type] ? { x: spots[type][0], z: spots[type][1] } : { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
   p.repeat = null;
   p.task = { id: 'social', type, targetId: q.id, lead: true, phase: 'walk', t: 0, dur: it.dur, x: spot.x - 0.9, z: spot.z, byPlayer: true };
   q.task = { id: 'social', type, targetId: p.id, lead: false, phase: 'walk', t: 0, dur: it.dur, x: spot.x + 0.9, z: spot.z, byPlayer: true };
@@ -2737,7 +2750,7 @@ Wells and infrastructure. Construction work is 30% faster.=Poços e infraestrutu
 Organised farming. Harvests are 50% larger.=Cultivo organizado. Colheitas 50% maiores.
 A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doenças passam em metade do tempo.
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
-Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Go camping together=Acampar juntos
+Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Dance together=Dançar juntos|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
 Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
@@ -2892,7 +2905,7 @@ const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const low = w => lower(tr(cap(w)));
 const patterns = [
   [/^Going: (.+)$/, m => `A caminho: ${tr(m[1])}`],
-  [/^(Chat|Argue|Talk privately|Walk together|Spend time alone|Watch the stars|Go camping together) with (.+)$/, m => `${tr(m[1])} com ${m[2]}`],
+  [/^(Chat|Argue|Talk privately|Walk together|Spend time alone|Watch the stars|Go camping together|Dance together) with (.+)$/, m => `${tr(m[1])} com ${m[2]}`],
   [/^Day (\d+), (\d+)h$/, m => `Dia ${m[1]}, ${m[2]}h`],
   [/^Day (\d+)$/, m => `Dia ${m[1]}`],
   [/^(Spring|Summer|Autumn|Winter) (-?\d+°)$/, m => `${tr(m[1])} ${m[2]}`],
@@ -3063,6 +3076,7 @@ const SAY = {
   defend: ['Daqui não passam!|You shall not pass!'],
   chat: ['Então, novidades?|So, any news?', 'Nem vais acreditar!|You will never believe it!'],
   argue: ['Não foi isso que eu disse!|That is not what I said!'],
+  couple: ['Danças comigo?|Dance with me?', 'Um, dois, três…|One, two, three…', 'Não me pises!|Mind my toes!'],
   love: ['Gosto de estar contigo.|I like being with you.', 'Olha que céu lindo.|Look at that sky.'],
   carry: ['Já vou a caminho!|On my way!'],
   walk: ['Vamos lá!|Off I go!', 'Já lá vou.|Be right there.'],
@@ -3091,7 +3105,7 @@ function topic(state, p) {
   if (!t) return p.happiness > 80 ? 'happy' : 'idle';
   if (t.phase === 'return') return 'carry';
   if (t.phase === 'walk') return 'walk';
-  if (t.id === 'social') return t.type === 'chat' || t.type === 'argue' ? t.type : 'love';
+  if (t.id === 'social') return ['chat', 'argue', 'couple'].includes(t.type) ? t.type : 'love';
   return t.id;
 }
 
