@@ -91,6 +91,9 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 .creator .row em { margin-left: auto; color: var(--soft); }
 .swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; } .swatch.on { outline: 3px solid var(--accent); }
 .chip { padding: 2px 8px; text-transform: capitalize; font-size: 12px; }
+.lookrow span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .lookrow b { display: block; }
+.lookme { text-align: center; } .lookme img { display: block; margin: 0 auto; border-radius: 12px; }
+.face { padding: 2px; } .face img { display: block; border-radius: 6px; } .face.on { outline: 3px solid var(--accent); }
 .attrs { display: flex; flex-direction: column; gap: 6px; max-width: 320px; } .attrs > div { display: flex; align-items: center; gap: 8px; } .attrs > div > span:first-child { flex: 1; }
 .attrs b { letter-spacing: 2px; min-width: 76px; text-align: center; color: var(--accent); } .attrs button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; touch-action: manipulation; }
 .attrs button:disabled { opacity: .3; cursor: default; }
@@ -694,7 +697,7 @@ class Figure {
     this.root.traverse(o => { o.userData.personId = p.id; });
   }
 
-  static keyFor(p) { return `${p.stage}|${p.clothes}`; }
+  static keyFor(p) { return [p.stage, p.clothes, p.gender, p.hair, p.hairStyle, p.beard, p.outfit, p.cloth].join('|'); }
 
   build(p) {
     const b = this.body, skin = p.skin;
@@ -705,39 +708,81 @@ class Figure {
       return;
     }
     const raider = this.kind === 'raider';
-    const cloth = raider ? '#3d2b25' : p.clothes ? '#d9cfb8' : p.cloth;
-    const wide = p.gender === 'male' ? 0.72 : 0.62;
-    this.legs = [-0.18, 0.18].map(x => {
+    const cloth = raider ? '#3d2b25' : p.cloth;
+    const outfit = raider ? 'tunic' : m_src_data_js.outfitOf(p);
+    const female = p.gender === 'female';
+    const accent = '#' + new THREE.Color(cloth).lerp(new THREE.Color('#ffffff'), 0.45).getHexString();
+    const cream = '#efe6d2', trousers = outfit === 'overalls' ? cloth : '#5d4a3a';
+    const wide = female ? 0.54 : 0.64;
+    const top = outfit === 'overalls' || outfit === 'vest' ? cream : outfit === 'skirt' ? '#f4efe4' : cloth;
+    const long = outfit === 'shirt' || outfit === 'overalls' || outfit === 'vest' || (p.clothes && outfit === 'tunic');
+    this.legs = [-0.16, 0.16].map(x => {
       const leg = group(b, x, 0.95, 0);
-      addCyl(leg, p.clothes ? '#8f8672' : skin, 0, -0.45, 0, 0.26, 0.9);
-      addBox(leg, '#4a3524', 0, -0.9, 0.08, 0.26, 0.14, 0.42);
+      addCyl(leg, long ? trousers : skin, 0, -0.42, 0, 0.23, 0.86);
+      addBall(leg, female ? '#7a3f34' : '#4a3524', 0, -0.88, 0.07, 0.29, 0.2, 0.43);
       return leg;
     });
     this.torso = group(b, 0, 0.95, 0);
-    addBox(this.torso, cloth, 0, 0.45, 0, wide, 0.9, 0.4);
-    if (p.gender === 'female' || p.clothes) addCone(this.torso, cloth, 0, 0.05, 0, wide + 0.3, 0.55);
-    addBox(this.torso, '#5a4128', 0, 0.16, 0, wide + 0.03, 0.1, 0.43);
-    if (p.clothes) addBall(this.torso, '#f1ead8', 0, 0.9, 0, wide, 0.2, 0.46);
+    const round = (c, y, dia, h, depth = 0.7) => { const m = addCyl(this.torso, c, 0, y, 0, dia, h); m.scale.z *= depth; return m; };
+    round(top, 0.45, wide, 0.82);
+    addBall(this.torso, top, 0, 0.82, 0, wide + 0.08, 0.3, wide * 0.72);
+    addBall(this.torso, skin, 0, 0.96, 0.02, 0.22, 0.14, 0.22); // neck
+    const skirt = (c, y, dia, h) => { const m = addCone(this.torso, c, 0, y, 0, dia, h); m.scale.z *= 0.85; };
+    if (outfit === 'dress') {
+      skirt(cloth, -0.02, wide + 0.55, 0.85); round(accent, 0.33, wide + 0.04, 0.11);
+      addBall(this.torso, cream, 0, 0.9, 0.05, wide * 0.7, 0.14, wide * 0.6);
+      addBall(this.torso, accent, 0, 0.33, wide * 0.37, 0.14, 0.11, 0.08);
+    } else if (outfit === 'skirt') {
+      skirt(cloth, -0.01, wide + 0.45, 0.66); round(accent, 0.2, wide + 0.04, 0.12);
+    } else if (outfit === 'tunic') {
+      skirt(cloth, 0.04, wide + 0.3, 0.5); round('#5a4128', 0.2, wide + 0.05, 0.11);
+      addBox(this.torso, '#e0b354', 0, 0.2, wide * 0.36, 0.12, 0.1, 0.05);
+      addBox(this.torso, accent, 0, 0.66, wide * 0.34, 0.1, 0.34, 0.05);
+    } else if (outfit === 'shirt') {
+      round(trousers, 0.1, wide + 0.02, 0.24); round('#3b2a1c', 0.23, wide + 0.04, 0.07);
+      for (const y of [0.42, 0.56, 0.7]) addBall(this.torso, accent, 0, y, wide * 0.36, 0.055);
+      for (const x of [-0.1, 0.1]) addBox(this.torso, accent, x, 0.9, wide * 0.3, 0.14, 0.06, 0.08).rotation.z = x * 3;
+    } else if (outfit === 'overalls') {
+      round(cloth, 0.2, wide + 0.04, 0.42);
+      addBox(this.torso, cloth, 0, 0.5, wide * 0.34, wide * 0.6, 0.28, 0.07);
+      for (const x of [-wide * 0.27, wide * 0.27]) {
+        addBox(this.torso, cloth, x, 0.73, wide * 0.33, 0.07, 0.3, 0.06);
+        addBall(this.torso, '#e0b354', x, 0.6, wide * 0.39, 0.07);
+      }
+    } else {
+      for (const x of [-wide * 0.3, wide * 0.3]) addBox(this.torso, cloth, x, 0.52, wide * 0.3, wide * 0.3, 0.62, 0.12);
+      addBox(this.torso, cloth, 0, 0.52, -wide * 0.31, wide * 0.86, 0.62, 0.1);
+      round(trousers, 0.1, wide + 0.02, 0.24);
+    }
+    if (p.clothes) round('#f1ead8', 0.92, wide + 0.14, 0.12, 0.75); // warm wool collar
     this.arms = [-1, 1].map(s => {
-      const arm = group(this.torso, s * (wide / 2 + 0.1), 0.8, 0);
-      addCyl(arm, cloth, 0, -0.12, 0, 0.2, 0.3);
-      addCyl(arm, skin, 0, -0.52, 0, 0.16, 0.56);
+      const arm = group(this.torso, s * (wide / 2 + 0.075), 0.78, 0);
+      addBall(arm, top, -s * 0.02, -0.01, 0, 0.2);
+      addCyl(arm, top, 0, -0.16, 0, 0.19, 0.34);
+      addCyl(arm, p.clothes ? top : skin, 0, -0.52, 0, 0.14, 0.5);
+      if (p.clothes) addCyl(arm, '#f1ead8', 0, -0.74, 0, 0.19, 0.09);
       addBall(arm, skin, 0, -0.83, 0, 0.19);
       return arm;
     });
-    this.head = group(this.torso, 0, 1.22, 0);
-    const fw = p.face === 'round' ? 0.6 : p.face === 'square' ? 0.56 : 0.52;
+    this.head = group(this.torso, 0, 1.3, 0);
+    this.head.scale.setScalar(1.18); // a slightly bigger head reads as cuter
+    const fw = p.face === 'round' ? 0.62 : p.face === 'square' ? 0.56 : 0.54;
     if (p.face === 'square') addBox(this.head, skin, 0, 0, 0, fw, 0.58, 0.5); else addBall(this.head, skin, 0, 0, 0, fw, 0.64, 0.56);
-    for (const x of [-0.12, 0.12]) {
-      addBall(this.head, '#ffffff', x, 0.05, 0.255, 0.11, 0.08, 0.05);
-      addBall(this.head, '#1c130d', x, 0.05, 0.285, 0.05);
+    for (const x of [-fw / 2, fw / 2]) addBall(this.head, skin, x, 0, 0, 0.1, 0.15, 0.1);
+    for (const x of [-0.125, 0.125]) {
+      addBall(this.head, '#ffffff', x, 0.04, 0.255, 0.135, 0.13, 0.05);
+      addBall(this.head, '#2a1a10', x, 0.035, 0.28, 0.085, 0.095, 0.035);
+      addBall(this.head, '#ffffff', x + 0.022, 0.062, 0.298, 0.028);
+      if (female) addBox(this.head, '#1c130d', x * 1.1, 0.108, 0.27, 0.14, 0.02, 0.03).rotation.z = -x;
+      addBall(this.head, '#e58b84', x * 1.55, -0.075, 0.228, 0.11, 0.065, 0.06); // rosy cheeks
     }
-    this.brows = [-0.12, 0.12].map(x => addBox(this.head, p.hair, x, 0.14, 0.27, 0.13, 0.03, 0.03));
-    addBall(this.head, skin, 0, -0.04, 0.29, 0.08);
+    this.brows = [-0.125, 0.125].map(x => addBox(this.head, p.hair, x, 0.155, 0.27, 0.12, 0.028, 0.03));
+    addBall(this.head, skin, 0, -0.035, 0.29, 0.07);
     // the mouth is a small arc that flips to show the mood
-    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.017, 6, 12, Math.PI), mat('#7a2f2a'));
-    this.mouth.position.set(0, -0.13, 0.275); this.head.add(this.mouth);
+    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.017, 6, 12, Math.PI), mat('#8a2f36'));
+    this.mouth.position.set(0, -0.13, 0.3); this.head.add(this.mouth);
     this.hair(p);
+    if (!female && p.stage === 'adult' && !raider) this.beard(p);
     this.tools = this.makeTools();
     this.load = group(this.torso, 0, 0.65, -0.38);
     addBox(this.load, '#9a7446', 0, 0, 0, 0.55, 0.5, 0.35);
@@ -748,13 +793,35 @@ class Figure {
   }
 
   hair(p) {
-    const h = this.head, c = p.hair;
-    if (p.hairStyle === 'bald') return;
-    addBall(h, c, 0, 0.14, -0.07, 0.64, 0.5, 0.62);
-    if (p.hairStyle === 'long') addBox(h, c, 0, -0.14, -0.23, 0.56, 0.6, 0.18);
-    if (p.hairStyle === 'bun') addBall(h, c, 0, 0.42, -0.12, 0.28);
-    if (p.hairStyle === 'ponytail') { const t = addCyl(h, c, 0, -0.1, -0.38, 0.17, 0.55); t.rotation.x = 0.35; }
-    if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) addBall(h, c, Math.cos(i * 0.7) * 0.25, 0.25 + (i % 2) * 0.08, Math.sin(i * 0.7) * 0.22 - 0.08, 0.26);
+    const h = this.head, c = p.hair, style = p.hairStyle;
+    if (style === 'bald') return;
+    if (style === 'mohawk') {
+      for (let i = 0; i < 6; i++) { const a = -0.5 + i * 0.45; addBall(h, c, 0, Math.cos(a) * 0.36 + 0.03, -Math.sin(a) * 0.32, 0.11, 0.22, 0.17); }
+      return;
+    }
+    if (style === 'afro') { addBall(h, c, 0, 0.22, -0.16, 0.86, 0.8, 0.84); return; }
+    addBall(h, c, 0, 0.14, -0.07, 0.66, 0.52, 0.63);
+    if (style !== 'spiky') addBall(h, c, 0.09, 0.25, 0.14, 0.4, 0.2, 0.26).rotation.z = -0.3; // fringe
+    const both = fn => [-1, 1].forEach(fn);
+    if (style === 'long') { addBox(h, c, 0, -0.14, -0.23, 0.58, 0.6, 0.18); both(x => addBall(h, c, x * 0.3, -0.12, -0.04, 0.16, 0.56, 0.3)); addBall(h, c, 0, -0.43, -0.22, 0.56, 0.2, 0.22); }
+    if (style === 'bob') { addBall(h, c, 0, -0.03, -0.17, 0.72, 0.52, 0.44); both(x => addBall(h, c, x * 0.3, -0.08, 0, 0.18, 0.44, 0.34)); }
+    if (style === 'bun') { addBall(h, c, 0, 0.42, -0.14, 0.3); addCyl(h, '#d9534f', 0, 0.34, -0.12, 0.2, 0.04); }
+    if (style === 'topknot') { addBall(h, c, 0, 0.46, -0.04, 0.22); addCyl(h, '#5a4128', 0, 0.37, -0.04, 0.14, 0.06); }
+    if (style === 'ponytail') { addBall(h, '#d9534f', 0, 0.08, -0.37, 0.14); addBall(h, c, 0, -0.04, -0.42, 0.24, 0.3, 0.22); addBall(h, c, 0, -0.27, -0.42, 0.18, 0.36, 0.16); }
+    if (style === 'pigtails') both(x => { addBall(h, '#d9534f', x * 0.34, 0.02, -0.1, 0.12); addBall(h, c, x * 0.43, -0.1, -0.1, 0.2, 0.28, 0.2); addBall(h, c, x * 0.45, -0.32, -0.09, 0.15, 0.26, 0.15); });
+    if (style === 'braid') { for (let i = 0; i < 5; i++) addBall(h, c, (i % 2 ? 0.025 : -0.025), -0.08 - i * 0.13, -0.33 - i * 0.012, 0.22 - i * 0.022, 0.17, 0.18); addBall(h, '#d9534f', 0, -0.7, -0.39, 0.11, 0.07, 0.11); }
+    if (style === 'curly') for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.04, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.2 + (i % 4) * 0.07 - (z < -0.2 ? 0.14 : 0), Math.min(z, 0.12), 0.24); }
+    if (style === 'spiky') for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.19, z = (Math.floor(i / 3) - 1) * 0.18 - 0.05; const k = addCone(h, c, x * 1.1, 0.4 - Math.abs(x) * 0.3, z, 0.18, 0.26); k.rotation.set(z * 1.2, 0, -x * 1.8); }
+  }
+
+  beard(p) {
+    const h = this.head, c = p.hair, style = p.beard;
+    if (!style || style === 'none') return;
+    if (style === 'stubble') { addBall(h, mat(c, { transparent: true, opacity: 0.4 }), 0, -0.19, 0.06, 0.52, 0.27, 0.46); return; }
+    for (const x of [-0.06, 0.06]) addBall(h, c, x, -0.085, 0.3, 0.14, 0.055, 0.06).rotation.z = -x * 4; // moustache
+    if (style === 'goatee') addBall(h, c, 0, -0.26, 0.21, 0.17, 0.15, 0.13);
+    if (style === 'full' || style === 'long beard') { addBall(h, c, 0, -0.25, 0.09, 0.48, 0.24, 0.38); for (const x of [-0.24, 0.24]) addBall(h, c, x, -0.13, 0.08, 0.1, 0.28, 0.22); }
+    if (style === 'long beard') addBall(h, c, 0, -0.43, 0.17, 0.3, 0.38, 0.18);
   }
 
   makeTools() {
@@ -963,9 +1030,14 @@ const ETHNICITIES = {
   pacific:       { label: 'Pacific Islander', skins: ['#a5704a','#8f5c3b','#bc865c'], hair: ['#140e0c','#33211a'] },
 };
 const HAIR_COLORS = ['#121010','#2a1a12','#4a2e1d','#6b4226','#a0522d','#c99a4e','#e3c985','#8d8d8d'];
-const HAIR_STYLES = ['short','long','bun','curly','ponytail','bald'];
+const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','bald'];
+const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald'] };
+const BEARDS = ['none','stubble','moustache','goatee','full','long beard'];
+const OUTFITS = { female: ['dress','skirt','tunic','overalls','shirt','vest'], male: ['tunic','shirt','overalls','vest'] };
+// people saved before outfits existed still get one of their own
+const outfitOf = p => p.outfit || OUTFITS[p.gender][(p.id || 0) % OUTFITS[p.gender].length];
 const FACES = ['round','oval','square'];
-const CLOTH_COLORS = ['#8a6a46','#7b5b3a','#9c8156','#6e6248','#8c5a3c','#736b52'];
+const CLOTH_COLORS = ['#c0544a','#d9822b','#d9b13b','#6f9a4a','#3f8f88','#4a76b0','#7d64a8','#c96b8b','#8a6a46','#7b5b3a','#6e6248','#e6dcc3'];
 const NAMES = {
   female: ['Ana','Mira','Lena','Noor','Ayla','Iris','Kaia','Rosa','Sana','Tessa','Yuna','Zuri','Beatriz','Inês','Freya','Nia'],
   male: ['Rui','Teo','Kofi','Aran','Davi','Ilan','Mateo','Niko','Omar','Ravi','Sami','Tiago','Kenji','Luca','Amir','Bento'],
@@ -1053,12 +1125,12 @@ const INTERACTIONS = {
   camping: { icon: '⛺', label: 'Go camping together', dur: 240, friend: 10, romance: 18, romantic: true },
 };
 
-return { DAY, REAL_SECONDS_PER_MINUTE, SPEEDS, TRAITS, OPPOSITES, ATTRS, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, RES, FOODS, SPOIL_PER_DAY, BUILDINGS, BRANCHES, ACTIVITIES, INTERACTIONS };
+return { HAIR_BY_GENDER, BEARDS, OUTFITS, outfitOf, DAY, REAL_SECONDS_PER_MINUTE, SPEEDS, TRAITS, OPPOSITES, ATTRS, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, RES, FOODS, SPOIL_PER_DAY, BUILDINGS, BRANCHES, ACTIVITIES, INTERACTIONS };
 })();
 
 // ---- src/sim/state.js
 const m_src_sim_state_js = (() => {
-const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, ATTRS } = m_src_data_js;
+const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_BY_GENDER, BEARDS, OUTFITS, FACES, CLOTH_COLORS, NAMES, ATTRS } = m_src_data_js;
 const { makeTrees, SETTLEMENT } = m_src_sim_world_js;
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
 const clamp = (v, lo = 0, hi = 100) => (v < lo ? lo : v > hi ? hi : v);
@@ -1080,7 +1152,7 @@ function randomCharacterDef(rng = Math.random, used = []) {
   if (from !== to && attrs[to] < 5) { attrs[from]--; attrs[to]++; }
   return {
     name: pick(rng, names.length ? names : NAMES[gender]), gender, ethnicity, traits: [a, b], attrs,
-    skin: pick(rng, e.skins), hair: pick(rng, e.hair), hairStyle: pick(rng, HAIR_STYLES.slice(0, gender === 'male' ? 6 : 5)),
+    skin: pick(rng, e.skins), hair: pick(rng, e.hair), hairStyle: pick(rng, HAIR_BY_GENDER[gender]), outfit: pick(rng, OUTFITS[gender]), beard: gender === 'male' ? pick(rng, ['none', 'none', ...BEARDS]) : 'none',
     face: pick(rng, FACES), cloth: pick(rng, CLOTH_COLORS), relation: 'friend',
   };
 }
@@ -1397,7 +1469,7 @@ class View {
 
   makeStars() {
     const rng = makeRng(2024), layers = [];
-    for (const [count, size] of [[2200, 1.6], [220, 3.2]]) {
+    for (const [count, size] of [...Array(6).fill([370, 1.6]), ...Array(4).fill([55, 3.4])]) {
       const pos = [];
       for (let i = 0; i < count; i++) {
         // spread from just above the horizon to overhead, denser low down where the camera looks
@@ -1410,6 +1482,32 @@ class View {
       stars.frustumCulled = false; this.scene.add(stars); layers.push(stars);
     }
     return layers;
+  }
+
+  shootingStar(now, night) {
+    if (!this.meteor) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 0.1, 0.15, 0.3], 3)); // bright head, fading tail
+      this.meteor = new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false }));
+      this.meteor.frustumCulled = false; this.meteor.visible = false; this.scene.add(this.meteor);
+      this.nextMeteor = now + 2;
+    }
+    if (night > 0.5 && now > this.nextMeteor) {
+      // mostly across the southern sky, which is what the stargazing view faces
+      const dir = new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.28 + Math.random() * 0.35, 1).normalize();
+      this.shot = { at: now, from: dir.multiplyScalar(250), way: new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 90, -35 - Math.random() * 25, 0) };
+      this.nextMeteor = now + 2.5 + Math.random() * 4;
+    }
+    const t = this.shot ? (now - this.shot.at) / 0.9 : 2;
+    this.meteor.visible = t < 1 && night > 0.5;
+    if (!this.meteor.visible) return;
+    const { from, way } = this.shot, a = this.meteor.geometry.attributes.position, tail = Math.max(0, t - 0.28);
+    a.setXYZ(0, from.x + way.x * t, from.y + way.y * t, from.z);
+    a.setXYZ(1, from.x + way.x * tail, from.y + way.y * tail, from.z);
+    a.needsUpdate = true;
+    this.meteor.position.copy(this.camera.position);
+    this.meteor.material.opacity = Math.sin(t * Math.PI);
   }
 
   // While the selected person watches the stars, the camera drops behind the couple and looks up.
@@ -1447,10 +1545,16 @@ class View {
     this.scene.background.copy(c); this.scene.fog.color.copy(c);
     this.stars ||= this.makeStars();
     const night = Math.max(gaze, Math.min(1, (1 - day) * 1.3 - 0.15)) * (s.env.rain ? 0.15 : 1);
+    const now = performance.now() / 1000;
     this.stars.forEach((layer, i) => {
       layer.position.copy(this.camera.position);
-      layer.material.opacity = Math.max(0, night) * (i ? 0.8 + Math.sin(performance.now() / 400) * 0.2 : 0.9);
+      layer.rotation.y = now * 0.008; // the sky slowly turns
+      // each group twinkles at its own pace
+      const flicker = Math.sin(now * (2.2 + i * 0.47) + i * 2.1) * Math.sin(now * (0.9 + i * 0.23) + i);
+      layer.material.opacity = Math.max(0, night) * Math.max(0.15, Math.min(1, (i < 6 ? 0.72 : 0.8) + flicker * (i < 6 ? 0.4 : 0.55)));
+      if (i >= 6) layer.material.size = (3.4 + flicker * 1.6) * Math.min(2, devicePixelRatio || 1);
     });
+    this.shootingStar(now, night);
     this.hemi.intensity = 0.45 + day * 0.9;
     this.sun.intensity = 0.25 + day * (s.env.rain ? 0.9 : 1.9);
     this.sun.color.set('#8fa8ff').lerp(new THREE.Color('#fff0d4'), day).lerp(new THREE.Color('#ff9d55'), dusk * 0.6);
@@ -2830,7 +2934,7 @@ Wells and infrastructure. Construction work is 30% faster.=Poços e infraestrutu
 Organised farming. Harvests are 50% larger.=Cultivo organizado. Colheitas 50% maiores.
 A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doenças passam em metade do tempo.
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
-Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|👀 See=👀 Ver|Dance together=Dançar juntos|Go camping together=Acampar juntos
+Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|✂️ Change look=✂️ Mudar visual|Change look=Mudar visual|Beard and moustache=Barba e bigode|Outfit=Fato|none=nenhum|stubble=barba curta|moustache=bigode|goatee=pera|full=barba cheia|long beard=barba comprida|dress=vestido|skirt=saia e blusa|tunic=túnica|overalls=jardineiras|shirt=camisa|vest=colete|bob=à tigela|pigtails=totós|braid=trança|afro=afro|spiky=espetado|topknot=puxo|mohawk=crista|👀 See=👀 Ver|Dance together=Dançar juntos|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
 Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🎵 Music=🎵 Música|🔊 Sounds=🔊 Sons|📁 My own music=📁 A minha música|Game music=Música do jogo|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
@@ -3245,25 +3349,43 @@ const m_src_ui_portrait_js = (() => {
 const cache = new Map();
 // A small drawn portrait that matches the 3D figure's appearance.
 function portrait(p, size = 96) {
-  const key = [p.skin, p.hair, p.hairStyle, p.face, p.cloth, p.gender, p.stage, p.clothes, Math.round((p.happiness ?? 70) / 25), size].join();
+  const key = [p.skin, p.hair, p.hairStyle, p.face, p.cloth, p.gender, p.stage, p.clothes, p.beard, p.outfit, p.id, Math.round((p.happiness ?? 70) / 25), size].join();
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'); g.scale(size / 100, size / 100);
   const oval = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
   g.fillStyle = '#cfe3c0'; g.fillRect(0, 0, 100, 100);
-  if (p.hairStyle === 'long') { g.fillStyle = p.hair; g.fillRect(23, 30, 54, 55); }
-  if (p.hairStyle === 'ponytail') oval(76, 52, 9, 22, p.hair);
-  if (p.hairStyle === 'bun') oval(50, 15, 12, 11, p.hair);
-  oval(50, 104, 36, 27, p.clothes ? '#d9cfb8' : p.cloth);
+  const style = p.hairStyle, outfit = m_src_data_js.outfitOf(p);
+  if (style === 'long') { g.fillStyle = p.hair; g.fillRect(21, 30, 58, 55); }
+  if (style === 'bob') { g.fillStyle = p.hair; g.beginPath(); g.roundRect(19, 30, 62, 40, 14); g.fill(); }
+  if (style === 'ponytail') oval(77, 52, 9, 22, p.hair);
+  if (style === 'braid') for (let i = 0; i < 5; i++) oval(77 + i % 2 * 3, 46 + i * 9, 7 - i * 0.6, 6, p.hair);
+  if (style === 'pigtails') for (const x of [17, 83]) { oval(x, 53, 8, 14, p.hair); oval(x, 40, 4, 4, '#d9534f'); }
+  if (style === 'bun') oval(50, 15, 12, 11, p.hair);
+  if (style === 'topknot') oval(50, 14, 8, 9, p.hair);
+  if (style === 'afro') oval(50, 37, 39, 34, p.hair);
+  oval(50, 104, 36, 27, outfit === 'overalls' || outfit === 'vest' ? '#efe6d2' : outfit === 'skirt' ? '#f4efe4' : p.cloth);
+  g.fillStyle = p.cloth;
+  if (outfit === 'overalls') { g.fillRect(36, 86, 28, 14); g.fillRect(34, 78, 5, 12); g.fillRect(61, 78, 5, 12); }
+  if (outfit === 'vest') { g.fillRect(17, 82, 23, 18); g.fillRect(60, 82, 23, 18); }
+  if (p.clothes) oval(50, 80, 17, 6, '#f1ead8');
   g.fillStyle = p.skin; g.fillRect(42, 66, 16, 16);
   const [rx, ry] = p.face === 'round' ? [27, 28] : p.face === 'oval' ? [23, 30] : [25, 27];
   if (p.face === 'square') { g.fillStyle = p.skin; g.beginPath(); g.roundRect(26, 23, 48, 54, 13); g.fill(); } else oval(50, 48, rx, ry, p.skin);
-  if (p.hairStyle !== 'bald') {
+  if (style === 'mohawk') { g.fillStyle = p.hair; g.beginPath(); g.roundRect(43, 7, 14, 24, 7); g.fill(); }
+  else if (style === 'spiky') { g.fillStyle = p.hair; g.beginPath(); g.moveTo(24, 38); for (let i = 0; i <= 6; i++) { g.lineTo(26 + i * 8, 10 + Math.abs(i - 3) * 3); g.lineTo(30 + i * 8, 27); } g.lineTo(76, 38); g.quadraticCurveTo(50, 22, 24, 38); g.fill(); }
+  else if (p.hairStyle !== 'bald') {
     if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) oval(25 + i * 6.3, 28 - Math.sin(i / 8 * Math.PI) * 9, 9, 9, p.hair);
     else { g.fillStyle = p.hair; g.beginPath(); g.ellipse(50, 36, rx + 3, 21, 0, Math.PI, Math.PI * 2); g.fill(); }
   }
   for (const x of [40, 60]) { oval(x, 47, 5, 3.5, '#fff'); oval(x, 47, 2.4, 2.6, '#221710'); g.fillStyle = p.hair; g.fillRect(x - 6, 39, 12, 2.4); }
   oval(50, 56, 3, 4, 'rgba(0,0,0,.12)');
+  for (const x of [32, 68]) oval(x, 57, 5, 3, 'rgba(225,90,90,.35)');
+  const beard = p.gender === 'male' && p.stage !== 'child' && p.stage !== 'baby' ? p.beard : null;
+  if (beard === 'stubble') { g.globalAlpha = 0.35; oval(50, 67, 19, 11, p.hair); g.globalAlpha = 1; }
+  if (beard === 'full' || beard === 'long beard') { g.fillStyle = p.hair; g.beginPath(); g.moveTo(26, 52); g.quadraticCurveTo(28, beard === 'long beard' ? 90 : 80, 50, beard === 'long beard' ? 96 : 80); g.quadraticCurveTo(72, beard === 'long beard' ? 90 : 80, 74, 52); g.quadraticCurveTo(50, 70, 26, 52); g.fill(); oval(50, 67, 11, 7, p.skin); }
+  if (beard === 'goatee') oval(50, 75, 7, 5, p.hair);
+  if (beard && beard !== 'none' && beard !== 'stubble') for (const x of [44, 56]) oval(x, 61, 7, 3, p.hair);
   const mood = p.happiness ?? 70;
   g.strokeStyle = '#7a2f2a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(41, 65); g.quadraticCurveTo(50, mood >= 55 ? 74 : mood < 35 ? 59 : 66, 59, 65); g.stroke();
   const url = c.toDataURL();
@@ -3546,6 +3668,12 @@ class HUD {
       case 'speed': g.speed = +v; break;
       case 'lang': toggleLang(); this.cache = {}; this.labels.clear(); for (const el of Object.values(this.el)) el.innerHTML = ''; break;
       case 'panel': this.panel = this.panel === v ? null : v; break;
+      case 'lookAt': this.lookId = +v; this.panel = 'look'; break;
+      case 'look': {
+        const q = byId(s, this.lookId) || living(s).find(q => q.stage !== 'baby'), [field, value] = v.split(':');
+        if (q) { this.lookId = q.id; q[field] = value; }
+        break;
+      }
       case 'close': this.panel = null; this.target = null; this.hideSide = this.compact; break;
       case 'zone': this.zone = v; break;
       case 'look': g.view.rig.follow = null; g.view.rig.focus(...ZONES[v][2], 45); break;
@@ -3654,6 +3782,7 @@ class HUD {
     return `<div class="card">
       <header><img src="${portrait(p, 96)}" alt=""><div><h2>${esc(p.name)}</h2><small>${p.stage} · ${p.gender}${p.clothes ? ' · wool clothes' : ''}</small>
         <div>${p.traits.map(t => `<span class="tag" title="${TRAITS[t].hint}">${TRAITS[t].label}</span>`).join('')}</div></div><button class="x" data-a="close" aria-label="Close">✕</button></header>
+      ${p.stage !== 'baby' ? `<button data-a="lookAt" data-v="${p.id}">✂️ Change look</button>` : ''}
       <p class="doing">${esc(this.label(p))}${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</p>
       ${NEEDS.map(([k, i, l]) => `<div class="need"><span>${i} ${l}</span>${bar(p[k], l)}<b>${Math.round(p[k])}</b></div>`).join('')}
       ${problems.length ? `<ul class="why">${problems.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
@@ -3726,6 +3855,23 @@ class HUD {
     if (!living(s).length) return wrap('The camp has fallen silent', '<p>Nobody survived.</p><button data-a="load">Load last save</button><button class="primary" data-a="newYes">Start again</button>', false);
     if (s.justReached) return wrap('🎉 A new level of development', `<p>Health, food and happiness held for ${MILESTONE_DAYS} days. Your camp is now a <b>village</b>. Satisfaction matters from now on: the higher it is, the more people will want to join.</p><p>Choose what to invest in first:</p>${Object.entries(BRANCHES).map(([k, b]) => `<button class="choice" data-a="branch" data-v="${k}"><b>${b.icon} ${b.label}</b><small>${b.desc}</small></button>`).join('')}`, false);
     switch (this.panel) {
+      case 'look': {
+        const { HAIR_COLORS, HAIR_STYLES, BEARDS, OUTFITS, CLOTH_COLORS, outfitOf } = m_src_data_js;
+        const grown = living(s).filter(q => q.stage !== 'baby');
+        const q = grown.find(q => q.id === this.lookId) || grown[0];
+        if (!q) return wrap('Change look', '<p>Nobody yet.</p>');
+        const chips = (field, list, value) => list.map(v => `<button class="chip ${v === value ? 'on' : ''}" data-a="look" data-v="${field}:${v}">${v}</button>`).join('');
+        const swatches = (field, list, value) => list.map(v => `<button class="swatch ${v === value ? 'on' : ''}" style="background:${v}" data-a="look" data-v="${field}:${v}" aria-label="${field} ${v}"></button>`).join('');
+        const row = (title, body) => `<p class="lookrow"><b>${title}</b><span>${body}</span></p>`;
+        return wrap('Change look', `
+          <p class="lookrow"><span>${grown.map(o => `<button class="face ${o === q ? 'on' : ''}" data-a="lookAt" data-v="${o.id}" title="${esc(o.name)}"><img src="${portrait(o, 44)}" alt="${esc(o.name)}"></button>`).join('')}</span></p>
+          <p class="lookme"><img src="${portrait(q, 120)}" alt=""><b translate="no">${esc(q.name)}</b></p>
+          ${row('Hairstyle', chips('hairStyle', HAIR_STYLES, q.hairStyle))}
+          ${row('Hair colour', swatches('hair', HAIR_COLORS, q.hair))}
+          ${q.gender === 'male' && q.stage === 'adult' ? row('Beard and moustache', chips('beard', BEARDS, q.beard || 'none')) : ''}
+          ${row('Outfit', chips('outfit', OUTFITS[q.gender], outfitOf(q)))}
+          ${row('Clothing', swatches('cloth', CLOTH_COLORS, q.cloth))}`);
+      }
       case 'build': return wrap('Construction', `
         <button data-a="builders">👷 Send everyone to build</button>
         ${s.buildings.filter(b => !b.done).map(b => `<div class="need"><span>${BUILDINGS[b.type].label}</span>${bar(b.progress * 100, 'construction')}<b>${Math.round(b.progress * 100)}%</b></div>`).join('')}
@@ -3735,6 +3881,7 @@ class HUD {
           return `<button class="choice" data-a="build" data-v="${k}"><b>${d.icon} ${d.label}${n ? ` (${n})` : ''}</b><small>${d.desc}</small><small>${Object.entries(d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}">${RES[r][0]} ${Math.floor(s.res[r])}/${v}</span>`).join(' ')}</small></button>`;
         }).join('')}`);
       case 'community': return wrap('Community', `
+        <button data-a="lookAt" data-v="${this.game.selected}">✂️ Change look</button>
         <p><b>${c.pop}</b> people · ${c.beds} beds · ${s.stats.born} born · ${s.stats.planted} trees planted, ${s.stats.felled} felled · satisfaction ${Math.round(s.satisfaction)}</p>
         <h3>${s.milestone.reached ? `Village${s.branch ? ': ' + BRANCHES[s.branch].label : ''}` : 'Goals to become a village'}</h3>
         ${[['health', 'Health'], ['food', 'Food and nutrition'], ['happiness', 'Happiness']].map(([k, l]) => `<div class="need"><span>${l}</span>${bar(c[k], l, GOALS[k])}<b>${Math.round(c[k])}/${GOALS[k]}</b></div>`).join('')}
@@ -3765,7 +3912,7 @@ return { taskLabel, HUD };
 // ---- src/ui/creator.js
 const m_src_ui_creator_js = (() => {
 const { translate, toggleLang, langButton } = m_src_ui_i18n_js;
-const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, ATTRS, NAMES } = m_src_data_js;
+const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, BEARDS, OUTFITS, outfitOf, FACES, CLOTH_COLORS, ATTRS, NAMES } = m_src_data_js;
 const { randomCharacterDef, pick } = m_src_sim_state_js;
 const { portrait } = m_src_ui_portrait_js;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -3801,6 +3948,8 @@ function showCreator(root, { onStart, onContinue }) {
           <div class="row">Skin <span>${swatches('skin', e.skins, p.skin)}</span></div>
           <div class="row">Hair colour <span>${swatches('hair', HAIR_COLORS.includes(p.hair) ? HAIR_COLORS : [p.hair, ...HAIR_COLORS], p.hair)}</span></div>
           <div class="row">Hairstyle <span>${chips('hairStyle', HAIR_STYLES.map(h => [h, h]), p.hairStyle)}</span></div>
+          ${p.gender === 'male' ? `<div class="row">Beard and moustache <span>${chips('beard', BEARDS.map(h => [h, h]), p.beard || 'none')}</span></div>` : ''}
+          <div class="row">Outfit <span>${chips('outfit', OUTFITS[p.gender].map(h => [h, h]), outfitOf(p))}</span></div>
           <div class="row">Face <span>${chips('face', FACES.map(f => [f, f]), p.face)}</span></div>
           <div class="row">Clothing <span>${swatches('cloth', CLOTH_COLORS, p.cloth)}</span></div>
           <div class="row">Personality (two) <span>${Object.entries(TRAITS).map(([k, t]) => `<button class="chip ${p.traits.includes(k) ? 'on' : ''}" data-trait="${k}" title="${t.hint}">${t.label}</button>`).join('')}</span></div>
@@ -3830,7 +3979,7 @@ function showCreator(root, { onStart, onContinue }) {
     else if (d.act === 'continue') { root.onclick = root.oninput = root.onchange = null; onContinue(); return; }
     else if (d.set) {
       p[d.set] = d.v;
-      if (d.set === 'gender') { p.name = pick(Math.random, NAMES[p.gender]); if (p.gender === 'female' && p.hairStyle === 'bald') p.hairStyle = 'short'; }
+      if (d.set === 'gender') { p.name = pick(Math.random, NAMES[p.gender]); if (p.gender === 'female' && (p.hairStyle === 'bald' || p.hairStyle === 'mohawk')) p.hairStyle = 'short'; p.beard = 'none'; if (!OUTFITS[p.gender].includes(p.outfit)) p.outfit = OUTFITS[p.gender][0]; }
     } else if (d.trait) {
       if (!p.traits.includes(d.trait)) {
         const opposite = OPPOSITES.find(o => o.includes(d.trait))?.find(t => t !== d.trait);
