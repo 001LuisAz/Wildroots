@@ -84,11 +84,13 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 .creator-body { display: flex; gap: 14px; flex-wrap: wrap; }
 .creator aside { display: flex; flex-direction: column; gap: 6px; width: 190px; margin: 0 auto; } .big { width: 190px; height: 190px; border-radius: 14px; }
 .creator form { flex: 1; min-width: 270px; }
-.creator label { display: flex; gap: 8px; align-items: center; margin: 5px 0; } .creator label > span { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; justify-content: flex-end; }
-.creator label em { margin-left: auto; color: var(--soft); }
+.creator label, .creator .row { display: flex; gap: 8px; align-items: center; margin: 5px 0; } .creator label > span, .creator .row > span { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; justify-content: flex-end; }
+.creator .row em { margin-left: auto; color: var(--soft); }
 .swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; } .swatch.on { outline: 3px solid var(--accent); }
 .chip { padding: 2px 8px; text-transform: capitalize; font-size: 12px; }
-.attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; } .attrs div { display: flex; justify-content: space-between; align-items: center; } .attrs b { letter-spacing: 1px; margin: 0 5px; color: var(--accent); } .attrs button { padding: 0 7px; }
+.attrs { display: flex; flex-direction: column; gap: 6px; max-width: 320px; } .attrs > div { display: flex; align-items: center; gap: 8px; } .attrs > div > span:first-child { flex: 1; }
+.attrs b { letter-spacing: 2px; min-width: 76px; text-align: center; color: var(--accent); } .attrs button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; touch-action: manipulation; }
+.attrs button:disabled { opacity: .3; cursor: default; }
 .creator footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #account { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #account[hidden] { display: none; }
@@ -2927,7 +2929,7 @@ function showCreator(root, { onStart, onContinue }) {
     <div class="creator"><div class="creator-card">
       <header><h1>🌿 Wildroots</h1><p>A few people, untouched land, and everything still to build. Choose one to five survivors.</p></header>
       <nav class="slots">
-        ${people.map((q, i) => `<button class="slot ${i === cur ? 'on' : ''}" data-slot="${i}"><img src="${portrait(q)}" alt=""><span>${esc(q.name)}</span></button>`).join('')}
+        ${people.map((q, i) => `<button class="slot ${i === cur ? 'on' : ''}" data-slot="${i}"><img src="${portrait(q)}" alt=""><span translate="no">${esc(q.name)}</span></button>`).join('')}
         ${people.length < 5 ? '<button class="slot add" data-act="add">＋<span>Add</span></button>' : ''}
       </nav>
       <div class="creator-body">
@@ -2935,19 +2937,19 @@ function showCreator(root, { onStart, onContinue }) {
           <button data-act="random">🎲 Randomise person</button>
           ${people.length > 1 ? '<button data-act="remove">Remove</button>' : ''}</aside>
         <form autocomplete="off">
-          <label>Name <input id="name" maxlength="16" value="${esc(p.name)}"></label>
-          <label>Gender <span>${chips('gender', [['female', 'Female'], ['male', 'Male']], p.gender)}</span></label>
-          <label>Ethnicity <span><select id="ethnicity">${Object.entries(ETHNICITIES).map(([k, v]) => `<option value="${k}" ${k === p.ethnicity ? 'selected' : ''}>${v.label}</option>`).join('')}</select> <button type="button" data-act="ethnicity">🎲 Random</button></span></label>
-          <label>Skin <span>${swatches('skin', e.skins, p.skin)}</span></label>
-          <label>Hair colour <span>${swatches('hair', HAIR_COLORS.includes(p.hair) ? HAIR_COLORS : [p.hair, ...HAIR_COLORS], p.hair)}</span></label>
-          <label>Hairstyle <span>${chips('hairStyle', HAIR_STYLES.map(h => [h, h]), p.hairStyle)}</span></label>
-          <label>Face <span>${chips('face', FACES.map(f => [f, f]), p.face)}</span></label>
-          <label>Clothing <span>${swatches('cloth', CLOTH_COLORS, p.cloth)}</span></label>
-          <label>Personality (two) <span>${Object.entries(TRAITS).map(([k, t]) => `<button class="chip ${p.traits.includes(k) ? 'on' : ''}" data-trait="${k}" title="${t.hint}">${t.label}</button>`).join('')}</span></label>
+          <label>Name <input id="name" maxlength="16" autocomplete="off" translate="no" value="${esc(p.name)}"></label>
+          <div class="row">Gender <span>${chips('gender', [['female', 'Female'], ['male', 'Male']], p.gender)}</span></div>
+          <div class="row">Ethnicity <span><select id="ethnicity">${Object.entries(ETHNICITIES).map(([k, v]) => `<option value="${k}" ${k === p.ethnicity ? 'selected' : ''}>${v.label}</option>`).join('')}</select> <button type="button" data-act="ethnicity">🎲 Random</button></span></div>
+          <div class="row">Skin <span>${swatches('skin', e.skins, p.skin)}</span></div>
+          <div class="row">Hair colour <span>${swatches('hair', HAIR_COLORS.includes(p.hair) ? HAIR_COLORS : [p.hair, ...HAIR_COLORS], p.hair)}</span></div>
+          <div class="row">Hairstyle <span>${chips('hairStyle', HAIR_STYLES.map(h => [h, h]), p.hairStyle)}</span></div>
+          <div class="row">Face <span>${chips('face', FACES.map(f => [f, f]), p.face)}</span></div>
+          <div class="row">Clothing <span>${swatches('cloth', CLOTH_COLORS, p.cloth)}</span></div>
+          <div class="row">Personality (two) <span>${Object.entries(TRAITS).map(([k, t]) => `<button class="chip ${p.traits.includes(k) ? 'on' : ''}" data-trait="${k}" title="${t.hint}">${t.label}</button>`).join('')}</span></div>
           <p class="hint">${p.traits.map(t => `<b>${TRAITS[t].label}</b>: ${TRAITS[t].hint}`).join(' · ')}</p>
-          <label>Attributes <em>${POINTS - used} points left</em></label>
-          <div class="attrs">${Object.entries(ATTRS).map(([k, l]) => `<div>${l}<span><button data-attr="${k}" data-d="-1">−</button><b>${'●'.repeat(p.attrs[k])}${'○'.repeat(5 - p.attrs[k])}</b><button data-attr="${k}" data-d="1">+</button></span></div>`).join('')}</div>
-          ${cur > 0 ? `<label>Relation to ${esc(people[0].name)} <span>${chips('relation', [['friend', 'Friend'], ['sibling', 'Sibling'], ['partner', 'Partner']], p.relation)}</span></label>` : ''}
+          <div class="row">Attributes <em>${POINTS - used} points left</em></div>
+          <div class="attrs">${Object.entries(ATTRS).map(([k, l]) => `<div><span>${l}</span><button type="button" data-attr="${k}" data-d="-1" aria-label="Less ${l}" ${p.attrs[k] <= 1 ? 'disabled' : ''}>−</button><b>${'●'.repeat(p.attrs[k])}${'○'.repeat(5 - p.attrs[k])}</b><button type="button" data-attr="${k}" data-d="1" aria-label="More ${l}" ${p.attrs[k] >= 5 || used >= POINTS ? 'disabled' : ''}>+</button></div>`).join('')}</div>
+          ${cur > 0 ? `<div class="row">Relation to ${esc(people[0].name)} <span>${chips('relation', [['friend', 'Friend'], ['sibling', 'Sibling'], ['partner', 'Partner']], p.relation)}</span></div>` : ''}
         </form>
       </div>
       <footer>${onContinue ? '<button data-act="continue">Continue saved game</button>' : ''}<button class="primary" data-act="start">Begin with ${people.length} ${people.length > 1 ? 'people' : 'person'} →</button></footer>
@@ -2986,8 +2988,8 @@ function showCreator(root, { onStart, onContinue }) {
     const p = people[cur], e = ETHNICITIES[k];
     p.ethnicity = k; p.skin = pick(Math.random, e.skins); p.hair = pick(Math.random, e.hair);
   }
-  root.oninput = ev => { if (ev.target.id === 'name') { people[cur].name = ev.target.value.trim() || 'Nameless'; root.querySelectorAll('.slot span')[cur].textContent = people[cur].name; } };
-  root.onchange = ev => { if (ev.target.id === 'ethnicity') { setEthnicity(ev.target.value); draw(); } };
+  root.oninput = ev => { if (ev.target.id === 'name') { if (ev.target.value.trim()) people[cur].name = ev.target.value.trim(); root.querySelectorAll('.slot span')[cur].textContent = people[cur].name; } };
+  root.onchange = ev => { if (ev.target.id === 'name') ev.target.value = people[cur].name; if (ev.target.id === 'ethnicity') { setEthnicity(ev.target.value); draw(); } };
   draw();
 }
 
