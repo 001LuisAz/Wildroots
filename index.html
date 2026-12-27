@@ -70,6 +70,10 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #hud #banner { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; width: max-content; max-width: calc(100% - 12px); }
 .alert { background: #8e2f22; border: 1px solid #e3806e; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .alert.soft { background: var(--panel); border-color: var(--accent); }
+#hud #visitors { right: 6px; bottom: 220px; z-index: 5; }
+.card.vis { padding: 6px; width: auto; display: flex; flex-direction: column; gap: 4px; }
+.vishead { font-weight: 700; }
+.visrow { display: flex; align-items: center; gap: 6px; } .visrow img { width: 32px; height: 32px; border-radius: 6px; } .visrow b { flex: 1; min-width: 56px; }
 #hud #campad { position: absolute; right: 8px; top: 34%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #campad button { width: 46px; height: 46px; padding: 0; font-size: 18px; border-radius: 50%; background: var(--panel); touch-action: none; }
 #campad .keys { display: none; grid-template-columns: 46px 46px; gap: 4px; } #campad.open .keys { display: grid; }
@@ -1668,7 +1672,7 @@ class Figure {
     addBall(this.head, skin, 0, -0.035, 0.29, 0.07);
     // the mouth is a small arc that flips to show the mood
     this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.017, 6, 12, Math.PI), mat('#8a2f36'));
-    this.mouth.position.set(0, -0.13, 0.3); this.head.add(this.mouth);
+    this.mouth.position.set(0, -0.13, 0.243); this.head.add(this.mouth);
     this.hair(p);
     if (!female && p.stage === 'adult' && !raider) this.beard(p);
     this.tools = this.makeTools();
@@ -1698,6 +1702,19 @@ class Figure {
     if (style === 'ponytail') { addBall(h, '#d9534f', 0, 0.08, -0.37, 0.14); addBall(h, c, 0, -0.04, -0.42, 0.24, 0.3, 0.22); addBall(h, c, 0, -0.27, -0.42, 0.18, 0.36, 0.16); }
     if (style === 'pigtails') both(x => { addBall(h, '#d9534f', x * 0.34, 0.02, -0.1, 0.12); addBall(h, c, x * 0.43, -0.1, -0.1, 0.2, 0.28, 0.2); addBall(h, c, x * 0.45, -0.32, -0.09, 0.15, 0.26, 0.15); });
     if (style === 'braid') { for (let i = 0; i < 5; i++) addBall(h, c, (i % 2 ? 0.025 : -0.025), -0.08 - i * 0.13, -0.33 - i * 0.012, 0.22 - i * 0.022, 0.17, 0.18); addBall(h, '#d9534f', 0, -0.7, -0.39, 0.11, 0.07, 0.11); }
+    const tie = (x, y, z, d = 0.1) => addBall(h, '#d9534f', x, y, z, d);
+    if (style === 'space buns') both(x => { addBall(h, c, x * 0.25, 0.43, -0.08, 0.25); tie(x * 0.21, 0.34, -0.06, 0.09); });
+    if (style === 'twin braids') both(x => { for (let i = 0; i < 6; i++) addBall(h, c, x * (0.31 + (i % 2) * 0.03), -0.06 - i * 0.11, -0.05, 0.17 - i * 0.015, 0.14, 0.15); tie(x * 0.33, -0.7, -0.05); });
+    if (style === 'side braid') { addBall(h, c, 0.24, 0, -0.14, 0.28, 0.4, 0.3); for (let i = 0; i < 7; i++) addBall(h, c, 0.33 - i * 0.014 + (i % 2) * 0.035, -0.08 - i * 0.11, -0.02 + i * 0.035, 0.2 - i * 0.017, 0.15, 0.16); tie(0.25, -0.84, 0.21); }
+    if (style === 'crown braid') for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; addBall(h, c, Math.cos(a) * 0.31, 0.28 + (i % 2) * 0.035, -0.06 + Math.sin(a) * 0.29, 0.14, 0.12, 0.14); }
+    if (style === 'high ponytail') { tie(0, 0.43, -0.22, 0.17); for (let i = 0; i < 6; i++) addBall(h, c, 0, 0.47 - i * i * 0.032, -0.3 - Math.sin(i / 5 * 2.4) * 0.17, 0.26 - i * 0.022, 0.24, 0.22 - i * 0.015); }
+    if (style === 'waves') { for (let i = 0; i < 6; i++) both(x => addBall(h, c, x * (0.3 + (i % 2) * 0.07), 0.06 - i * 0.12, -0.1, 0.24, 0.18, 0.28)); for (let i = 0; i < 5; i++) addBall(h, c, (i % 2 - 0.5) * 0.12, -0.05 - i * 0.13, -0.27, 0.56 - i * 0.03, 0.2, 0.2); }
+    if (style === 'pixie') { addBall(h, c, -0.08, 0.27, 0.13, 0.5, 0.17, 0.3).rotation.z = 0.35; both(x => addCone(h, c, x * 0.28, -0.06, 0.09, 0.1, 0.24).rotation.x = Math.PI); addCone(h, c, 0, -0.12, -0.29, 0.2, 0.24).rotation.x = Math.PI - 0.3; }
+    if (style === 'flower crown') { addBall(h, c, 0, -0.1, -0.18, 0.68, 0.66, 0.34); both(x => addBall(h, c, x * 0.3, -0.14, -0.03, 0.17, 0.52, 0.28));
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 0.32, z = -0.06 + Math.sin(a) * 0.31; addBall(h, ['#e8627a', '#f4d35e', '#f7f3ea', '#9b7ede'][i % 4], x, 0.3, z, 0.12, 0.09, 0.12); addBall(h, '#5f8f3e', Math.cos(a + 0.26) * 0.31, 0.28, -0.06 + Math.sin(a + 0.26) * 0.3, 0.09, 0.05, 0.09); } }
+    if (style === 'half up') { addBall(h, c, 0, 0.4, -0.18, 0.23); tie(0, 0.34, -0.19, 0.11); addBall(h, c, 0, -0.18, -0.21, 0.6, 0.72, 0.24); both(x => addBall(h, c, x * 0.3, -0.2, -0.06, 0.14, 0.52, 0.22)); }
+    if (style === 'locs') for (let i = 0; i < 17; i++) { const a = -0.25 + i / 16 * (Math.PI + 0.5), x = Math.cos(a) * 0.32, z = -0.07 - Math.sin(a) * 0.29, len = 0.5 + (i % 3) * 0.09;
+      const loc = addCyl(h, c, x * 1.08, 0.14 - len / 2, z * 1.04, 0.085, len); loc.rotation.set(z * 0.2, 0, x * 0.22); addBall(h, c, x * 1.15, 0.14 - len, z * 1.09, 0.09); addBall(h, c, x * 0.9, 0.22, z * 0.9, 0.17); }
     if (style === 'curly') for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.04, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.2 + (i % 4) * 0.07 - (z < -0.2 ? 0.14 : 0), Math.min(z, 0.12), 0.24); }
     if (style === 'spiky') for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.19, z = (Math.floor(i / 3) - 1) * 0.18 - 0.05; const k = addCone(h, c, x * 1.1, 0.4 - Math.abs(x) * 0.3, z, 0.18, 0.26); k.rotation.set(z * 1.2, 0, -x * 1.8); }
   }
@@ -1730,6 +1747,7 @@ class Figure {
     const happy = h >= 55, sad = h < 35;
     this.mouth.rotation.z = happy ? Math.PI : 0;
     this.mouth.position.y = happy ? -0.11 : -0.17;
+    this.mouth.position.z = happy ? 0.247 : 0.226; this.mouth.rotation.x = 0.39; // follows the curve of the chin
     this.mouth.scale.y = !happy && !sad ? 0.15 : 1;
     this.brows[0].rotation.z = sad ? 0.3 : 0; this.brows[1].rotation.z = sad ? -0.3 : 0;
   }
@@ -1920,8 +1938,8 @@ const ETHNICITIES = {
   pacific:       { label: 'Pacific Islander', skins: ['#a5704a','#8f5c3b','#bc865c'], hair: ['#140e0c','#33211a'] },
 };
 const HAIR_COLORS = ['#121010','#2a1a12','#4a2e1d','#6b4226','#a0522d','#c99a4e','#e3c985','#8d8d8d'];
-const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','bald'];
-const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald'] };
+const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','bald'];
+const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald'] };
 const BEARDS = ['none','stubble','moustache','goatee','full','long beard'];
 const OUTFITS = { female: ['dress','skirt','tunic','overalls','shirt','vest'], male: ['tunic','shirt','overalls','vest'] };
 // people saved before outfits existed still get one of their own
@@ -3536,6 +3554,7 @@ function npcInteract(s, p, v, action) {
     case 'insult': s.reputation = (s.reputation || 0) - 1; v.leaves = Math.min(v.leaves, s.time + 60); return done(-45, `${p.name} insulted ${v.name}. Their community will remember.`);
     case 'invite': {
       if (v.attitude < 45) { v.met.invite = false; return `${v.name} is not ready (${Math.round(v.attitude)}/45). Greet them and share food.`; }
+      if (bedCount(s) <= living(s).length + s.expecting.length) { v.met.invite = false; return 'No spare bed: build another hut'; }
       join(s, v, p);
       return null;
     }
@@ -3820,7 +3839,7 @@ Works faster=Trabalha mais depressa
 Works slower, likes resting=Trabalha devagar, gosta de descansar
 Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
-short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado
+short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
 Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
@@ -4071,6 +4090,7 @@ const patterns = [
   [/^(.+) put out the campfire$/, m => `${m[1]} apagou a fogueira`],
   [/^(.+) is finished!$/, m => `Construção concluída: ${tr(m[1])}!`],
   [/^Goats gave (\d+) wool and (\d+) milk$/, m => `As cabras deram ${m[1]} de lã e ${m[2]} de leite`],
+  [/^👋 Visitors \((\d+)\) (.)$/, m => `👋 Visitantes (${m[1]}) ${m[2]}`],
   [/^(?:👋 )?A traveller has arrived: (.+)$/, m => `👋 Chegou um viajante: ${m[1]}`],
   [/^(.+), a traveller from another community, was seen near the (\w+)$/, m => `${m[1]}, viajante de outra comunidade, apareceu perto de: ${tr(cap(m[2] === 'settlement' ? 'camp' : m[2]))}`],
   [/^(.+) moved on$/, m => `${m[1]} seguiu viagem`],
@@ -4277,6 +4297,13 @@ function portrait(p, size = 96) {
   if (style === 'pigtails') for (const x of [17, 83]) { oval(x, 53, 8, 14, p.hair); oval(x, 40, 4, 4, '#d9534f'); }
   if (style === 'bun') oval(50, 15, 12, 11, p.hair);
   if (style === 'topknot') oval(50, 14, 8, 9, p.hair);
+  if (style === 'space buns') for (const x of [29, 71]) oval(x, 19, 11, 11, p.hair);
+  if (style === 'twin braids') for (const x of [22, 78]) { for (let i = 0; i < 5; i++) oval(x + (i % 2 ? 2 : -2), 48 + i * 9, 7 - i * 0.6, 6, p.hair); oval(x, 92, 4, 4, '#d9534f'); }
+  if (style === 'high ponytail') { oval(73, 20, 12, 13, p.hair); oval(82, 40, 8, 20, p.hair); }
+  if (style === 'waves') for (let i = 0; i < 6; i++) for (const x of [24, 76]) oval(x + (i % 2 ? 4 : -2), 36 + i * 9, 11, 8, p.hair);
+  if (style === 'flower crown' || style === 'half up') { g.fillStyle = p.hair; g.beginPath(); g.roundRect(20, 30, 60, 52, 16); g.fill(); }
+  if (style === 'half up') oval(50, 15, 9, 9, p.hair);
+  if (style === 'locs') for (let i = 0; i < 9; i++) { const x = 19 + i * 7.7; g.fillStyle = p.hair; g.beginPath(); g.roundRect(x, 30, 6, i < 2 || i > 6 ? 54 + (i % 2) * 8 : 30, 3); g.fill(); }
   if (style === 'afro') oval(50, 37, 39, 34, p.hair);
   oval(50, 104, 36, 27, outfit === 'overalls' || outfit === 'vest' ? '#efe6d2' : outfit === 'skirt' ? '#f4efe4' : p.cloth);
   g.fillStyle = p.cloth;
@@ -4299,6 +4326,9 @@ function portrait(p, size = 96) {
     if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) oval(25 + i * 6.3, 28 - Math.sin(i / 8 * Math.PI) * 9, 9, 9, p.hair);
     else { g.fillStyle = p.hair; g.beginPath(); g.ellipse(50, 36, rx + 3, 21, 0, Math.PI, Math.PI * 2); g.fill(); }
   }
+  if (style === 'side braid') { for (let i = 0; i < 6; i++) oval(74 + (i % 2 ? 2 : -2) - i, 47 + i * 9, 8 - i * 0.7, 6, p.hair); oval(68, 99, 4, 3, '#d9534f'); }
+  if (style === 'crown braid') for (let i = 0; i < 11; i++) oval(25 + i * 5, 31 - Math.sin(i / 10 * Math.PI) * 11, 5, 4.5, p.hair);
+  if (style === 'flower crown') for (let i = 0; i < 7; i++) oval(26 + i * 8, 30 - Math.sin(i / 6 * Math.PI) * 9, 4.5, 4.5, ['#e8627a', '#f4d35e', '#f7f3ea', '#9b7ede'][i % 4]);
   for (const x of [40, 60]) { oval(x, 47, 5, 3.5, '#fff'); oval(x, 47, 2.4, 2.6, '#221710'); g.fillStyle = p.hair; g.fillRect(x - 6, 39, 12, 2.4); }
   oval(50, 56, 3, 4, 'rgba(0,0,0,.12)');
   for (const x of [32, 68]) oval(x, 57, 5, 3, 'rgba(225,90,90,.35)');
@@ -4346,7 +4376,7 @@ addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); dusk.pause(); theme?.pause(); } else unlock();
+  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); dusk.pause(); rainfall.pause(); theme?.pause(); } else unlock();
 });
 
 function tone(out, at, freq, len, vol, type = 'sine', to = freq, attack = 0.005) {
@@ -4421,7 +4451,7 @@ function gameMusic() {
   if (!wanted) { theme?.pause(); return; }
   if (themeFailed) return compose();
   if (!theme) {
-    theme = new Audio('music/the-pilgrimage.mp3'); theme.loop = true; theme.volume = .35;
+    theme = new Audio('music/the-pilgrimage.mp3'); theme.loop = true; theme.volume = .8;
     theme.onerror = () => { themeFailed = true; };
   }
   if (theme.paused && !theme.pending) { theme.pending = true; theme.play().catch(() => {}).finally(() => { theme.pending = false; }); }
@@ -4431,8 +4461,7 @@ function gameMusic() {
 function update(state, listener, selectedId, running) {
   if (!ctx || ctx.state !== 'running') return;
   gameMusic();
-  daytime(state);
-  nighttime(state);
+  ambience(state);
   const raid = state.raid, id = raid ? 'raid' + raid.start : null;
   if (id && !greeted.has(id)) {
     greeted.add(id);
@@ -4484,7 +4513,7 @@ function store(mode, run) {
 function useFile(blob) {
   if (own) { own.pause(); URL.revokeObjectURL(own.src); own = null; }
   if (!blob) return;
-  own = new Audio(URL.createObjectURL(blob)); own.loop = true; own.volume = 0.45;
+  own = new Audio(URL.createObjectURL(blob)); own.loop = true; own.volume = 0.35;
   if (prefs.music && ctx) own.play().catch(() => {});
 }
 store('readonly', files => files.get('music')).then(blob => blob && !own && useFile(blob)).catch(() => {});
@@ -4493,21 +4522,22 @@ store('readonly', files => files.get('music')).then(blob => blob && !own && useF
 // from dawn to dusk, fading in and out.
 let ownNature = false;
 // Crickets and campfire from dusk to dawn: "Sounds of the forest night" by Kingcornz (Freesound, CC0).
-const dusk = new Audio('sounds/forest-night.mp3'); dusk.loop = true; dusk.volume = 0; dusk.preload = 'none';
-function nighttime(state) {
-  const hour = (state.time % 1440) / 60, night = prefs.effects && (hour >= 20 || hour < 6);
-  const volume = Math.max(0, Math.min(.18, dusk.volume + (night ? .001 : -.001)));
-  dusk.volume = volume;
-  if (night && dusk.paused && !dusk.pending) { dusk.pending = true; dusk.play().catch(() => {}).finally(() => { dusk.pending = false; }); }
-  else if (!night && (!volume || !prefs.effects) && !dusk.paused) dusk.pause();
+// Heavy rain while it rains: JuliusH (Pixabay).
+const loopOf = src => { const a = new Audio(src); a.loop = true; a.volume = 0; a.preload = 'none'; return a; };
+const dusk = loopOf('sounds/forest-night.mp3'), rainfall = loopOf('sounds/rain.mp3');
+// phones may ignore volume, so each track keeps its own fade level and still pauses at zero
+function fadeTo(a, target) {
+  a.fade = (a.fade || 0) + Math.max(-.01, Math.min(.01, target - (a.fade || 0)));
+  if (a.fade < .005 && !target) a.fade = 0;
+  a.volume = Math.max(0, Math.min(1, a.fade));
+  if (target && a.paused && !a.pending) { a.pending = true; a.play().catch(() => {}).finally(() => { a.pending = false; }); }
+  else if (!a.fade && !a.paused) a.pause();
 }
-function daytime(state) {
-  if (!amb) return;
-  const hour = (state.time % 1440) / 60, day = prefs.effects && hour >= 6 && hour < 20;
-  const volume = Math.max(0, Math.min(.4, amb.volume + (day ? .002 : -.002)));
-  amb.volume = volume;
-  if (day && amb.paused && !amb.pending) { amb.pending = true; amb.play().catch(() => {}).finally(() => { amb && (amb.pending = false); }); }
-  else if (!day && (!volume || !prefs.effects) && !amb.paused) amb.pause();
+function ambience(state) {
+  const hour = (state.time % 1440) / 60, day = hour >= 6 && hour < 20, on = prefs.effects, rain = !!state.env.rain;
+  if (amb) fadeTo(amb, on && day ? (rain ? .25 : 1) : 0);
+  fadeTo(dusk, on && !day ? (rain ? .3 : .85) : 0);
+  fadeTo(rainfall, on && rain ? .9 : 0);
 }
 function useNature(blob) {
   if (amb) { amb.pause(); URL.revokeObjectURL(amb.src); amb = null; }
@@ -4532,7 +4562,7 @@ function removeNature() { useNature(null); store('readwrite', files => files.del
 function defaultMusic() { useFile(null); store('readwrite', files => files.delete('music')).catch(() => {}); }
 function toggle(kind) {
   prefs[kind] = !prefs[kind]; savePrefs(); unlock();
-  if (kind === 'effects' && !prefs.effects) { amb?.pause(); dusk.pause(); }
+  if (kind === 'effects' && !prefs.effects) { amb?.pause(); dusk.pause(); rainfall.pause(); }
   if (kind === 'music') {
     if (!prefs.music) { own?.pause(); theme?.pause(); } else own?.play().catch(() => {});
     if (music) music.gain.value = prefs.music ? 0.16 : 0;
@@ -4600,7 +4630,7 @@ class HUD {
     this.root = root; this.game = game;
     this.zone = null; this.panel = null; this.placing = null; this.target = null; this.holding = false;
     this.cache = {};
-    root.innerHTML = ['top', 'env', 'roster', 'side', 'actions', 'popup', 'modal', 'banner', 'toasts'].map(id => `<div id="${id}"></div>`).join('');
+    root.innerHTML = ['top', 'env', 'roster', 'side', 'actions', 'visitors', 'popup', 'modal', 'banner', 'toasts'].map(id => `<div id="${id}"></div>`).join('');
     this.cameraPad(root);
     this.el = Object.fromEntries([...root.children].map(c => [c.id, c]));
     root.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { this.act(b.dataset.a, b.dataset.v, b); this.labels.clear(); this.draw(); } };
@@ -4715,6 +4745,7 @@ class HUD {
         g.view.rig.follow = null; g.view.rig.focus(n.x, n.z, 22); this.target = n.id;
         break;
       }
+      case 'visitorsMenu': this.visitorsClosed = !this.visitorsClosed; break;
       case 'cancelPlace': this.placing = null; g.view.showGhost(null); break;
       case 'builders': { let n = 0; for (const q of living(s)) if (q.stage !== 'baby' && q.energy > 20 && !T.assign(s, q, 'build', { byPlayer: true })) n++; this.say(n ? null : 'Nobody is able to build right now'); break; }
       case 'defendAll': for (const q of living(s)) if (q.stage === 'adult') T.assign(s, q, 'defend', { byPlayer: true }); break;
@@ -4786,6 +4817,11 @@ class HUD {
     this.set('popup', p && this.target !== null ? this.popup(p) : '');
     this.set('modal', this.modal(c));
     this.set('banner', this.banner());
+    this.set('visitors', this.visitorMenu());
+    // sit just above the action bar, and keep the messages above this menu
+    const list = document.getElementById('visitors'), actionsHeight = document.getElementById('actions').offsetHeight;
+    list.style.bottom = `${actionsHeight + 12}px`;
+    document.getElementById('toasts').style.bottom = s.visitors.length ? `${actionsHeight + list.offsetHeight + 20}px` : '';
 
     for (const a of s.alerts.splice(0)) this.toast(a.text, a.kind);
   }
@@ -4847,6 +4883,12 @@ class HUD {
       ${why && p.stage === 'adult' && q.stage === 'adult' ? `<p class="hint">Romance: ${why}</p>` : ''}
       ${r.partner ? `<button data-a="child" class="${child ? 'off' : ''}">👶 Have a child</button>${child ? `<p class="hint">${child}</p>` : ''}` : ''}
       <button data-a="select" data-v="${q.id}">👤 Control ${esc(q.name)}</button></div>`;
+  }
+
+  visitorMenu() {
+    const list = this.s.visitors;
+    if (!list.length) return '';
+    return `<div class="card vis"><button class="vishead" data-a="visitorsMenu">👋 Visitors (${list.length}) ${this.visitorsClosed ? '▸' : '▾'}</button>${this.visitorsClosed ? '' : list.map(v => `<div class="visrow"><img src="${portrait(v, 32)}" alt=""><b>${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`).join('')}</div>`;
   }
 
   banner() {
@@ -4914,7 +4956,7 @@ class HUD {
         <p><button data-a="music" class="${audio.prefs.music ? 'on' : ''}">🎵 Music</button><button data-a="effects" class="${audio.prefs.effects ? 'on' : ''}">🔊 Sounds</button></p>
         <p><button data-a="mymusic">📁 My own music</button>${audio.hasOwnMusic() ? ' <button data-a="tune">Game music</button>' : ''}</p>
         <p><button data-a="mynature">🌿 My nature sounds (daytime)</button>${audio.hasNature() ? ' <button data-a="nonature">Remove nature sounds</button>' : ''}</p>
-        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>🐦 Sound Effect by @BurghRecords (Sonny Fascia) · <a href="https://youtu.be/rw612SarGFQ" target="_blank" rel="noopener">YouTube</a><br>🦗 <a href="https://freesound.org/people/Kingcornz/sounds/342369/" target="_blank" rel="noopener">Forest night · Kingcornz · CC0</a></p>
+        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>🐦 Sound Effect by @BurghRecords (Sonny Fascia) · <a href="https://youtu.be/rw612SarGFQ" target="_blank" rel="noopener">YouTube</a><br>🦗 <a href="https://freesound.org/people/Kingcornz/sounds/342369/" target="_blank" rel="noopener">Forest night · Kingcornz · CC0</a><br>🌧️ Heavy rain · JuliusH · Pixabay</p>
         <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';
