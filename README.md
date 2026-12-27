@@ -7,3 +7,4 @@ Play as a guest (progress stays in your browser), or create an account to save p
 ## Credits / Créditos
 
 - Music: "The Pilgrimage", composed and performed by [Viktor Kraus](https://opengameart.org/content/the-pilgrimage-0), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Unchanged.
+- Daytime nature ambience: Sound Effect by @BurghRecords (recorded by Sonny Fascia in Selkirk, Scotland), [source](https://youtu.be/rw612SarGFQ). Used as part of the game; please do not re-upload or sell it on its own.

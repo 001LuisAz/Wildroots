@@ -4427,7 +4427,9 @@ function useFile(blob) {
 }
 store('readonly', files => files.get('music')).then(blob => blob && !own && useFile(blob)).catch(() => {});
 
-// The player's own nature recording plays from dawn to dusk, fading in and out.
+// Birdsong (Sound Effect by @BurghRecords, recorded by Sonny Fascia) or the player's own recording,
+// from dawn to dusk, fading in and out.
+let ownNature = false;
 function daytime(state) {
   if (!amb) return;
   const hour = (state.time % 1440) / 60, day = prefs.effects && hour >= 6 && hour < 20;
@@ -4438,10 +4440,11 @@ function daytime(state) {
 }
 function useNature(blob) {
   if (amb) { amb.pause(); URL.revokeObjectURL(amb.src); amb = null; }
-  if (!blob) return;
-  amb = new Audio(URL.createObjectURL(blob)); amb.loop = true; amb.volume = 0;
+  ownNature = !!blob;
+  amb = new Audio(blob ? URL.createObjectURL(blob) : 'sounds/spring-day.mp3'); amb.loop = true; amb.volume = 0;
 }
-store('readonly', files => files.get('nature')).then(blob => blob && !amb && useNature(blob)).catch(() => {});
+useNature(null);
+store('readonly', files => files.get('nature')).then(blob => blob && !ownNature && useNature(blob)).catch(() => {});
 function pick(done) {
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'audio/*';
@@ -4465,7 +4468,7 @@ function toggle(kind) {
   }
 }
 
-return { prefs, update, toggle, chooseMusic, defaultMusic, chooseNature, removeNature, hasOwnMusic: () => !!own, hasNature: () => !!amb };
+return { prefs, update, toggle, chooseMusic, defaultMusic, chooseNature, removeNature, hasOwnMusic: () => !!own, hasNature: () => ownNature };
 })();
 
 const m_src_ui_hud_js = (() => {
@@ -4840,7 +4843,7 @@ class HUD {
         <p><button data-a="music" class="${audio.prefs.music ? 'on' : ''}">🎵 Music</button><button data-a="effects" class="${audio.prefs.effects ? 'on' : ''}">🔊 Sounds</button></p>
         <p><button data-a="mymusic">📁 My own music</button>${audio.hasOwnMusic() ? ' <button data-a="tune">Game music</button>' : ''}</p>
         <p><button data-a="mynature">🌿 My nature sounds (daytime)</button>${audio.hasNature() ? ' <button data-a="nonature">Remove nature sounds</button>' : ''}</p>
-        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></p>
+        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>🐦 Sound Effect by @BurghRecords (Sonny Fascia) · <a href="https://youtu.be/rw612SarGFQ" target="_blank" rel="noopener">YouTube</a></p>
         <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';
