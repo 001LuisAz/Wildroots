@@ -1097,7 +1097,7 @@ function newState(defs, seed = Math.floor(Math.random() * 1e9)) {
   state.people.slice(1).forEach(p => {
     const r = rel(state, first.id, p.id);
     if (p.relation === 'sibling') { r.family = 'sibling'; r.friend = 50; }
-    if (p.relation === 'partner' && !state.people.some(q => q !== first && rel(state, first.id, q.id).partner)) { r.partner = true; r.friend = 65; r.romance = 65; }
+    if (p.relation === 'partner' && first.gender !== p.gender && !state.people.some(q => q !== first && rel(state, first.id, q.id).partner)) { r.partner = true; r.friend = 65; r.romance = 65; }
   });
   // siblings of the first character are siblings of each other
   const sibs = state.people.slice(1).filter(p => p.relation === 'sibling');
@@ -1740,14 +1740,28 @@ function stageName(r) {
 
 const related = (state, a, b) => {
   const r = rel(state, a.id, b.id);
-  return !!r.family || a.parents.includes(b.id) || b.parents.includes(a.id) || a.parents.some(p => b.parents.includes(p));
+  const grandparent = (x, y) => x.parents.some(id => byId(state, id)?.parents.includes(y.id));
+  return !!r.family || a.parents.includes(b.id) || b.parents.includes(a.id) || a.parents.some(p => b.parents.includes(p)) || grandparent(a, b) || grandparent(b, a);
 };
+
+// Romance exists only between a man and a woman who are not family.
+const couplable = (state, a, b) => a.gender !== b.gender && !related(state, a, b);
+
+function trimRomance(state) {
+  const people = living(state);
+  people.forEach((a, i) => people.slice(i + 1).forEach(b => {
+    if (couplable(state, a, b)) return;
+    const r = rel(state, a.id, b.id);
+    r.romance = 0; r.partner = false;
+  }));
+}
 
 const partnerOf = (state, p) => living(state).find(q => q !== p && rel(state, p.id, q.id).partner);
 
 function canRomance(state, a, b) {
   if (a.stage !== 'adult' || b.stage !== 'adult') return 'Romance is only for adults';
   if (related(state, a, b)) return 'They are family';
+  if (a.gender === b.gender) return 'Romance is only between a man and a woman';
   const r = rel(state, a.id, b.id);
   if (r.partner) return null;
   if (r.friend < 55) return 'Needs a stronger friendship first (55)';
@@ -1761,7 +1775,7 @@ function changeRel(state, a, b, friend, romance = 0) {
   const mult = friend > 0 ? (traitProduct(a, 'social') + traitProduct(b, 'social')) / 2 : 1;
   const before = stageName(r);
   r.friend = clamp(r.friend + friend * mult, -100, 100);
-  if (romance && a.stage === 'adult' && b.stage === 'adult' && !related(state, a, b)) r.romance = clamp(r.romance + romance * (romance > 0 ? mult : 1));
+  if (romance && a.stage === 'adult' && b.stage === 'adult' && couplable(state, a, b)) r.romance = clamp(r.romance + romance * (romance > 0 ? mult : 1));
   if (!r.partner && r.romance >= 60 && r.friend >= 60 && !partnerOf(state, a) && !partnerOf(state, b)) {
     r.partner = true;
     log(state, `${a.name} and ${b.name} are now a couple ❤️`, 'good');
@@ -1859,7 +1873,7 @@ function updateFamily(state) {
   }
 }
 
-return { stageName, related, canRomance, changeRel, finishInteraction, bedCount, childBlocker, haveChild, updateFamily };
+return { stageName, related, trimRomance, canRomance, changeRel, finishInteraction, bedCount, childBlocker, haveChild, updateFamily };
 })();
 
 // ---- src/sim/tasks.js
@@ -2622,7 +2636,7 @@ const { SETTLEMENT, riverX } = m_src_sim_world_js;
 const { updateEnvironment, dailyEnvironment } = m_src_sim_environment_js;
 const { updateNeeds, sicken, isNight } = m_src_sim_needs_js;
 const { updateTask, autonomy, endTask } = m_src_sim_tasks_js;
-const { updateFamily } = m_src_sim_social_js;
+const { updateFamily, trimRomance } = m_src_sim_social_js;
 const ev = m_src_sim_events_js;
 function updateHuts(s, dt) {
   for (const hut of built(s, 'hut')) {
@@ -2671,6 +2685,7 @@ function step(s, dt) {
 }
 
 function tick(s, minutes) {
+  trimRomance(s); // also clears what older saved games may hold
   while (minutes > 0.0001) { const d = Math.min(2, minutes); step(s, d); minutes -= d; }
 }
 
@@ -2770,7 +2785,7 @@ Build=Construir|People=Pessoas|Stores=Armazém|Log=Diário|Help=Ajuda
 adult=adulto|child=criança|baby=bebé|female=mulher|male=homem|wool clothes=roupa de lã|sibling=irmãos|parent=pai ou filho
 Idle=Sem tarefa|Resting=A descansar|Crying for attention=A chorar por atenção|Leading a goat home=A levar uma cabra para casa|Carrying it home=A levar para casa
 Romantic relationship=Relação amorosa|Romantic interest=Interesse amoroso|Close friendship=Grande amizade|Friendship=Amizade|Rivals=Rivais|Acquaintance=Conhecidos|Siblings=Irmãos|Parent and child=Pai e filho
-Romance is only for adults=O romance é só para adultos
+Romance is only for adults=O romance é só para adultos|Romance is only between a man and a woman=O romance é só entre um homem e uma mulher
 They are family=São da mesma família
 Needs a stronger friendship first (55)=Primeiro é preciso uma amizade mais forte (55)
 They are not a couple=Não são um casal
@@ -3552,7 +3567,7 @@ function showCreator(root, { onStart, onContinue }) {
           <p class="hint">${p.traits.map(t => `<b>${TRAITS[t].label}</b>: ${TRAITS[t].hint}`).join(' · ')}</p>
           <div class="row">Attributes <em>${POINTS - used} points left</em></div>
           <div class="attrs">${Object.entries(ATTRS).map(([k, l]) => `<div><span>${l}</span><button type="button" data-attr="${k}" data-d="-1" aria-label="Less ${l}" ${p.attrs[k] <= 1 ? 'disabled' : ''}>−</button><b>${'●'.repeat(p.attrs[k])}${'○'.repeat(5 - p.attrs[k])}</b><button type="button" data-attr="${k}" data-d="1" aria-label="More ${l}" ${p.attrs[k] >= 5 || used >= POINTS ? 'disabled' : ''}>+</button></div>`).join('')}</div>
-          ${cur > 0 ? `<div class="row">Relation to ${esc(people[0].name)} <span>${chips('relation', [['friend', 'Friend'], ['sibling', 'Sibling'], ['partner', 'Partner']], p.relation)}</span></div>` : ''}
+          ${cur > 0 ? `<div class="row">Relation to ${esc(people[0].name)} <span>${chips('relation', [['friend', 'Friend'], ['sibling', 'Sibling'], ...(p.gender !== people[0].gender ? [['partner', 'Partner']] : [])], p.relation === 'partner' && p.gender === people[0].gender ? 'friend' : p.relation)}</span></div>` : ''}
         </form>
       </div>
       <footer>${onContinue ? '<button data-act="continue">Continue saved game</button>' : ''}<button class="primary" data-act="start">Begin with ${people.length} ${people.length > 1 ? 'people' : 'person'} →</button></footer>
