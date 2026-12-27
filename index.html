@@ -70,6 +70,9 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #hud #banner { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; width: max-content; max-width: calc(100% - 12px); }
 .alert { background: #8e2f22; border: 1px solid #e3806e; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .alert.soft { background: var(--panel); border-color: var(--accent); }
+.alert.arrival { background: var(--accent); border: 2px solid #fff; color: #2b2008; font-size: 14px; padding: 10px 14px; box-shadow: 0 0 18px #ffd66b; animation: arrive 1.1s ease-in-out infinite; }
+.alert.arrival button { color: var(--ink); }
+@keyframes arrive { 50% { transform: scale(1.06); box-shadow: 0 0 32px #ffd66b; } }
 #toasts { right: 6px; bottom: 190px; width: 270px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; z-index: 6 !important; }
 .toast { background: var(--panel); border-left: 4px solid var(--soft); border-radius: 8px; padding: 6px 10px; animation: in .25s; }
 .toast.good { border-color: #7fd05c; } .toast.bad { border-color: #ff6f5c; } .toast.warn { border-color: #ffc14d; }
@@ -2805,7 +2808,7 @@ Wells and infrastructure. Construction work is 30% faster.=Poços e infraestrutu
 Organised farming. Harvests are 50% larger.=Cultivo organizado. Colheitas 50% maiores.
 A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doenças passam em metade do tempo.
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
-Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Dance together=Dançar juntos|Go camping together=Acampar juntos
+Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|👀 See=👀 Ver|Dance together=Dançar juntos|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
 Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🎵 Music=🎵 Música|🔊 Sounds=🔊 Sons|📁 My own music=📁 A minha música|Game music=Música do jogo|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
@@ -3028,6 +3031,7 @@ const patterns = [
   [/^(.+) put out the campfire$/, m => `${m[1]} apagou a fogueira`],
   [/^(.+) is finished!$/, m => `Construção concluída: ${tr(m[1])}!`],
   [/^Goats gave (\d+) wool and (\d+) milk$/, m => `As cabras deram ${m[1]} de lã e ${m[2]} de leite`],
+  [/^(?:👋 )?A traveller has arrived: (.+)$/, m => `👋 Chegou um viajante: ${m[1]}`],
   [/^(.+), a traveller from another community, was seen near the (\w+)$/, m => `${m[1]}, viajante de outra comunidade, apareceu perto de: ${tr(cap(m[2] === 'settlement' ? 'camp' : m[2]))}`],
   [/^(.+) moved on$/, m => `${m[1]} seguiu viagem`],
   [/^(.+) is too far away\. Use "Walk to them" first\.$/, m => `${m[1]} está demasiado longe. Primeiro use "Levar até lá".`],
@@ -3257,7 +3261,7 @@ try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch
 const savePrefs = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
 
 let ctx = null, sfx = null, music = null, noise = null, own = null, nextNote = 0, bar = 0;
-const timers = new Map();
+const timers = new Map(), greeted = new Set();
 
 function unlock() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -3349,6 +3353,13 @@ function compose() {
 function update(state, listener, selectedId, running) {
   if (!ctx || ctx.state !== 'running') return;
   if (prefs.music && !own) compose();
+  for (const v of state.visitors) {
+    if (v.noticed || greeted.has(v.id)) continue;
+    greeted.add(v.id);
+    if (!prefs.effects) continue;
+    [587.33, 739.99, 880, 1174.66].forEach((f, i) => tone(sfx, ctx.currentTime + 0.05 + i * 0.16, f, 0.7, 0.4, 'triangle'));
+    navigator.vibrate?.([120, 80, 120]);
+  }
   if (!prefs.effects || !running) return;
   const now = ctx.currentTime;
   let played = 0;
@@ -3536,6 +3547,13 @@ class HUD {
         else { this.placing = v; this.panel = null; this.toast(`Tap the ground near camp to place the ${def.label.toLowerCase()}. Esc cancels.`); }
         break;
       }
+      case 'seeVisitor': case 'noticed': {
+        const n = s.visitors.find(n => n.id === +v);
+        if (!n) break;
+        n.noticed = true;
+        if (a === 'seeVisitor') { g.view.rig.follow = null; g.view.rig.focus(n.x, n.z, 22); this.target = n.id; }
+        break;
+      }
       case 'cancelPlace': this.placing = null; g.view.showGhost(null); break;
       case 'builders': { let n = 0; for (const q of living(s)) if (q.stage !== 'baby' && q.energy > 20 && !T.assign(s, q, 'build', { byPlayer: true })) n++; this.say(n ? null : 'Nobody is able to build right now'); break; }
       case 'defendAll': for (const q of living(s)) if (q.stage === 'adult') T.assign(s, q, 'defend', { byPlayer: true }); break;
@@ -3675,6 +3693,7 @@ class HUD {
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
     if (built(s, 'campfire').some(f => f.lit) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
+    for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button><button data-a="noticed" data-v="${v.id}" aria-label="Close">✕</button></div>`);
     if (this.placing) out.push(`<div class="alert soft">Placing: ${BUILDINGS[this.placing].label}<button data-a="cancelPlace">Cancel</button></div>`);
     return out.join('');
   }
