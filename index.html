@@ -1141,6 +1141,7 @@ const PARTS = {
   hut: [[0, -2.35, 3.1, 0.15], [-3, -0.7, 0.15, 1.7], [3, -0.7, 0.15, 1.7], [-3, 2.3, 0.2], [3, 2.3, 0.2], [2.1, 1.3, 0.45]],
   stonehut: [[0, -2.35, 3.1, 0.15], [-3, -0.7, 0.15, 1.7], [3, -0.7, 0.15, 1.7], [-3, 2.3, 0.2], [3, 2.3, 0.2], [2.1, 1.3, 0.45]],
   fireplace: [[-2.3, -1.7, 0.65, 0.45]],
+  hall: [[0, 0, 1], [0, -4, 5.1, 0.2], [-5, -1.25, 0.2, 2.75], [5, -1.25, 0.2, 2.75], [-5, 4, 0.3], [5, 4, 0.3]],
   pen: [[0, 0, 4.1, 4.1]],
   rack: [[0, 0, 1.75, 0.2]],
   palisade: [[0, 0, 1.45, 1.45], [0, 2.2, 1.9, 0.3]],
@@ -1472,6 +1473,34 @@ const makers = {
     out.fire = flames(g, 0, 0.2, 0, 1.3);
     out.light = new THREE.PointLight('#ff9a3c', 0, 26, 1); out.light.position.set(0, 2, 0); g.add(out.light);
   },
+  hall(g, out) {
+    const wood = '#7a5432', dark = '#5c3b22';
+    addBox(g, '#8d7248', 0, 0.07, 0, 10.4, 0.14, 8.4);
+    const rail = (x, y, z, len, turn) => { const l = addCyl(g, wood, x, y, z, 0.42, len); l.rotation.z = Math.PI / 2; const w = group(g, x, y, z); w.rotation.y = turn; l.position.set(0, 0, 0); w.add(l); return l; };
+    // log walls at the back and halfway along the sides; the front stays wide open
+    for (let i = 0; i < 6; i++) { const y = 0.32 + i * 0.4; rail(0, y, -4, 10.2, 0); for (const x of [-5, 5]) rail(x, y, -1.25, 5.6, Math.PI / 2); }
+    for (const x of [-5, 0, 5]) for (const z of [-4, 4]) if (x || z < 0) addCyl(g, dark, x, 1.75, z, 0.5, 3.5);
+    for (const x of [-5, 5]) addCyl(g, dark, x, 1.75, 1.5, 0.45, 3.5);
+    for (const z of [-4, 4]) { const b = addCyl(g, dark, 0, 3.45, z, 0.36, 10.6); b.rotation.z = Math.PI / 2; }
+    // the hearth in the middle, with its pot
+    const stone = m_src_render_real_js.boulder(6, 0.25);
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(stone, m_src_render_real_js.rockMaterial()); m.position.set(Math.cos(i * 0.628) * 0.85, 0.2, Math.sin(i * 0.628) * 0.85); m.scale.setScalar(0.9); m.rotation.y = i * 2; m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (let i = 0; i < 3; i++) { const l = addCyl(g, dark, 0, 0.3, 0, 0.2, 1.1); l.rotation.order = 'YXZ'; l.rotation.set(Math.PI / 2, i * 1.05, 0); }
+    out.fire = flames(g, 0, 0.3, 0, 1.3);
+    out.light = new THREE.PointLight('#ff9a3c', 0, 20, 1); out.light.position.set(0, 2, 0); g.add(out.light);
+    // log benches around the fire and a table at the back
+    for (const [x, z, turn] of [[-3.5, 0, Math.PI / 2], [3.5, 0, Math.PI / 2], [0, 3.4, 0]]) { const w = group(g, x, 0.38, z); w.rotation.y = turn; addCyl(w, '#8a6438', 0, 0, 0, 0.46, 2.6).rotation.z = Math.PI / 2; }
+    addCyl(g, '#8a6438', 0, 0.85, -3.5, 1, 0.14).scale.x = 3.4;
+    for (const x of [-1.2, 1.2]) addCyl(g, dark, x, 0.45, -3.5, 0.18, 0.8);
+    for (let i = 0; i < 5; i++) addCyl(g, '#b57b3f', -1.3 + i * 0.65, 1.05, -3.5, 0.22, 0.24);
+    addBall(g, '#d2452f', 0.35, 1.04, -3.3, 0.22); addBall(g, '#6a44a6', -0.95, 1.02, -3.3, 0.2);
+    for (let i = 0; i <= 20; i++) addBall(g, ['#e8627a', '#f4d35e', '#f7f3ea', '#5f8f3e'][i % 4], -5 + i * 0.5, 3.25 - Math.sin((i % 5) / 5 * Math.PI) * 0.25, 4.05, 0.16);
+    const thatch = m_src_render_real_js.surface('#b9953f', { transparent: true, side: THREE.DoubleSide }, 'straw');
+    const roof = group(g);
+    for (const s of [-1, 1]) { const r = addBox(roof, thatch, 0, 4.5, s * 2.4, 11.6, 0.3, 5.3); r.rotation.x = s * 0.41; }
+    addCyl(roof, thatch, 0, 5.6, 0, 0.55, 11.6).rotation.z = Math.PI / 2;
+    out.roof = thatch;
+  },
   hut(g, out) {
     addBox(g, '#8d7248', 0, 0.08, 0, 6.4, 0.16, 5);
     for (const x of [-3, 3]) for (const z of [-2.3, 2.3]) addCyl(g, '#6e4c2c', x, 1.35, z, 0.34, 2.7);
@@ -1557,7 +1586,7 @@ function makeBuilding(scene, b) {
   const solid = group(root), out = { root, solid };
   makers[b.type](solid, out);
   const site = group(root);
-  const r = b.type === 'hut' || b.type === 'stonehut' ? 3.3 : 1.8;
+  const r = b.type === 'hall' ? 5 : b.type === 'hut' || b.type === 'stonehut' ? 3.3 : 1.8;
   for (const x of [-r, r]) for (const z of [-r * 0.75, r * 0.75]) addCyl(site, '#e0b354', x, 0.6, z, 0.14, 1.2);
   addBox(site, '#e0b354', 0, 1.1, r * 0.75, r * 2, 0.07, 0.07);
   out.site = site;
@@ -1970,6 +1999,7 @@ const SPOIL_PER_DAY = { meat: 0.25, fish: 0.3, berries: 0.12, fruit: 0.1, milk: 
 
 const BUILDINGS = {
   campfire: { label: 'Campfire', icon: '🔥', cost: { wood: 4, stone: 4 }, work: 60, radius: 3, desc: 'Cook, boil water and gather around it. Put it out afterwards.' },
+  hall:     { label: 'Community hall', icon: '🏛️', cost: { wood: 40, stone: 24, straw: 16 }, work: 900, radius: 7, max: 1, desc: 'A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.' },
   hut:      { label: 'Straw hut', icon: '🛖', cost: { wood: 16, straw: 10, stone: 2 }, work: 420, radius: 5, beds: 3, desc: 'Sleeping area for 3, a roof, and a place to eat and gather.' },
   stonehut: { label: 'Stone house', icon: '🏠', cost: { stone: 40, wood: 14, straw: 6 }, work: 720, radius: 5, beds: 3, desc: 'Sleeping area for 3 behind stone walls: warmer, drier and more restful.' },
   fireplace:{ label: 'Fireplace', icon: '♨️', cost: { stone: 8 }, work: 120, upgrade: 'hut', desc: 'Indoor hearth. Without a chimney its smoke is poisonous.' },
@@ -2133,7 +2163,7 @@ const byId = (state, id) => state.people.find(p => p.id === id);
 const hasTrait = (p, t) => p.traits.includes(t);
 const traitProduct = (p, key) => p.traits.reduce((v, t) => v * TRAITS[t][key], 1);
 // a stone house counts as a house everywhere a straw hut does
-const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && b.type === 'stonehut') && b.done);
+const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && b.type === 'stonehut' || type === 'campfire' && b.type === 'hall') && b.done);
 
 return { pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
 })();
@@ -2320,13 +2350,13 @@ class View {
       let v = this.buildings.get(b.id);
       if (!v) {
         v = makeBuilding(this.scene, b); this.buildings.set(b.id, v);
-        const wide = { hut: 4, stonehut: 4, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, campfire: 2.2 }[b.type];
+        const wide = { hall: 6.6, hut: 4, stonehut: 4, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, campfire: 2.2 }[b.type];
         if (wide) this.grass.clear(b.x, b.z, wide);
       }
       v.site.visible = !b.done;
       v.solid.scale.y = b.done ? 1 : 0.08 + b.progress * 0.9;
       const flick = 1 + Math.sin(time * 13 + b.id) * 0.12 + Math.sin(time * 29) * 0.06;
-      if (b.type === 'campfire') {
+      if (b.type === 'campfire' || b.type === 'hall') {
         const on = b.done && b.lit;
         v.fire.visible = on; v.fire.scale.set(1, flick, 1); v.light.intensity = on ? 9 * flick : 0;
       }
@@ -2341,8 +2371,9 @@ class View {
         v.vent.visible = b.done && hut.indoorFire;
         v.vent.children.forEach((c, i) => { c.position.y = (time * 0.8 + i * 0.7) % 2.8; });
       }
-      if ((b.type === 'hut' || b.type === 'stonehut') && v.roof) {
-        const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < 4.5 || this.rig.now.dist < 24 && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < 9;
+      if (v.roof) {
+        const big = b.type === 'hall';
+        const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < (big ? 6.5 : 4.5) || this.rig.now.dist < (big ? 34 : 24) && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < 9;
         const goal = b.done && inside ? 0.18 : 1;
         v.roof.opacity += (goal - v.roof.opacity) * 0.1; v.roof.depthWrite = v.roof.opacity > 0.9;
       }
@@ -2604,6 +2635,7 @@ function updateNeeds(state, p, dt) {
   if (p.clothes) comfort += state.env.temp < 15 ? 20 : 10;
   if (state.env.temp < 15) comfort -= (15 - state.env.temp) * (p.clothes ? 0.8 : 2.2) * (hut ? hut.type === 'stonehut' ? 0.12 : 0.3 : 1);
   if (hut && hut.type === 'stonehut') comfort += 10;
+  if (built(state, 'campfire').some(f => f.type === 'hall' && Math.abs(p.x - f.x) < 5 && Math.abs(p.z - f.z) < 4)) comfort += 14;
   if (built(state, 'hut').length * 3 >= living(state).length) comfort += 14;
   if (sheltered) comfort += 16; else if (asleep) comfort -= state.env.rain ? 30 : 12;
   if (state.env.rain && !hut) comfort -= 10;
@@ -2724,8 +2756,8 @@ function updateEnvironment(state, dt) {
     if (!f.lit) continue;
     f.fuel -= dt;
     const attended = living(state).some(p => p.stage === 'adult' && p.task && p.task.phase === 'work' && Math.hypot(p.x - f.x, p.z - f.z) < 9 && p.task.id !== 'sleep');
-    if (env.rain || f.fuel <= 0) f.lit = false;
-    else if (!attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
+    if (f.fuel <= 0 || env.rain && f.type !== 'hall') f.lit = false;
+    else if (f.type !== 'hall' && !attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
       const trees = state.trees.filter(t => t.st !== 'stump' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
       startFire(state, trees[Math.floor(rand(state) * 6)], 'Sparks escaped from an unattended campfire');
       f.lit = false;
@@ -2941,7 +2973,7 @@ function productivity(p) {
 }
 
 const jitter = (state, x, z, r) => ({ x: x + (rand(state) - 0.5) * r, z: z + (rand(state) - 0.5) * r });
-const litFire = s => built(s, 'campfire')[0];
+const litFire = s => built(s, 'campfire').find(f => f.type === 'hall') || built(s, 'campfire')[0];
 const cookSpot = s => litFire(s) || built(s, 'hut').find(h => built(s, 'fireplace').some(f => f.hutId === h.id) && built(s, 'chimney').some(c => c.hutId === h.id));
 const pendingSite = s => s.buildings.find(b => !b.done);
 const penWithRoom = s => built(s, 'pen').find(pen => s.goats.filter(g => g.pen === pen.id).length + living(s).filter(q => q.leading === pen.id).length < BUILDINGS.pen.capacity);
@@ -2988,7 +3020,8 @@ function targetFor(s, p, t) {
   };
   const atFire = () => {
     const f = litFire(s) || FIRE_SPOT, a = p.id * 2.4;
-    return { x: f.x + Math.cos(a) * 3.6, z: f.z + Math.sin(a) * 3.6 };
+    const r = f.type === 'hall' ? 2.6 : 3.6;
+    return { x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r };
   };
   switch (t.id) {
     case 'wood': {
@@ -3267,7 +3300,7 @@ function complete(s, p, t) {
       const f = litFire(s);
       const careful = hasTrait(p, 'calm') ? 0.85 : hasTrait(p, 'serious') ? 0.65 : hasTrait(p, 'lazy') ? 0.15 : 0.4;
       const others = living(s).some(q => q !== p && q.task && q.task.id === 'campfire');
-      if (f && f.lit && !others) {
+      if (f && f.lit && !others && f.type !== 'hall') {
         if (rand(s) < careful) { f.lit = false; log(s, `${p.name} put out the campfire after the gathering`); }
         else log(s, '🔥 The campfire was left burning! Put it out before sparks reach the forest.', 'warn');
       }
@@ -3441,7 +3474,7 @@ function autonomy(s, p) {
     if ((p.fun < 75 || p.social < 75) && R.wood >= 4 && tryDo('campfire')) return;
     if (p.fun < 60 && tryDo(hasTrait(p, 'cheerful') ? 'dance' : 'relax')) return;
   }
-  if (built(s, 'campfire').some(f => f.lit) && h < 18 && nobody('douse') && nobody('cook') && nobody('boil') && !hasTrait(p, 'lazy') && tryDo('douse')) return;
+  if (built(s, 'campfire').some(f => f.lit && f.type !== 'hall') && h < 18 && nobody('douse') && nobody('cook') && nobody('boil') && !hasTrait(p, 'lazy') && tryDo('douse')) return;
   if (p.social < 30) {
     const others = living(s).filter(q => q !== p && q.stage !== 'baby' && (!q.task || q.task.id === 'relax'));
     if (others.length && !socialise(s, p, others[Math.floor(rand(s) * others.length)], 'chat')) return;
@@ -3846,7 +3879,7 @@ Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
 short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
-Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
 Sleeping area for 3 behind stone walls: warmer, drier and more restful.=Lugar para 3 dormirem entre paredes de pedra: mais quente, seco e repousante.|Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
 Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
@@ -4906,7 +4939,7 @@ class HUD {
     }
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
-    if (built(s, 'campfire').some(f => f.lit) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
+    if (built(s, 'campfire').some(f => f.lit && f.type !== 'hall') && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
     for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`);
     if (this.placing) out.push(`<div class="alert soft">Placing: ${BUILDINGS[this.placing].label}<button data-a="cancelPlace">Cancel</button></div>`);
     return out.join('');
