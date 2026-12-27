@@ -2226,7 +2226,16 @@ function updateTask(s, p, dt) {
     if (t.id === 'care' || t.id === 'treat') {
       const q = byId(s, t.targetId);
       if (!q || q.dead) { p.task = null; return; }
-      t.x = q === p ? p.x : q.x + 0.9; t.z = q.z;
+      if (q === p) { t.x = p.x; t.z = q.z; }
+      else {
+        // each helper takes their own side of the patient, so two never stand in the same place
+        if (t.slot === undefined) {
+          const taken = living(s).filter(o => o !== p && o.task && o.task.targetId === q.id).map(o => o.task.slot);
+          t.slot = [0, 1, 2, 3].find(i => !taken.includes(i)) ?? p.id % 4;
+        }
+        const [dx, dz] = [[1.35, 0], [-1.35, 0], [0, 1.35], [0, -1.35]][t.slot];
+        t.x = q.x + dx; t.z = q.z + dz;
+      }
     }
     if (move(s, p, t.x, t.z, dt)) {
       t.phase = 'work';
@@ -2235,6 +2244,7 @@ function updateTask(s, p, dt) {
         if (f && !f.lit && s.res.wood >= 2) { s.res.wood -= 2; f.lit = true; }
         if (f) f.fuel = Math.max(f.fuel || 0, 420);
       }
+      if ((t.id === 'care' || t.id === 'treat') && t.targetId !== p.id) { const q = byId(s, t.targetId); if (q) p.face_dir = Math.atan2(q.x - p.x, q.z - p.z); }
       const faceFire = ['campfire', 'stories', 'cook', 'boil', 'douse'].includes(t.id) && litFire(s);
       if (faceFire) p.face_dir = Math.atan2(faceFire.x - p.x, faceFire.z - p.z);
       else if (['water', 'fish', 'bathe'].includes(t.id)) p.face_dir = Math.PI / 2;
