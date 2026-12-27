@@ -97,6 +97,8 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #account input { width: 180px; cursor: text; }
 #account p { flex: 1 0 100%; margin: 0; text-align: center; color: var(--accent); }
 #account p:empty { display: none; }
+#update { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); z-index: 12; display: flex; gap: 10px; align-items: center; width: max-content; max-width: calc(100% - 24px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; }
+#update[hidden] { display: none; }
 .fatal { margin: 20% auto; max-width: 420px; text-align: center; }
 @media (max-width: 800px) {
   #hud #top { justify-content: space-between; gap: 4px 6px; }
@@ -117,6 +119,7 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
   <div id="hud"></div>
   <div id="menu"></div>
   <form id="account" hidden></form>
+  <div id="update" role="status" hidden><span></span><button class="primary"></button></div>
   <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
@@ -2646,7 +2649,7 @@ A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doen�
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
 Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
-Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
+Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
 Health=Saúde|Energy=Energia|Food=Comida|Water=Água|Comfort=Conforto|Happiness=Felicidade|Hygiene=Higiene|Food and nutrition=Comida e nutrição
 health=saúde|energy=energia|food=comida|hydration=água|friendship=amizade|construction=construção
@@ -3479,7 +3482,7 @@ async function loadAccount() {
 async function changeUser(next) {
   if (settled && (next?.id || null) === (user?.id || null)) return;
   const first = !settled; settled = true;
-  if (first && !next) { try { localStorage.removeItem(LAST_USER); } catch {} menu(); return; }
+  if (first && !next) { try { localStorage.removeItem(LAST_USER); } catch {} if (!game) menu(); return; }
   stop();
   $('menu').onclick = null;
   user = next; cloud = null; note = '';
@@ -3598,10 +3601,42 @@ setInterval(() => game?.save(false), 30000);
 addEventListener('visibilitychange', () => { if (document.hidden) game?.save(false); });
 addEventListener('pagehide', () => game?.save(false));
 window.wildroots = { get game() { return game; } };
+// ---- new version notice: GitHub Pages stamps every deploy with a new Last-Modified date
+const RESUME = 'wildroots-resume';
+const loadedStamp = Date.parse(document.lastModified);
+let newStamp = 0;
+async function checkForUpdate() {
+  if (newStamp || document.hidden) return;
+  try {
+    const res = await fetch(`${location.pathname}?check=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+    const stamp = Date.parse(res.headers.get('last-modified'));
+    if (!res.ok || !(stamp > loadedStamp + 2000)) return;
+    newStamp = stamp;
+    const box = $('update');
+    box.querySelector('span').textContent = tr('New version available');
+    box.querySelector('button').textContent = tr('Update');
+    box.hidden = false;
+  } catch {} // offline: try again later
+}
+$('update').querySelector('button').onclick = async ev => {
+  ev.target.disabled = true;
+  if (game) {
+    // don't let a slow connection hold up the update: the copy on this device is written first
+    await Promise.race([game.save(true), new Promise(done => setTimeout(done, 4000))]);
+    try { sessionStorage.setItem(RESUME, '1'); } catch {}
+  }
+  location.replace(`${location.pathname}?v=${newStamp}`); // a new address skips any cached copy
+};
+setInterval(checkForUpdate, 120000);
+addEventListener('visibilitychange', checkForUpdate);
+setTimeout(checkForUpdate, 5000);
+
+let resume = false;
+try { resume = !!sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); } catch {}
 let returning = false;
 try { returning = !!localStorage.getItem(LAST_USER) || !!localStorage.getItem('sb-tkywyckpvovdvsciectv-auth-token'); } catch {}
 // don't flash the new-game screen while a returning player is being signed in
-if (returning) loading(); else menu();
+if (returning) loading(); else if (resume && local.get(null)) start(local.get(null)); else menu();
 connect();
 
 return {  };
