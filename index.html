@@ -1715,6 +1715,11 @@ class Figure {
     if (style === 'half up') { addBall(h, c, 0, 0.4, -0.18, 0.23); tie(0, 0.34, -0.19, 0.11); addBall(h, c, 0, -0.18, -0.21, 0.6, 0.72, 0.24); both(x => addBall(h, c, x * 0.3, -0.2, -0.06, 0.14, 0.52, 0.22)); }
     if (style === 'locs') for (let i = 0; i < 17; i++) { const a = -0.25 + i / 16 * (Math.PI + 0.5), x = Math.cos(a) * 0.32, z = -0.07 - Math.sin(a) * 0.29, len = 0.5 + (i % 3) * 0.09;
       const loc = addCyl(h, c, x * 1.08, 0.14 - len / 2, z * 1.04, 0.085, len); loc.rotation.set(z * 0.2, 0, x * 0.22); addBall(h, c, x * 1.15, 0.14 - len, z * 1.09, 0.09); addBall(h, c, x * 0.9, 0.22, z * 0.9, 0.17); }
+    if (style === 'long curls') {
+      // ringlets over the crown, then spiralling down the sides and back
+      for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.05, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.24 + (i % 3) * 0.07, Math.min(z, 0.1), 0.23); }
+      for (let k = 0; k < 9; k++) { const a = -0.15 + k / 8 * (Math.PI + 0.3), x = Math.cos(a) * 0.34, z = -0.07 - Math.sin(a) * 0.3;
+        for (let i = 0; i < 6; i++) addBall(h, c, x * (1 + i * 0.03) + Math.cos(i * 2.1 + k) * 0.045, 0.12 - i * 0.14 - (k % 2) * 0.05, z + Math.sin(i * 2.1 + k) * 0.045, 0.19 - i * 0.008); } }
     if (style === 'curly') for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.04, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.2 + (i % 4) * 0.07 - (z < -0.2 ? 0.14 : 0), Math.min(z, 0.12), 0.24); }
     if (style === 'spiky') for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.19, z = (Math.floor(i / 3) - 1) * 0.18 - 0.05; const k = addCone(h, c, x * 1.1, 0.4 - Math.abs(x) * 0.3, z, 0.18, 0.26); k.rotation.set(z * 1.2, 0, -x * 1.8); }
   }
@@ -1938,8 +1943,8 @@ const ETHNICITIES = {
   pacific:       { label: 'Pacific Islander', skins: ['#a5704a','#8f5c3b','#bc865c'], hair: ['#140e0c','#33211a'] },
 };
 const HAIR_COLORS = ['#121010','#2a1a12','#4a2e1d','#6b4226','#a0522d','#c99a4e','#e3c985','#8d8d8d'];
-const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','bald'];
-const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald'] };
+const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls','bald'];
+const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald'] };
 const BEARDS = ['none','stubble','moustache','goatee','full','long beard'];
 const OUTFITS = { female: ['dress','skirt','tunic','overalls','shirt','vest'], male: ['tunic','shirt','overalls','vest'] };
 // people saved before outfits existed still get one of their own
@@ -3839,7 +3844,7 @@ Works faster=Trabalha mais depressa
 Works slower, likes resting=Trabalha devagar, gosta de descansar
 Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
-short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas
+short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
 Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
@@ -4297,6 +4302,7 @@ function portrait(p, size = 96) {
   if (style === 'pigtails') for (const x of [17, 83]) { oval(x, 53, 8, 14, p.hair); oval(x, 40, 4, 4, '#d9534f'); }
   if (style === 'bun') oval(50, 15, 12, 11, p.hair);
   if (style === 'topknot') oval(50, 14, 8, 9, p.hair);
+  if (style === 'long curls') for (let i = 0; i < 7; i++) for (const x of [23, 77]) { oval(x + (i % 2 ? 5 : -3), 32 + i * 9, 9, 8, p.hair); }
   if (style === 'space buns') for (const x of [29, 71]) oval(x, 19, 11, 11, p.hair);
   if (style === 'twin braids') for (const x of [22, 78]) { for (let i = 0; i < 5; i++) oval(x + (i % 2 ? 2 : -2), 48 + i * 9, 7 - i * 0.6, 6, p.hair); oval(x, 92, 4, 4, '#d9534f'); }
   if (style === 'high ponytail') { oval(73, 20, 12, 13, p.hair); oval(82, 40, 8, 20, p.hair); }
@@ -4323,7 +4329,7 @@ function portrait(p, size = 96) {
   if (style === 'mohawk') { g.fillStyle = p.hair; g.beginPath(); g.roundRect(43, 7, 14, 24, 7); g.fill(); }
   else if (style === 'spiky') { g.fillStyle = p.hair; g.beginPath(); g.moveTo(24, 38); for (let i = 0; i <= 6; i++) { g.lineTo(26 + i * 8, 10 + Math.abs(i - 3) * 3); g.lineTo(30 + i * 8, 27); } g.lineTo(76, 38); g.quadraticCurveTo(50, 22, 24, 38); g.fill(); }
   else if (p.hairStyle !== 'bald') {
-    if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) oval(25 + i * 6.3, 28 - Math.sin(i / 8 * Math.PI) * 9, 9, 9, p.hair);
+    if (p.hairStyle === 'curly' || p.hairStyle === 'long curls') for (let i = 0; i < 9; i++) oval(25 + i * 6.3, 28 - Math.sin(i / 8 * Math.PI) * 9, 9, 9, p.hair);
     else { g.fillStyle = p.hair; g.beginPath(); g.ellipse(50, 36, rx + 3, 21, 0, Math.PI, Math.PI * 2); g.fill(); }
   }
   if (style === 'side braid') { for (let i = 0; i < 6; i++) oval(74 + (i % 2 ? 2 : -2) - i, 47 + i * 9, 8 - i * 0.7, 6, p.hair); oval(68, 99, 4, 3, '#d9534f'); }
