@@ -2597,6 +2597,337 @@ function place(s, type, x, z, hutId) {
 return { tick, placementError, place };
 })();
 
+// ---- src/ui/i18n.js
+// The game is written in English; this turns it into European Portuguese when shown,
+// so saves and the camp log switch language too.
+const m_src_ui_i18n_js = (() => {
+const KEY = 'wildroots-lang';
+let lang = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })() || (/^pt/i.test(navigator.language) ? 'pt' : 'en');
+const applyLang = () => {
+  document.documentElement.lang = lang === 'pt' ? 'pt-PT' : 'en';
+  // the game has its own Portuguese, so keep the browser's translator out of it
+  if (lang === 'pt') document.documentElement.setAttribute('translate', 'no'); else document.documentElement.removeAttribute('translate');
+};
+applyLang();
+const toggleLang = () => { lang = lang === 'pt' ? 'en' : 'pt'; try { localStorage.setItem(KEY, lang); } catch {} applyLang(); };
+// the button names the language you would switch to
+const langButton = () => lang === 'pt' ? '🇬🇧 EN' : '🇵🇹 PT';
+
+const list = `
+Cheerful=Alegre|Serious=Sério|Sociable=Sociável|Shy=Tímido|Aggressive=Agressivo|Calm=Calmo|Hardworking=Trabalhador|Lazy=Preguiçoso
+Happier by nature, lifts others=Mais feliz por natureza, anima os outros
+Focused worker, reserved talker=Concentrado no trabalho, fala pouco
+Bonds quickly, seeks company=Cria laços depressa, procura companhia
+Slow to open up, loves nature=Demora a abrir-se, adora a natureza
+Argues more, fights well=Discute mais, luta bem
+Rarely argues, careful with fire=Raramente discute, cuidadoso com o fogo
+Works faster=Trabalha mais depressa
+Works slower, likes resting=Trabalha devagar, gosta de descansar
+Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
+African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
+short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada
+Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
+Campfire=Fogueira|Straw hut=Cabana de palha|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
+Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
+Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
+Vents smoke so the fireplace is safe to use.=Deixa sair o fumo, para usar a lareira em segurança.
+Fenced enclosure for up to 5 captured goats.=Cercado para até 5 cabras capturadas.
+Daily harvest. Yield follows soil fertility.=Colheita diária. Depende da fertilidade do solo.
+Food spoils half as fast.=A comida estraga-se com metade da rapidez.
+Strong bonus when defending against raiders.=Grande ajuda na defesa contra saqueadores.
+Urban development: clean water every day.=Desenvolvimento urbano: água limpa todos os dias.
+Agriculture: large daily harvest.=Agricultura: grande colheita diária.
+Healthcare: faster healing and less illness.=Saúde: cura mais rápida e menos doenças.
+Urban development=Desenvolvimento urbano|Agriculture=Agricultura|Healthcare=Saúde
+Wells and infrastructure. Construction work is 30% faster.=Poços e infraestruturas. A construção é 30% mais rápida.
+Organised farming. Harvests are 50% larger.=Cultivo organizado. Colheitas 50% maiores.
+A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doenças passam em metade do tempo.
+Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
+Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Go camping together=Acampar juntos
+👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
+Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
+Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
+Health=Saúde|Energy=Energia|Food=Comida|Water=Água|Comfort=Conforto|Happiness=Felicidade|Hygiene=Higiene|Food and nutrition=Comida e nutrição
+health=saúde|energy=energia|food=comida|hydration=água|friendship=amizade|construction=construção
+Build=Construir|People=Pessoas|Stores=Armazém|Log=Diário|Help=Ajuda
+adult=adulto|child=criança|baby=bebé|female=mulher|male=homem|wool clothes=roupa de lã|sibling=irmãos|parent=pai ou filho
+Idle=Sem tarefa|Resting=A descansar|Crying for attention=A chorar por atenção|Leading a goat home=A levar uma cabra para casa|Carrying it home=A levar para casa
+Romantic relationship=Relação amorosa|Romantic interest=Interesse amoroso|Close friendship=Grande amizade|Friendship=Amizade|Rivals=Rivais|Acquaintance=Conhecidos|Siblings=Irmãos|Parent and child=Pai e filho
+Romance is only for adults=O romance é só para adultos
+They are family=São da mesma família
+Needs a stronger friendship first (55)=Primeiro é preciso uma amizade mais forte (55)
+They are not a couple=Não são um casal
+Both need happiness of 60+=Ambos precisam de felicidade 60 ou mais
+Both need health of 60+=Ambos precisam de saúde 60 ou mais
+No spare bed: build another hut=Não há camas livres: construa outra cabana
+Store more food first=Primeiro guarde mais comida
+A child is already on the way=Já há uma criança a caminho
+They already have a baby to care for=Já têm um bebé para cuidar
+Babies cannot work=Os bebés não trabalham
+Only adults can do this=Só os adultos podem fazer isto
+Too exhausted, needs sleep=Demasiado cansaço, precisa de dormir
+No grown trees left=Já não há árvores crescidas
+Needs 3 seeds=Precisa de 3 sementes
+No cleared ground to plant=Não há terreno livre para plantar
+No wild goats right now=Não há cabras selvagens agora
+Build a goat pen with free space=Construa um curral com espaço livre
+No food stored=Não há comida guardada
+No water stored=Não há água guardada
+Place a building first (Build panel)=Marque primeiro uma construção (menu Construir)
+Needs a campfire=Precisa de uma fogueira
+No raw meat or fish=Não há carne nem peixe crus
+Needs 1 wood=Precisa de 1 de madeira
+No river water stored=Não há água do rio guardada
+Build a campfire first=Primeiro construa uma fogueira
+Needs 2 wood=Precisa de 2 de madeira
+No fire is burning=Não há nenhum fogo aceso
+No forest fire=Não há incêndio
+Needs 3 wool (from goats)=Precisa de 3 de lã (das cabras)
+Everyone already has wool clothes=Já todos têm roupa de lã
+Needs 4 wood, 2 straw=Precisa de 4 de madeira e 2 de palha
+Needs 1 wood, 1 stone=Precisa de 1 de madeira e 1 de pedra
+There is no baby=Não há nenhum bebé
+Needs 2 herbs (mountain)=Precisa de 2 ervas (montanha)
+Nobody is ill=Ninguém está doente
+No goats yet=Ainda não há cabras
+Needs straw for feed=Precisa de palha para alimentar
+No threat in sight=Não há ameaças à vista
+Nowhere to do that=Não há onde fazer isso
+Babies need care, not conversation=Os bebés precisam de cuidados, não de conversa
+Stars only come out in the evening (after 19:00)=As estrelas só aparecem à noite (depois das 19:00)
+Nobody can gather right now=Ninguém pode vir agora
+Nobody is able to build right now=Ninguém pode construir agora
+No partner=Sem companheiro
+Only adults can deal with strangers=Só os adultos podem lidar com estranhos
+You already did that today=Já fez isso hoje
+No food to spare=Não há comida que sobre
+You need 6 wood=Precisa de 6 de madeira
+No raiders=Não há saqueadores
+Not enough materials=Materiais insuficientes
+Not enough materials yet=Ainda não há materiais suficientes
+Requires that development branch=Requer esse ramo de desenvolvimento
+You already have the maximum=Já tem o máximo
+Too far from the camp=Demasiado longe do acampamento
+Too close to the river=Demasiado perto do rio
+That is the storage area=Essa é a zona do armazém
+Rocks or trees are in the way=Há rochas ou árvores no caminho
+Overlaps another structure=Fica em cima de outra construção
+Needs a finished hut with a fireplace=Precisa de uma cabana acabada com lareira
+Needs a finished hut without one=Precisa de uma cabana acabada sem essa melhoria
+The forest fire is out=O incêndio está apagado
+The fire burned itself out=O incêndio apagou-se sozinho
+🌧️ It started to rain=🌧️ Começou a chover
+☀️ A drought has begun. Water and soil will suffer, and fire spreads faster.=☀️ Começou uma seca. A água e o solo vão sofrer e o fogo espalha-se mais depressa.
+🎯 A new bow is ready=🎯 Há um arco novo
+🔥 The campfire was left burning! Put it out before sparks reach the forest.=🔥 A fogueira ficou acesa! Apague-a antes que as faíscas cheguem à floresta.
+🐐 A goat joined your herd=🐐 Uma cabra juntou-se ao rebanho
+A neglected goat escaped. Keep straw and tend the herd.=Uma cabra mal cuidada fugiu. Guarde palha e trate do rebanho.
+🐐 A kid goat was born=🐐 Nasceu um cabrito
+🍽️ Food is running short. Gather, fish or hunt.=🍽️ A comida está a acabar. Apanhe, pesque ou cace.
+🎉 Your survivors have become a village!=🎉 Os sobreviventes tornaram-se uma aldeia!
+Thirsty: collect and boil water, then drink=Sede: recolher e ferver água, depois beber
+Hungry: gather, fish or hunt, then eat=Fome: apanhar, pescar ou caçar, depois comer
+Exhausted: needs sleep (work is slower)=Exaustão: precisa de dormir (trabalha mais devagar)
+Ill: treat with medicinal herbs and let them rest=Doença: tratar com ervas medicinais e descansar
+Dirty: bathe or swim in the river=Falta de higiene: tomar banho ou nadar no rio
+Cold: wool clothing, shelter or fire would help=Frio: roupa de lã, abrigo ou fogo ajudam
+Uncomfortable: build shelter, relax or bathe=Desconforto: construir abrigo, relaxar ou tomar banho
+Lonely: chat or join a gathering=Solidão: conversar ou juntar-se a um convívio
+Bored: swim, dance or tell stories=Tédio: nadar, dançar ou contar histórias
+stomach sickness=problema de estômago|fever=febre|smoke poisoning=intoxicação por fumo
+illness=doença|thirst=sede|starvation=fome|poor health=saúde fraca|a hunting accident=um acidente de caça|wounds from the raid=ferimentos do ataque
+ate raw food (cook it first)=comeu comida crua (cozinhe-a primeiro)
+drank untreated river water=bebeu água do rio por ferver
+swam in polluted water=nadou em água poluída
+poor hygiene=falta de higiene|cold weather=tempo frio|a seasonal bug=um vírus da época
+fire indoors with no chimney=fogo dentro de casa sem chaminé
+It is spreading=Está a alastrar
+Sparks escaped from an unattended campfire=Saltaram faíscas de uma fogueira sem vigia
+Acts on their own=Age por iniciativa própria|Follow=Seguir|Close-ups=Grandes planos|Replant after felling=Replantar após o corte
+Uses 1 seed and extra energy after each tree=Gasta 1 semente e mais energia por cada árvore
+Relationships=Relações|Nobody else yet. Travellers may pass by.=Ainda não há mais ninguém. Podem passar viajantes.
+Call everyone to the fire=Chamar todos para a fogueira|Builds friendships=Cria amizades
+Move camera there=Levar a câmara até lá|Keep repeating gathering jobs=Repetir as tarefas de recolha|Stop current task=Parar a tarefa atual|Show or hide character details=Mostrar ou esconder a ficha
+👶 Have a child=👶 Ter um filho|Have a child=Ter um filho|Close=Fechar
+The camp has fallen silent=O acampamento ficou em silêncio|Nobody survived.=Ninguém sobreviveu.|Load last save=Carregar o último jogo|Start again=Recomeçar
+🎉 A new level of development=🎉 Um novo nível de desenvolvimento
+. Satisfaction matters from now on: the higher it is, the more people will want to join.=. A partir de agora a satisfação conta: quanto maior, mais pessoas vão querer juntar-se.
+Your camp is now a=O seu acampamento é agora uma|village=aldeia
+Choose what to invest in first:=Escolha onde investir primeiro:
+Construction=Construção|Send everyone to build=Mandar todos construir|Put out indoor fire=Apagar o fogo de dentro|⚠️ Light indoor fire (no chimney)=⚠️ Acender fogo dentro (sem chaminé)
+Community=Comunidade|Goals to become a village=Objetivos para ser uma aldeia|Relationships and family=Relações e família
+people=pessoas|Goats in pens=Cabras no curral
+Fresh food spoils over days. A drying rack halves that.=A comida fresca estraga-se com os dias. Um secador reduz isso para metade.
+What happened=O que aconteceu|Nothing yet.=Ainda nada.
+How to play=Como jogar|Camera:=Câmara:|People:=Pessoas:|First days:=Primeiros dias:|Watch out:=Cuidado:
+drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist.=arraste para mover, botão direito (ou Q/E) para rodar, roda para aproximar, WASD para deslocar. Ecrã tátil: arrastar, juntar e rodar os dedos.
+tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.=toque numa para a controlar. Com alguém selecionado, toque noutra para conversar, namorar ou trocar. As teclas 0-3 mudam a velocidade e o Espaço faz pausa.
+collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.=recolha água e comida, depois faça uma fogueira (cozinhar e ferver) e a seguir uma cabana. Junte lareira e chaminé antes do frio.
+untreated water and raw meat make people ill. Felling trees hurts the river and soil, so plant seeds. Put out campfires.=água por ferver e carne crua causam doenças. Cortar árvores prejudica o rio e o solo, por isso plante sementes. Apague as fogueiras.
+Save=Guardar|Load=Carregar|New game=Novo jogo|Start a new game?=Começar um jogo novo?
+This replaces the current camp once the new one autosaves.=O acampamento atual é substituído quando o novo for guardado automaticamente.
+Yes, start again=Sim, recomeçar|Keep playing=Continuar a jogar
+All adults defend=Todos os adultos defendem|Everyone fight it=Todos a combater|Campfire left burning=Fogueira acesa sem ninguém|Put it out=Apagar|Cancel=Cancelar
+Choose one to five survivors.=Escolha de um a cinco sobreviventes.
+A few people, untouched land, and everything still to build. Choose one to five survivors.=Poucas pessoas, terra intocada e tudo por construir. Escolha de um a cinco sobreviventes.
+Add=Adicionar|Randomise person=Pessoa ao acaso|Remove=Remover|Name=Nome|Gender=Género|Female=Mulher|Male=Homem|Ethnicity=Etnia|Random=Ao acaso|Skin=Pele|Hair colour=Cor do cabelo|Hairstyle=Penteado|Face=Rosto|Clothing=Roupa|Personality (two)=Personalidade (duas)|Attributes=Atributos|Friend=Amigo|Sibling=Irmão|Partner=Parceiro|Continue saved game=Continuar jogo guardado
+Playing as guest (accounts unavailable right now)=A jogar como convidado (contas indisponíveis de momento)
+Signed in as=Sessão iniciada como|. Progress saves to your account.=. O progresso é guardado na sua conta.|Log out=Terminar sessão|Log in=Iniciar sessão|Create account=Criar conta
+Email=Email|Password=Palavra-passe|Password (6+ characters)=Palavra-passe (6+ caracteres)
+Creating your account…=A criar a conta…|Logging in…=A iniciar sessão…
+Check your email to confirm the account, then log in.=Confirme a conta no seu email e depois inicie sessão.
+Could not reach the server. Check your connection.=Não foi possível contactar o servidor. Verifique a ligação.
+Invalid login credentials=Email ou palavra-passe incorretos|User already registered=Já existe uma conta com este email|Email not confirmed=O email ainda não foi confirmado
+Loading your camp…=A carregar o acampamento…
+Could not load your cloud save. Showing the copy on this device, if any.=Não foi possível carregar o jogo da conta. A mostrar a cópia deste dispositivo, se existir.
+3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.=Não foi possível iniciar os gráficos 3D (WebGL). Experimente o Chrome, Edge ou Firefox com aceleração de hardware ligada.
+Game saved to your account=Jogo guardado na sua conta|Saved on this device only: could not reach your account=Guardado só neste dispositivo: não foi possível chegar à conta|Could not save=Não foi possível guardar|Game saved in this browser=Jogo guardado neste navegador|This browser did not allow saving=Este navegador não deixou guardar|Could not reach your account, using this device=Sem acesso à conta, a usar este dispositivo|No saved game found=Não há jogo guardado
+Start with water and food, then build a campfire and a hut. ❓ has the controls.=Comece pela água e comida, depois faça uma fogueira e uma cabana. Em ❓ estão os controlos.
+⚠️ No chimney: smoke will poison anyone sleeping inside.=⚠️ Sem chaminé: o fumo vai intoxicar quem dormir lá dentro.
+Site marked. Press "Send everyone to build" in the Build panel, or assign Construct.=Local marcado. Carregue em "Mandar todos construir" no menu Construir, ou dê a tarefa Construir.
+`;
+const dict = new Map();
+for (const line of list.split('\n')) for (const pair of line.split('|')) {
+  const i = pair.indexOf('=');
+  if (i > 0) dict.set(pair.slice(0, i), pair.slice(i + 1));
+}
+
+const lower = t => t.charAt(0).toLowerCase() + t.slice(1);
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+// a word the game put in lower case in the middle of a sentence
+const low = w => lower(tr(cap(w)));
+const patterns = [
+  [/^Going: (.+)$/, m => `A caminho: ${tr(m[1])}`],
+  [/^(Chat|Argue|Talk privately|Walk together|Spend time alone|Watch the stars|Go camping together) with (.+)$/, m => `${tr(m[1])} com ${m[2]}`],
+  [/^Day (\d+), (\d+)h$/, m => `Dia ${m[1]}, ${m[2]}h`],
+  [/^Day (\d+)$/, m => `Dia ${m[1]}`],
+  [/^(Spring|Summer|Autumn|Winter) (-?\d+°)$/, m => `${tr(m[1])} ${m[2]}`],
+  [/^Key (\d)$/, m => `Tecla ${m[1]}`],
+  [/^(Strength|Dexterity|Endurance|Charm) (\d)$/, m => `${tr(m[1])} ${m[2]}`],
+  [/^(Less|More) (Strength|Dexterity|Endurance|Charm)$/, m => `${m[1] === 'Less' ? 'Menos' : 'Mais'} ${low(m[2])}`],
+  [/^(\d+) min$/, m => `${m[1]} min`],
+  [/^energy (-?\d+)$/, m => `energia ${m[1]}`],
+  [/^(.+): (\d+)%$/, m => `${tr(m[1])}: ${m[2]}%`],
+  [/^Keep health, food and happiness above their targets for (\d+) days$/, m => `Mantenha saúde, comida e felicidade acima dos objetivos durante ${m[1]} dias`],
+  [/^Family \((\w+)\)$/, m => `Família (${tr(m[1])})`],
+  [/^Romance: (.+)$/, m => `Romance: ${tr(m[1])}`],
+  [/^(Romantic relationship|Romantic interest|Close friendship|Friendship|Rivals|Acquaintance) with (.+)$/, m => `${tr(m[1])} com ${m[2]}`],
+  [/^Traveller$/, () => 'Viajante'], [/^attitude (-?\d+)$/, m => `atitude ${m[1]}`],
+  [/^Walk (.+) to them$/, m => `Levar ${m[1]} até lá`],
+  [/^Control (.+)$/, m => `Controlar ${m[1]}`],
+  [/^(.+) is a baby\. Select someone else and choose Camp → Care for baby\.$/, m => `${m[1]} é um bebé. Selecione outra pessoa e escolha Acampamento → Cuidar do bebé.`],
+  [/^Raiders in (\d+) min$/, m => `Saqueadores daqui a ${m[1]} min`],
+  [/^strength ([\d.]+)$/, m => `força ${m[1]}`], [/^your defence ([\d.]+)$/, m => `a sua defesa ${m[1]}`],
+  [/^Give (\d+) food$/, m => `Dar ${m[1]} de comida`],
+  [/^(\d+) trees? burning$/, m => `Árvores a arder: ${m[1]}`],
+  [/^Placing: (.+)$/, m => `A colocar: ${tr(m[1])}`],
+  [/^Health, food and happiness held for (\d+) days\. Your camp is now a$/, m => `Saúde, comida e felicidade aguentaram ${m[1]} dias. O seu acampamento é agora uma`],
+  [/^(\d+) beds$/, m => `${m[1]} camas`], [/^(\d+) born$/, m => `nascimentos: ${m[1]}`],
+  [/^(\d+) trees planted, (\d+) felled$/, m => `árvores: ${m[1]} plantadas, ${m[2]} cortadas`],
+  [/^satisfaction (\d+)$/, m => `satisfação ${m[1]}`],
+  [/^Village: (.+)$/, m => `Aldeia: ${tr(m[1])}`],
+  [/^Also needs a bed for everyone\. Hold all of it for (\d+) days\.$/, m => `Também é preciso uma cama para cada um. Aguente tudo durante ${m[1]} dias.`],
+  [/^Portrait of (.+)$/, m => `Retrato de ${m[1]}`],
+  [/^Relation to (.+)$/, m => `Relação com ${m[1]}`],
+  [/^(\d+) points? left$/, m => `Pontos por atribuir: ${m[1]}`],
+  [/^Begin with (\d+) (person|people) →$/, m => `Começar com ${m[1]} ${m[1] === '1' ? 'pessoa' : 'pessoas'} →`],
+  [/^(skin|hair|cloth) (#\w+)$/, m => `${{ skin: 'pele', hair: 'cabelo', cloth: 'roupa' }[m[1]]} ${m[2]}`],
+  [/^(.+) stopped\. Turn "Acts on their own" back on when ready\.$/, m => `${m[1]} parou. Volte a ligar "Age por iniciativa própria" quando quiser.`],
+  [/^Tap the ground near camp to place the (.+)\. Esc cancels\.$/, m => `Toque no chão perto do acampamento para colocar: ${low(m[1])}. Esc cancela.`],
+  [/^(.+) chosen\. Its building is now in the Build panel\.$/, m => `Escolhido: ${tr(m[1])}. A construção já está no menu Construir.`],
+  [/^(.+) is ill \((.+?)\): (.+)\. Herbs and rest help\.$/, m => `${m[1]} adoeceu (${tr(m[2])}): ${tr(m[3])}. Ervas e descanso ajudam.`],
+  [/^(.+) has died: (.+)$/, m => `${m[1]} morreu: ${tr(m[2])}`],
+  [/^(.+) has recovered$/, m => `${m[1]} recuperou`],
+  [/^Forest fire! (.+)\. Send adults to fight it\.$/, m => `Incêndio na floresta! ${tr(m[1])}. Mande adultos combatê-lo.`],
+  [/^Harvest: (\d+) food \(soil (\d+)%\)$/, m => `Colheita: ${m[1]} de comida (solo ${m[2]}%)`],
+  [/^The river is polluted \((\d+)%\)\. Boil water and replant the forest\.$/, m => `O rio está poluído (${m[1]}%). Ferva a água e replante a floresta.`],
+  [/^(.+) and (.+) are now a couple ❤️$/, m => `${m[1]} e ${m[2]} começaram a namorar ❤️`],
+  [/^(.+) and (.+) have separated$/, m => `${m[1]} e ${m[2]} separaram-se`],
+  [/^(.+) and (.+) had a disagreement$/, m => `${m[1]} e ${m[2]} desentenderam-se`],
+  [/^(.+) and (.+) are expecting a child\. Arrival in one day\.$/, m => `${m[1]} e ${m[2]} esperam um filho. Chega dentro de um dia.`],
+  [/^(.+) and (.+): (.+)$/, m => `${m[1]} e ${m[2]}: ${low(m[3])}`],
+  [/^(.+) was born! The baby needs care for four days\.$/, m => `Nasceu ${m[1]}! O bebé precisa de cuidados durante quatro dias.`],
+  [/^(.+) has grown into a child and can now help out$/, m => `${m[1]} cresceu e já pode ajudar`],
+  [/^(.+) is now an adult$/, m => `${m[1]} chegou à idade adulta`],
+  [/^(.+) is sleeping$/, m => `${m[1]} está a dormir`],
+  [/^(.+) is busy with an emergency$/, m => `${m[1]} está numa emergência`],
+  [/^(.+) planted new trees$/, m => `${m[1]} plantou árvores novas`],
+  [/^(.+) was hurt by a wild boar while hunting$/, m => `${m[1]} foi ferido por um javali na caça`],
+  [/^(.+) came back from the hunt empty-handed \(a bow and arrows help\)$/, m => `${m[1]} voltou da caça de mãos vazias (um arco e flechas ajudam)`],
+  [/^(.+) had a run-in with a snake$/, m => `${m[1]} cruzou-se com uma cobra`],
+  [/^(.+) explored and found useful things$/, m => `${m[1]} explorou e encontrou coisas úteis`],
+  [/^(.+) caught nothing \(river quality (\d+)%\)$/, m => `${m[1]} não apanhou nada (qualidade do rio ${m[2]}%)`],
+  [/^The goats escaped (.+)$/, m => `As cabras fugiram a ${m[1]}`],
+  [/^(.+) caught a goat and is leading it home$/, m => `${m[1]} apanhou uma cabra e está a levá-la para casa`],
+  [/^(.+) could not catch a goat this time$/, m => `${m[1]} desta vez não apanhou nenhuma cabra`],
+  [/^(.+) made wool clothes for (.+)$/, m => `${m[1]} fez roupa de lã para ${m[2]}`],
+  [/^(.+) treated (.+)$/, m => `${m[1]} tratou de ${m[2]}`],
+  [/^(.+) put out the campfire after the gathering$/, m => `${m[1]} apagou a fogueira depois do convívio`],
+  [/^(.+) put out the campfire$/, m => `${m[1]} apagou a fogueira`],
+  [/^(.+) is finished!$/, m => `Construção concluída: ${tr(m[1])}!`],
+  [/^Goats gave (\d+) wool and (\d+) milk$/, m => `As cabras deram ${m[1]} de lã e ${m[2]} de leite`],
+  [/^(.+), a traveller from another community, was seen near the (\w+)$/, m => `${m[1]}, viajante de outra comunidade, apareceu perto de: ${tr(cap(m[2] === 'settlement' ? 'camp' : m[2]))}`],
+  [/^(.+) moved on$/, m => `${m[1]} seguiu viagem`],
+  [/^(.+) is too far away\. Use "Walk to them" first\.$/, m => `${m[1]} está demasiado longe. Primeiro use "Levar até lá".`],
+  [/^(.+) greeted (.+)$/, m => `${m[1]} cumprimentou ${m[2]}`],
+  [/^(.+) shared a meal with (.+)$/, m => `${m[1]} partilhou uma refeição com ${m[2]}`],
+  [/^(.+) does not trust you enough to trade$/, m => `${m[1]} ainda não confia o suficiente para trocar`],
+  [/^Traded 6 wood for 3 herbs and 2 seeds with (.+)$/, m => `Trocou 6 de madeira por 3 ervas e 2 sementes com ${m[1]}`],
+  [/^(.+) insulted (.+)\. Their community will remember\.$/, m => `${m[1]} insultou ${m[2]}. A comunidade dessa pessoa não vai esquecer.`],
+  [/^(.+) is not ready \((\d+)\/45\)\. Greet them and share food\.$/, m => `${m[1]} ainda não quer ficar (${m[2]}/45). Cumprimente e partilhe comida.`],
+  [/^(.+) joined your community!$/, m => `${m[1]} juntou-se à comunidade!`],
+  [/^Hostile hunters spotted! Strength ([\d.]+)\. They arrive in about 3 hours\. Send adults to defend, or offer food\.$/, m => `Caçadores hostis à vista! Força ${m[1]}. Chegam daqui a cerca de 3 horas. Mande adultos defender ou ofereça comida.`],
+  [/^(.+) was injured in the clash$/, m => `${m[1]} ficou com ferimentos no confronto`],
+  [/^Raiders driven off! Your defence ([\d.]+) beat their strength ([\d.]+)\.$/, m => `Saqueadores afastados! A sua defesa (${m[1]}) venceu a força deles (${m[2]}).`],
+  [/^Raiders stole (\d+) food\. Defence ([\d.]+) vs strength ([\d.]+): more defenders, bows, stones or a watch post would help\.$/, m => `Os saqueadores roubaram ${m[1]} de comida. Defesa ${m[2]} contra força ${m[3]}: mais defensores, arcos, pedras ou um posto de vigia ajudariam.`],
+  [/^You gave the strangers (\d+) food and they left peacefully$/, m => `Deu ${m[1]} de comida aos estranhos e foram-se embora em paz`],
+  [/^(.+) has heard of your village and would like to join$/, m => `${m[1]} ouviu falar da aldeia e gostava de se juntar`],
+  [/^(.+) planned\. Assign people to Construct\.$/, m => `Planeado: ${tr(m[1])}. Ponha pessoas a construir.`],
+  // hover text on the people list: "Name: what they are doing"
+  [/^([^:.]{1,16}): (.+)$/, m => tr(m[2]) === m[2] ? m[0] : `${m[1]}: ${tr(m[2])}`],
+];
+
+// leading icons and trailing markers are kept as they are around the translated words
+const AFFIX = /^((?:[\p{Extended_Pictographic}\u2190-\u2BFF\uFE0F\u200D＋]+\s+)?)([\s\S]*?)((?:\s+[•🔁]|\s+\(\d+\))?)$/u;
+function core(text) {
+  if (dict.has(text)) return dict.get(text);
+  for (const [re, fn] of patterns) { const m = text.match(re); if (m) return fn(m); }
+  return null;
+}
+function tr(value) {
+  if (lang === 'en' || value == null) return value;
+  const [, before, body, after] = String(value).match(/^(\s*)([\s\S]*?)(\s*)$/);
+  const text = body.replace(/\s+/g, ' ');
+  if (!text) return value;
+  let out = core(text);
+  if (out === null) {
+    const [, icon, mid, tail] = text.match(AFFIX);
+    const inner = core(mid);
+    if (inner !== null) out = icon + inner + tail;
+    else if (text.includes('·')) out = text.split('·').map(part => tr(part)).join('·');
+    else out = body;
+  }
+  return before + out + after;
+}
+
+function translate(root) {
+  if (lang === 'en') return root;
+  const walk = node => {
+    if (node.nodeType === 3) { const t = tr(node.nodeValue); if (t !== node.nodeValue) node.nodeValue = t; return; }
+    if (node.nodeType === 1) {
+      for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (node.hasAttribute(a)) node.setAttribute(a, tr(node.getAttribute(a)));
+      if (node.getAttribute('translate') === 'no') return; // people's names
+    }
+    node.childNodes.forEach(walk);
+  };
+  if (root.nodeType === 1 || root.nodeType === 11) root.childNodes.forEach(walk);
+  return root;
+}
+
+return { tr, translate, toggleLang, langButton };
+})();
+
 // ---- src/ui/portrait.js
 const m_src_ui_portrait_js = (() => {
 const cache = new Map();
@@ -2633,6 +2964,7 @@ return { portrait };
 
 // ---- src/ui/hud.js
 const m_src_ui_hud_js = (() => {
+const { tr, translate, toggleLang, langButton } = m_src_ui_i18n_js;
 const { RES, ACTIVITIES, INTERACTIONS, BUILDINGS, BRANCHES, TRAITS, ATTRS, DAY, SPEEDS } = m_src_data_js;
 const { living, byId, rel, built } = m_src_sim_state_js;
 const { zoneAt } = m_src_sim_world_js;
@@ -2657,7 +2989,7 @@ function taskLabel(s, p) {
   return (t.phase === 'walk' ? 'Going: ' : '') + name;
 }
 
-const parse = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+const parse = html => { const t = document.createElement('template'); t.innerHTML = html; return translate(t.content); };
 // Update only what changed, so text that stays the same is never rewritten (and never flickers).
 function patch(live, a, b) {
   if (a.isEqualNode(b)) return;
@@ -2714,7 +3046,7 @@ class HUD {
   }
 
   toast(text, kind = 'info') {
-    const d = document.createElement('div'); d.className = `toast ${kind}`; d.textContent = text;
+    const d = document.createElement('div'); d.className = `toast ${kind}`; d.textContent = tr(text);
     this.el.toasts.appendChild(d);
     while (this.el.toasts.children.length > 4) this.el.toasts.firstChild.remove();
     setTimeout(() => d.remove(), 6000);
@@ -2730,6 +3062,7 @@ class HUD {
     switch (a) {
       case 'select': { const q = byId(s, +v); if (g.selected === q.id) g.view.rig.focus(q.x, q.z, 22); else this.select(q.id); break; }
       case 'speed': g.speed = +v; break;
+      case 'lang': toggleLang(); this.cache = {}; this.labels.clear(); for (const el of Object.values(this.el)) el.innerHTML = ''; break;
       case 'panel': this.panel = this.panel === v ? null : v; break;
       case 'close': this.panel = null; this.target = null; this.hideSide = this.compact; break;
       case 'zone': this.zone = v; break;
@@ -2765,6 +3098,7 @@ class HUD {
       case 'save': g.save(true); break;
       case 'load': g.load(); break;
       case 'new': this.panel = 'confirmNew'; break;
+      case 'logout': g.logOut(); break;
       case 'newYes': g.newGame(); break;
       case 'side': this.hideSide = !this.hideSide; break;
     }
@@ -2801,7 +3135,7 @@ class HUD {
       <div class="clock"><b>Day ${day}</b> ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${s.env.rain ? '🌧️' : isNight(s) ? '🌙' : '☀️'} <span>${s.env.season || 'Spring'} ${Math.round(s.env.temp)}°</span></div>
       <div class="speeds">${SPEEDS.map((v, i) => `<button data-a="speed" data-v="${v}" class="${g.speed === v ? 'on' : ''}" title="Key ${i}">${['⏸', '▶', '▶▶', '▶▶▶'][i]}</button>`).join('')}</div>
       <div class="res">${Object.entries(RES).filter(([k]) => ['wood', 'stone', 'straw', 'cleanWater', 'water', 'seeds'].includes(k) || s.res[k] > 0).map(([k, [icon, label]]) => `<span title="${label}">${icon} ${Math.floor(s.res[k])}</span>`).join('')}</div>
-      <div class="menu">${[['build', '🔨', 'Build'], ['community', '👥', 'People'], ['inventory', '🎒', 'Stores'], ['log', '📜', 'Log'], ['help', '❓', 'Help']].map(([k, i, l]) => `<button data-a="panel" data-v="${k}" class="${this.panel === k ? 'on' : ''}">${i}<small>${l}</small></button>`).join('')}</div>`);
+      <div class="menu">${[['build', '🔨', 'Build'], ['community', '👥', 'People'], ['inventory', '🎒', 'Stores'], ['log', '📜', 'Log'], ['help', '❓', 'Help']].map(([k, i, l]) => `<button data-a="panel" data-v="${k}" class="${this.panel === k ? 'on' : ''}">${i}<small>${l}</small></button>`).join('')}<button data-a="lang" translate="no" aria-label="Português / English">${langButton().split(' ')[0]}<small>${langButton().split(' ')[1]}</small></button></div>`);
 
     const env = [['🌲 Forest', s.env.forest], ['🏞️ River', s.env.river], ['🌱 Soil', s.env.soil]];
     this.set('env', `${env.map(([l, v]) => `<div title="${l}: ${Math.round(v)}%"><span>${l}</span>${bar(v, l)}<b>${Math.round(v)}</b></div>`).join('')}
@@ -2920,7 +3254,7 @@ class HUD {
         <p><b>People:</b> tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.</p>
         <p><b>First days:</b> collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.</p>
         <p><b>Watch out:</b> untreated water and raw meat make people ill. Felling trees hurts the river and soil, so plant seeds. Put out campfires.</p>
-        <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button></p>`);
+        <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';
     }
@@ -2934,6 +3268,7 @@ return { taskLabel, HUD };
 
 // ---- src/ui/creator.js
 const m_src_ui_creator_js = (() => {
+const { translate, toggleLang, langButton } = m_src_ui_i18n_js;
 const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, ATTRS, NAMES } = m_src_data_js;
 const { randomCharacterDef, pick } = m_src_sim_state_js;
 const { portrait } = m_src_ui_portrait_js;
@@ -2954,7 +3289,7 @@ function showCreator(root, { onStart, onContinue }) {
     const used = Object.values(p.attrs).reduce((a, b) => a + b, 0);
     root.innerHTML = `
     <div class="creator"><div class="creator-card">
-      <header><h1>🌿 Wildroots</h1><p>A few people, untouched land, and everything still to build. Choose one to five survivors.</p></header>
+      <header><button data-act="lang" translate="no" style="float:right" aria-label="Português / English">${langButton()}</button><h1>🌿 Wildroots</h1><p>A few people, untouched land, and everything still to build. Choose one to five survivors.</p></header>
       <nav class="slots">
         ${people.map((q, i) => `<button class="slot ${i === cur ? 'on' : ''}" data-slot="${i}"><img src="${portrait(q)}" alt=""><span translate="no">${esc(q.name)}</span></button>`).join('')}
         ${people.length < 5 ? '<button class="slot add" data-act="add">＋<span>Add</span></button>' : ''}
@@ -2981,6 +3316,7 @@ function showCreator(root, { onStart, onContinue }) {
       </div>
       <footer>${onContinue ? '<button data-act="continue">Continue saved game</button>' : ''}<button class="primary" data-act="start">Begin with ${people.length} ${people.length > 1 ? 'people' : 'person'} →</button></footer>
     </div></div>`;
+    translate(root);
   }
 
   root.onclick = ev => {
@@ -2989,6 +3325,7 @@ function showCreator(root, { onStart, onContinue }) {
     ev.preventDefault();
     const p = people[cur], d = b.dataset;
     if (d.slot) cur = +d.slot;
+    else if (d.act === 'lang') { toggleLang(); root.dispatchEvent(new Event('langchange', { bubbles: true })); }
     else if (d.act === 'add') { add(); cur = people.length - 1; }
     else if (d.act === 'remove') { people.splice(cur, 1); cur = Math.max(0, cur - 1); }
     else if (d.act === 'random') people[cur] = { ...randomCharacterDef(Math.random, people.map(q => q.name)), relation: p.relation };
@@ -3015,7 +3352,7 @@ function showCreator(root, { onStart, onContinue }) {
     const p = people[cur], e = ETHNICITIES[k];
     p.ethnicity = k; p.skin = pick(Math.random, e.skins); p.hair = pick(Math.random, e.hair);
   }
-  root.oninput = ev => { if (ev.target.id === 'name') { if (ev.target.value.trim()) people[cur].name = ev.target.value.trim(); root.querySelectorAll('.slot span')[cur].textContent = people[cur].name; } };
+  root.oninput = ev => { if (ev.target.id === 'name') { if (ev.target.value.trim()) people[cur].name = ev.target.value.trim(); root.querySelectorAll('.slot span[translate]')[cur].textContent = people[cur].name; } };
   root.onchange = ev => { if (ev.target.id === 'name') ev.target.value = people[cur].name; if (ev.target.id === 'ethnicity') { setEthnicity(ev.target.value); draw(); } };
   draw();
 }
@@ -3025,6 +3362,7 @@ return { showCreator };
 
 // ---- src/main.js
 const m_src_main_js = (() => {
+const { tr, translate } = m_src_ui_i18n_js;
 const { View } = m_src_render_view_js;
 const { HUD } = m_src_ui_hud_js;
 const { showCreator } = m_src_ui_creator_js;
@@ -3079,12 +3417,13 @@ function drawAccount() {
     : `<input type="email" name="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
        <input type="password" name="password" placeholder="Password (6+ characters)" autocomplete="current-password" aria-label="Password" minlength="6" required>
        <button class="primary" value="in">Log in</button><button value="up">Create account</button><p></p>`;
-  if (user) box.querySelector('b').textContent = user.email;
-  const p = box.querySelector('p'); if (p) p.textContent = note;
+  translate(box);
+  if (user) { const b = box.querySelector('b'); b.setAttribute('translate', 'no'); b.textContent = user.email; }
+  const p = box.querySelector('p'); if (p) p.textContent = tr(note);
   $('menu').style.paddingTop = `${box.offsetHeight}px`;
 }
 
-const say = text => { note = text; const p = $('account').querySelector('p'); if (p) p.textContent = text; $('menu').style.paddingTop = `${$('account').offsetHeight}px`; };
+const say = text => { note = text; const p = $('account').querySelector('p'); if (p) p.textContent = tr(text); $('menu').style.paddingTop = `${$('account').offsetHeight}px`; };
 
 $('account').onsubmit = async ev => {
   ev.preventDefault();
@@ -3105,16 +3444,62 @@ $('account').onclick = async ev => {
   await db.auth.signOut({ scope: 'local' });
 };
 
-async function changeUser(next) {
-  if ((next?.id || null) === (user?.id || null)) return;
-  stop();
-  user = next; cloud = null; note = '';
-  if (user) {
-    $('menu').hidden = false; $('menu').innerHTML = '<p class="fatal">Loading your camp…</p>';
-    try { cloud = await fetchCloud(); }
-    catch { note = 'Could not load your cloud save. Showing the copy on this device, if any.'; }
+// keep whatever was typed while the account bar changes language
+$('menu').addEventListener('langchange', () => {
+  const typed = [...$('account').querySelectorAll('input')].map(i => i.value);
+  drawAccount();
+  $('account').querySelectorAll('input').forEach((i, n) => { i.value = typed[n] || ''; });
+});
+
+// A signed-in player with a camp goes straight back into it; the new-game screen is only for accounts without one.
+const LAST_USER = 'wildroots-last-user';
+let settled = false;
+const holding = html => { $('menu').hidden = false; $('menu').innerHTML = html; $('account').hidden = true; };
+const loading = () => holding(`<p class="fatal">${tr('Loading your camp…')}</p>`);
+const enter = () => { const s = savedCamp(); if (user && s) start(structuredClone(s)); else menu(); };
+
+async function loadAccount() {
+  loading();
+  const uid = user.id;
+  try { const found = await fetchCloud(); if (user?.id !== uid) return; cloud = found; }
+  catch {
+    if (user?.id !== uid) return;
+    // never offer a new game here: it could replace the camp we failed to load
+    holding(`<div class="fatal"><p>${tr('Could not load your cloud save. Check your connection.')}</p>
+      <p><button data-retry>${tr('Try again')}</button> ${local.get(uid) ? `<button data-offline>${tr('Play the copy on this device')}</button>` : ''}</p></div>`);
+    $('menu').onclick = e => {
+      if (e.target.closest('[data-retry]')) { $('menu').onclick = null; loadAccount(); }
+      else if (e.target.closest('[data-offline]')) { $('menu').onclick = null; start(structuredClone(local.get(uid))); }
+    };
+    return;
   }
-  menu();
+  enter();
+}
+
+async function changeUser(next) {
+  if (settled && (next?.id || null) === (user?.id || null)) return;
+  const first = !settled; settled = true;
+  if (first && !next) { try { localStorage.removeItem(LAST_USER); } catch {} menu(); return; }
+  stop();
+  $('menu').onclick = null;
+  user = next; cloud = null; note = '';
+  try { user ? localStorage.setItem(LAST_USER, user.id) : localStorage.removeItem(LAST_USER); } catch {}
+  if (user) await loadAccount(); else menu();
+}
+
+async function logOut() {
+  await game?.save(false);
+  await queue;
+  if (db) await db.auth.signOut({ scope: 'local' });
+  else { try { localStorage.removeItem(LAST_USER); } catch {} user = null; stop(); menu(); }
+}
+
+// Accounts could not be reached at all: a returning player still gets their own camp from this device.
+function playOffline() {
+  let uid = null;
+  try { uid = localStorage.getItem(LAST_USER); } catch {}
+  if (uid && local.get(uid)) { user = { id: uid }; start(structuredClone(local.get(uid))); game?.hud.toast('Could not reach your account, using this device', 'warn'); }
+  else menu();
 }
 
 async function connect() {
@@ -3123,8 +3508,7 @@ async function connect() {
     db = createClient(SUPABASE_URL, SUPABASE_KEY);
     // deferred: calling Supabase from inside this callback can deadlock the client
     db.auth.onAuthStateChange((_event, session) => setTimeout(() => changeUser(session?.user || null), 0));
-  } catch (err) { console.warn(err); db = null; }
-  drawAccount();
+  } catch (err) { console.warn(err); db = null; playOffline(); }
 }
 
 let game = null;
@@ -3154,11 +3538,13 @@ function start(state) {
     if (s) start(structuredClone(s)); else g.hud.toast('No saved game found', 'warn');
   };
   g.newGame = () => { stop(); menu(); };
+  g.signedIn = !!uid;
+  g.logOut = logOut;
   try {
     g.view = new View($('view'), state, e => g.hud.worldClick(g.view.pick(e)), e => { if (g.hud?.placing) g.hud.worldHover(g.view.pick(e)); });
   } catch (err) {
     console.error(err);
-    $('menu').hidden = false; $('menu').innerHTML = '<p class="fatal">3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.</p>';
+    $('menu').hidden = false; $('menu').innerHTML = `<p class="fatal">${tr('3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.')}</p>`;
     return;
   }
   g.hud = new HUD($('hud'), g);
@@ -3212,7 +3598,10 @@ setInterval(() => game?.save(false), 30000);
 addEventListener('visibilitychange', () => { if (document.hidden) game?.save(false); });
 addEventListener('pagehide', () => game?.save(false));
 window.wildroots = { get game() { return game; } };
-menu();
+let returning = false;
+try { returning = !!localStorage.getItem(LAST_USER) || !!localStorage.getItem('sb-tkywyckpvovdvsciectv-auth-token'); } catch {}
+// don't flash the new-game screen while a returning player is being signed in
+if (returning) loading(); else menu();
 connect();
 
 return {  };
