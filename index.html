@@ -1,0 +1,3019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wildroots · 3D survival life simulator</title>
+  <meta name="claude:search" content="Wildroots is a 3D survival life simulator in the style of The Sims. Create one to five people, gather wood, food and water, build shelter, care for the forest and river, form friendships and families, and grow a camp into a village.">
+  <style>
+:root { --panel: rgba(34, 30, 22, .9); --line: #6d5f43; --ink: #f6eedc; --soft: #c9bb9a; --accent: #e7b34a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #24341f; color: var(--ink); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+button, select, input { font: inherit; color: var(--ink); background: #4a402d; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+button:hover { background: #5d5038; }
+button.on { background: var(--accent); color: #2b2008; border-color: var(--accent); }
+button.off { opacity: .5; }
+button.primary { background: #5f9a3c; border-color: #8cc665; font-weight: 700; }
+h1, h2, h3 { margin: 0; } h3 { margin: 10px 0 4px; font-size: 13px; color: var(--accent); }
+small { display: block; color: var(--soft); } .on small { color: inherit; }
+#hud > div { position: fixed; z-index: 2; }
+.card, .dock, #top, #env, .who { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+#hud #top { top: 6px; left: 6px; right: 6px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 5px 10px; }
+.clock span { color: var(--soft); margin-left: 4px; }
+.speeds button { padding: 3px 7px; margin-right: 2px; font-size: 11px; }
+.res { display: flex; flex-wrap: wrap; gap: 2px 10px; flex: 1; }
+.menu button { padding: 2px 8px; margin-left: 3px; } .menu small { font-size: 10px; }
+#env { top: 70px; left: 6px; padding: 6px 8px; width: 190px; }
+#env div:not(.bar) { display: grid; grid-template-columns: 82px 1fr 26px; gap: 6px; align-items: center; }
+#env b, .need b { text-align: right; font-weight: 600; }
+.bar { position: relative; height: 7px; background: #15120c; border-radius: 4px; overflow: hidden; flex: 1; }
+.bar i { display: block; height: 100%; border-radius: 4px; }
+.bar.task i { background: var(--accent); }
+.bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+#roster { top: 166px; left: 6px; width: 190px; max-height: calc(100% - 340px); overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.who { display: flex; gap: 7px; padding: 4px; text-align: left; flex: none; }
+.who img { width: 42px; height: 42px; border-radius: 8px; }
+.who span { flex: 1; min-width: 0; } .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.who em { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 2px; }
+.who.on { background: #6b5526; color: var(--ink); border-color: var(--accent); }
+#side { top: 70px; right: 6px; width: 260px; max-height: calc(100% - 240px); display: flex; }
+#side:empty, #popup:empty, #modal:empty, #actions:empty { display: none !important; }
+.card { padding: 10px; overflow: auto; width: 100%; }
+.card header { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.card header img { width: 56px; height: 56px; border-radius: 10px; }
+.card header div { flex: 1; } .x { align-self: flex-start; margin-left: auto; padding: 2px 7px; }
+.tag { display: inline-block; background: #5b7a3d; border-radius: 6px; padding: 0 6px; margin: 2px 3px 0 0; font-size: 11px; }
+.doing { margin: 4px 0 8px; color: var(--accent); }
+.need { display: grid; grid-template-columns: 96px 1fr 30px; gap: 6px; align-items: center; margin: 2px 0; }
+.need b { white-space: nowrap; font-size: 12px; }
+#modal .need { grid-template-columns: 130px 1fr 52px; }
+.why { margin: 8px 0; padding: 6px 6px 6px 20px; background: #5a2f23; border-radius: 8px; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; } .toggles button { font-size: 11px; padding: 4px; }
+.attrline, .hint { color: var(--soft); margin: 6px 0; font-size: 12px; }
+.relrow { display: flex; gap: 8px; width: 100%; text-align: left; margin-bottom: 3px; padding: 4px; }
+.relrow img { width: 36px; height: 36px; border-radius: 7px; } .relrow span { flex: 1; } .relrow em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 10px; }
+#hud #actions { bottom: 6px; left: 50%; transform: translateX(-50%); width: min(880px, calc(100% - 12px)); }
+.dock { padding: 6px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 5px; overflow-x: auto; } .tabs button { white-space: nowrap; }
+.acts { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow: auto; }
+.acts button { width: 112px; padding: 4px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.acts i { font-style: normal; font-size: 20px; } .acts span { font-size: 11px; } .acts small { font-size: 10px; }
+#popup { top: 50%; left: 50%; transform: translate(-50%, -60%); width: 250px; max-height: 70%; display: flex; }
+#popup .card > button, #modal .card > button { margin: 2px 4px 2px 0; }
+#popup .card > button { display: block; width: 100%; text-align: left; }
+#modal { top: 70px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 12px)); max-height: calc(100% - 90px); display: flex; z-index: 5 !important; }
+#modal header h2 { flex: 1; font-size: 18px; }
+.choice { display: block; width: 100%; text-align: left; margin: 4px 0 !important; } .ok { color: #9fd97f; } .no { color: #ff9b8c; }
+table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-bottom: 1px solid #4a402d; }
+.log p { margin: 4px 0; } .log small { display: inline; } .log .bad { color: #ffab9c; } .log .good { color: #b9e89a; } .log .warn { color: #ffd27a; }
+#hud #banner { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; width: max-content; max-width: calc(100% - 12px); }
+.alert { background: #8e2f22; border: 1px solid #e3806e; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.alert.soft { background: var(--panel); border-color: var(--accent); }
+#toasts { right: 6px; bottom: 190px; width: 270px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; z-index: 6 !important; }
+.toast { background: var(--panel); border-left: 4px solid var(--soft); border-radius: 8px; padding: 6px 10px; animation: in .25s; }
+.toast.good { border-color: #7fd05c; } .toast.bad { border-color: #ff6f5c; } .toast.warn { border-color: #ffc14d; }
+@keyframes in { from { opacity: 0; transform: translateX(20px); } }
+#menu { position: fixed; inset: 0; z-index: 10; overflow: auto; background: radial-gradient(circle at 50% 0, #5d8a4a, #1d2b1a 75%); }
+#menu[hidden] { display: none; }
+.creator { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.creator-card { width: min(820px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.creator h1 { font-size: 28px; }
+.slots { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+.slot { display: flex; flex-direction: column; align-items: center; width: 76px; padding: 4px; } .slot img { width: 56px; height: 56px; border-radius: 8px; } .slot.add { justify-content: center; font-size: 22px; } .slot.add span { font-size: 12px; }
+.creator-body { display: flex; gap: 14px; flex-wrap: wrap; }
+.creator aside { display: flex; flex-direction: column; gap: 6px; width: 190px; margin: 0 auto; } .big { width: 190px; height: 190px; border-radius: 14px; }
+.creator form { flex: 1; min-width: 270px; }
+.creator label { display: flex; gap: 8px; align-items: center; margin: 5px 0; } .creator label > span { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; justify-content: flex-end; }
+.creator label em { margin-left: auto; color: var(--soft); }
+.swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; } .swatch.on { outline: 3px solid var(--accent); }
+.chip { padding: 2px 8px; text-transform: capitalize; font-size: 12px; }
+.attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; } .attrs div { display: flex; justify-content: space-between; align-items: center; } .attrs b { letter-spacing: 1px; margin: 0 5px; color: var(--accent); } .attrs button { padding: 0 7px; }
+.creator footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#account { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#account[hidden] { display: none; }
+#account input { width: 180px; cursor: text; }
+#account p { flex: 1 0 100%; margin: 0; text-align: center; color: var(--accent); }
+#account p:empty { display: none; }
+.fatal { margin: 20% auto; max-width: 420px; text-align: center; }
+@media (max-width: 800px) {
+  #hud #top { justify-content: space-between; gap: 4px 6px; }
+  .res { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  .menu { order: 4; display: flex; flex: 1 0 100%; justify-content: space-between; }
+  #env { width: 150px; font-size: 11px; top: 118px; } #env div:not(.bar) { grid-template-columns: 70px 1fr 22px; }
+  #roster { top: auto; bottom: 208px; flex-direction: row; width: calc(100% - 12px); overflow-x: auto; }
+  .who { width: 130px; }
+  #side { top: 118px; width: min(260px, calc(100% - 12px)); max-height: calc(100% - 370px); z-index: 4 !important; }
+  .acts { flex-wrap: nowrap; overflow-x: auto; } .acts button { flex: none; width: 92px; }
+  #toasts { bottom: 270px; width: 220px; }
+  #hud #banner { top: 196px; }
+}
+</style>
+</head>
+<body>
+  <div id="view"></div>
+  <div id="hud"></div>
+  <div id="menu"></div>
+  <form id="account" hidden></form>
+  <script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ---- src/render/kit.js
+const m_src_render_kit_js = (() => {
+
+const mats = new Map();
+function mat(color, opts) {
+  if (opts) return new THREE.MeshLambertMaterial({ color, ...opts });
+  if (!mats.has(color)) mats.set(color, new THREE.MeshLambertMaterial({ color }));
+  return mats.get(color);
+}
+const box = new THREE.BoxGeometry(1, 1, 1);
+const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+const cone = new THREE.ConeGeometry(0.5, 1, 10);
+const ball = new THREE.SphereGeometry(0.5, 14, 10);
+
+function mesh(parent, geo, color, x, y, z, sx, sy, sz) {
+  const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color) : color);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+const addBox = (p, c, x, y, z, w, h, d) => mesh(p, box, c, x, y, z, w, h, d);
+const addCyl = (p, c, x, y, z, dia, h) => mesh(p, cyl, c, x, y, z, dia, h, dia);
+const addCone = (p, c, x, y, z, dia, h) => mesh(p, cone, c, x, y, z, dia, h, dia);
+const addBall = (p, c, x, y, z, w, h = w, d = w) => mesh(p, ball, c, x, y, z, w, h, d);
+const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+
+const emojiCache = new Map();
+function emojiSprite(icon) {
+  if (!emojiCache.has(icon)) {
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.arc(48, 48, 44, 0, 7); g.fill();
+    g.font = '52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 48, 52);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    emojiCache.set(icon, new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  }
+  return emojiCache.get(icon);
+}
+
+return { mat, addBox, addCyl, addCone, addBall, group, emojiSprite };
+})();
+
+// ---- src/sim/world.js
+const m_src_sim_world_js = (() => {
+// Geography shared by the simulation and the renderer. x = east, z = south.
+const SETTLEMENT = { x: -2, z: 14, r: 30 };
+const FIRE_SPOT = { x: -2, z: 14 };
+const STORE_SPOT = { x: 7, z: 10 };
+const SIZE = 110; // half extent of the map
+
+const riverX = z => 36 + Math.sin(z * 0.045) * 9 + Math.sin(z * 0.11) * 3;
+const RIVER_HALF = 6;
+
+function height(x, z) {
+  let h = Math.sin(x * 0.07) * Math.cos(z * 0.06) * 0.7;
+  const d = Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z);
+  h *= Math.min(1, Math.max(0, (d - 18) / 30));
+  // mountain range in the north
+  const m = Math.max(0, (-z - 45) / 55);
+  h += m * m * 38 + m * (Math.sin(x * 0.13) * 3 + Math.cos(z * 0.17 + x * 0.05) * 3);
+  // river bed
+  const rd = Math.abs(x - riverX(z));
+  if (rd < RIVER_HALF + 4) {
+    const k = Math.min(1, (RIVER_HALF + 4 - rd) / 5);
+    h = h * (1 - k) + (Math.max(0, (-z - 45) / 55) ** 2 * 26 - 1.4) * k;
+  }
+  return h;
+}
+
+function zoneAt(x, z) {
+  if (z < -42) return 'mountain';
+  if (Math.abs(x - riverX(z)) < 14) return 'river';
+  if (Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z) < SETTLEMENT.r) return 'settlement';
+  if (x < -30 || z > 50) return 'forest';
+  return 'meadow';
+}
+
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeTrees(seed, count = 300) {
+  const rng = makeRng(seed + 7), trees = [];
+  while (trees.length < count) {
+    const x = -105 + rng() * 135, z = -40 + rng() * 145;
+    if (!(x < -34 || (z > 54 && x < riverX(z) - 14))) continue;
+    if (Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z) < SETTLEMENT.r + 6) continue;
+    if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 4)) continue;
+    trees.push({ x: +x.toFixed(2), z: +z.toFixed(2), s: +(0.8 + rng() * 0.6).toFixed(2), k: rng() < 0.45 ? 1 : 0, g: 1, st: 'tree', burn: 0 });
+  }
+  return trees;
+}
+
+return { SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
+})();
+
+// ---- src/render/scenery.js
+const m_src_render_scenery_js = (() => {
+
+const { mat, addBox, addCyl, addCone, addBall, group } = m_src_render_kit_js;
+const { height, riverX, RIVER_HALF, makeRng, SETTLEMENT, STORE_SPOT } = m_src_sim_world_js;
+function makeTerrain() {
+  const size = 240, seg = 180;
+  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, colors = [], c = new THREE.Color(), rng = makeRng(5);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), h = height(x, z);
+    pos.setY(i, h);
+    const rd = Math.abs(x - riverX(z)), ds = Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z);
+    if (h > 24) c.set('#e9edf0');
+    else if (z < -44 && h > 4) c.set('#8a857c').lerp(new THREE.Color('#6f7a55'), Math.max(0, 1 - h / 14));
+    else if (rd < RIVER_HALF + 2.5) c.set('#c4b184');
+    else if (ds < 17) c.set('#a89a5c').lerp(new THREE.Color('#79a04a'), Math.max(0, (ds - 8) / 9));
+    else if (x < -34 || z > 54) c.set('#4f7a38');
+    else c.set('#79a04a');
+    c.offsetHSL(0, 0, (rng() - 0.5) * 0.045);
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.receiveShadow = true;
+  return m;
+}
+
+function makeRiver() {
+  const rows = 160, cols = 6, verts = [], index = [];
+  for (let j = 0; j <= rows; j++) {
+    const z = -118 + j / rows * 236, y = Math.max(0, (-z - 45) / 55) ** 2 * 26 - 0.6;
+    for (let i = 0; i <= cols; i++) verts.push(riverX(z) + (i / cols - 0.5) * (RIVER_HALF * 2 + 1.5), y, z);
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = j * (cols + 1) + i, b = a + cols + 1;
+    index.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setIndex(index); geo.computeVertexNormals();
+  const material = new THREE.MeshPhongMaterial({ color: '#3d8fc4', transparent: true, opacity: 0.82, shininess: 90, specular: '#bbddff' });
+  const mesh = new THREE.Mesh(geo, material);
+  const base = Float32Array.from(verts), clean = new THREE.Color('#3d8fc4'), dirty = new THREE.Color('#8a7b45');
+  return {
+    mesh,
+    update(time, quality) {
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, base[i * 3 + 1] + Math.sin(time * 2 + base[i * 3 + 2] * 0.5 + i % 7) * 0.09);
+      p.needsUpdate = true;
+      material.color.copy(dirty).lerp(clean, Math.min(1, Math.max(0, (quality - 25) / 70)));
+    },
+  };
+}
+
+// Instanced vegetation: a few draw calls for hundreds of plants.
+function makeForest(scene, trees) {
+  const n = trees.length, inst = (geo, color, count) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), count);
+    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+    return m;
+  };
+  const trunk = inst(new THREE.CylinderGeometry(0.22, 0.38, 2.2, 7), '#ffffff', n);
+  const pine = inst(new THREE.ConeGeometry(1.8, 4.6, 8), '#ffffff', n);
+  const leaf = inst(new THREE.IcosahedronGeometry(1.9, 1), '#ffffff', n);
+  const d = new THREE.Object3D(), c = new THREE.Color();
+  const put = (mesh, i, x, y, z, s, sy = s) => { d.position.set(x, y, z); d.scale.set(s, sy, s); d.rotation.y = i; d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
+  return function update(state) {
+    state.trees.forEach((t, i) => {
+      const y = height(t.x, t.z);
+      const grow = t.st === 'tree' ? 1 : t.st === 'sapling' ? 0.2 + t.g * 0.7 : 0;
+      const s = t.s * grow;
+      if (t.st === 'stump') put(trunk, i, t.x, y + 0.15, t.z, 1.2, 0.18); else put(trunk, i, t.x, y + 1.1 * s, t.z, s);
+      put(pine, i, t.x, y + 3.9 * s, t.z, t.k ? s : 0);
+      put(leaf, i, t.x, y + 3.2 * s, t.z, t.k ? 0 : s);
+      trunk.setColorAt(i, c.set(t.burn ? '#2a1c14' : '#6b4a2d'));
+      if (t.burn) c.set('#3a2416');
+      else c.set(t.k ? '#2f6b34' : '#4b8a34').offsetHSL((i % 7 - 3) * 0.006 - (100 - state.env.forest) * 0.0006, -(100 - state.env.forest) * 0.002, (i % 5 - 2) * 0.015);
+      pine.setColorAt(i, c); leaf.setColorAt(i, c);
+    });
+    for (const m of [trunk, pine, leaf]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  };
+}
+
+function scatter(scene) {
+  const rng = makeRng(99), d = new THREE.Object3D();
+  const many = (geo, color, count, place) => {
+    const m = new THREE.InstancedMesh(geo, mat(color), count);
+    m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
+    for (let i = 0; i < count; i++) {
+      let x, z, s;
+      do { [x, z, s] = place(); } while (Math.abs(x - riverX(z)) < RIVER_HALF + 1 || Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z) < 8);
+      d.position.set(x, height(x, z) + 0.15 * s, z); d.scale.set(s, s, s); d.rotation.set(rng(), rng() * 6, rng()); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+    }
+  };
+  const any = () => [rng() * 220 - 110, rng() * 150 - 45, 0.6 + rng() * 0.9];
+  many(new THREE.ConeGeometry(0.16, 0.6, 4), '#6c9a3c', 1400, any);
+  many(new THREE.IcosahedronGeometry(0.12, 0), '#f2d65c', 140, any);
+  many(new THREE.IcosahedronGeometry(0.12, 0), '#e9e4f5', 140, any);
+  many(new THREE.DodecahedronGeometry(1, 0), '#8d8a84', 190, () => [rng() * 150 - 100, -48 - rng() * 45, 0.4 + rng() ** 3 * 2.6]);
+  many(new THREE.DodecahedronGeometry(0.5, 0), '#a5a196', 70, () => [riverX(0) + rng() * 40 - 20, rng() * 160 - 60, 0.4 + rng()]);
+  many(new THREE.IcosahedronGeometry(0.9, 0), '#3f7030', 90, () => [-32 - rng() * 70, rng() * 100 - 35, 0.6 + rng() * 0.6]);
+  many(new THREE.IcosahedronGeometry(0.16, 0), '#5b3fa0', 220, () => [-32 - rng() * 40, rng() * 60 - 15, 0.8 + rng() * 0.5]);
+  many(new THREE.ConeGeometry(0.22, 1.1, 5), '#d6b755', 260, () => [-30 + rng() * 14 - 5, 30 + rng() * 16, 0.7 + rng() * 0.6]);
+}
+
+// The camp store: piles grow with what has really been collected.
+function makeStore(scene) {
+  const g = group(scene, STORE_SPOT.x, height(STORE_SPOT.x, STORE_SPOT.z), STORE_SPOT.z);
+  addBox(g, '#7d6240', 0, 0.05, 0, 4.6, 0.1, 3);
+  const pile = (n, make) => Array.from({ length: n }, (_, i) => { const m = make(i); m.visible = false; return m; });
+  const piles = {
+    wood: pile(12, i => { const m = addCyl(g, '#8a5a30', -1.5, 0.3 + Math.floor(i / 4) * 0.34, -0.9 + (i % 4) * 0.36, 0.32, 1.3); m.rotation.z = Math.PI / 2; return m; }),
+    stone: pile(10, i => addBall(g, '#93908a', 0 + (i % 4) * 0.36 - 0.4, 0.3 + Math.floor(i / 4) * 0.28, -0.8 + (i % 2) * 0.2, 0.45, 0.32, 0.4)),
+    straw: pile(6, i => addCyl(g, '#d9bb58', 1.5 + (i % 2) * 0.35, 0.4 + Math.floor(i / 4) * 0.4, -0.9 + Math.floor(i / 2) * 0.4, 0.34, 0.6)),
+    cleanWater: pile(5, i => addCyl(g, '#4d86a8', -1.7 + i * 0.45, 0.4, 0.9, 0.4, 0.55)),
+    water: pile(5, i => addCyl(g, '#8c6a43', -1.7 + i * 0.45, 0.4, 0.4, 0.4, 0.55)),
+    berries: pile(4, i => addBall(g, '#6a44a6', 0.8 + i * 0.3, 0.3, 0.8, 0.34)),
+    fruit: pile(4, i => addBall(g, '#d2452f', 0.8 + i * 0.3, 0.3, 0.4, 0.32)),
+    meals: pile(4, i => addCyl(g, '#b57b3f', 0.6 + i * 0.4, 0.25, 0, 0.36, 0.25)),
+  };
+  g.userData.store = true;
+  return res => { for (const k in piles) piles[k].forEach((m, i) => { m.visible = i < Math.ceil(res[k] / 3); }); };
+}
+
+function makeAnimal(scene, type) {
+  const g = group(scene), goat = type === 'goat';
+  const body = goat ? '#e8e2d4' : type === 'deer' ? '#a5713f' : '#5a4636';
+  addBox(g, body, 0, 0.75, 0, 0.55, 0.55, 1.1);
+  const legs = [[-0.18, 0.38], [0.18, 0.38], [-0.18, -0.38], [0.18, -0.38]].map(([x, z]) => { const l = group(g, x, 0.55, z); addCyl(l, '#6b5a48', 0, -0.28, 0, 0.13, 0.56); return l; });
+  const head = group(g, 0, 1.1, 0.62);
+  addBox(head, body, 0, 0, 0.1, 0.34, 0.34, 0.5);
+  addBall(head, '#222222', -0.15, 0.06, 0.3, 0.07); addBall(head, '#222222', 0.15, 0.06, 0.3, 0.07);
+  for (const x of [-0.1, 0.1]) addCone(head, goat ? '#8d8272' : '#7a5530', x, 0.32, 0, 0.1, goat ? 0.35 : 0.6).rotation.x = -0.5;
+  if (goat) addCone(head, '#cfc6b4', 0, -0.25, 0.28, 0.14, 0.25).rotation.x = Math.PI;
+  return {
+    g, phase: Math.random() * 9,
+    set(x, z, dir, moving, time) {
+      g.position.set(x, height(x, z), z); g.rotation.y = dir;
+      legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(time * 9 + (i % 3 ? Math.PI : 0)) * 0.5 : 0; });
+      head.rotation.x = moving ? 0 : Math.max(0, Math.sin(time * 0.7 + this.phase)) * 0.8;
+    },
+  };
+}
+
+return { makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal };
+})();
+
+// ---- src/render/buildings.js
+const m_src_render_buildings_js = (() => {
+
+const { mat, addBox, addCyl, addCone, addBall, group } = m_src_render_kit_js;
+const { height } = m_src_sim_world_js;
+function flames(g, x, y, z, s = 1) {
+  const f = group(g, x, y, z);
+  const hot = new THREE.MeshBasicMaterial({ color: '#ffb020' }), red = new THREE.MeshBasicMaterial({ color: '#ff5a1f', transparent: true, opacity: 0.85 });
+  addCone(f, red, 0, 0.45 * s, 0, 0.8 * s, 1.1 * s); addCone(f, hot, 0.12 * s, 0.35 * s, 0.1 * s, 0.45 * s, 0.8 * s); addCone(f, hot, -0.18 * s, 0.25 * s, -0.08 * s, 0.35 * s, 0.6 * s);
+  f.traverse(o => { o.castShadow = false; });
+  return f;
+}
+
+const makers = {
+  campfire(g, out) {
+    for (let i = 0; i < 9; i++) addBall(g, '#7f7b74', Math.cos(i * 0.7) * 0.9, 0.12, Math.sin(i * 0.7) * 0.9, 0.45, 0.3, 0.45);
+    for (let i = 0; i < 3; i++) { const l = addCyl(g, '#5c3b22', 0, 0.22, 0, 0.22, 1.3); l.rotation.set(Math.PI / 2, 0, i * 1.05); l.rotation.order = 'YXZ'; l.rotation.y = i * 1.05; }
+    for (const [x, z, r] of [[0, -4.4, 0], [4.4, 0, Math.PI / 2], [-4.4, 0, Math.PI / 2]]) { const l = addCyl(g, '#73502f', x, 0.3, z, 0.55, 2.4); l.rotation.set(0, r, Math.PI / 2); l.rotation.order = 'YXZ'; }
+    out.fire = flames(g, 0, 0.2, 0, 1.3);
+    out.light = new THREE.PointLight('#ff9a3c', 0, 26, 1); out.light.position.set(0, 2, 0); g.add(out.light);
+  },
+  hut(g, out) {
+    addBox(g, '#8d7248', 0, 0.08, 0, 6.4, 0.16, 5);
+    for (const x of [-3, 3]) for (const z of [-2.3, 2.3]) addCyl(g, '#6e4c2c', x, 1.35, z, 0.34, 2.7);
+    addBox(g, '#a98a52', 0, 1.3, -2.35, 6, 2.4, 0.25);
+    for (const x of [-3, 3]) addBox(g, '#b09355', x, 1.3, -0.7, 0.25, 2.4, 3.4);
+    for (let i = 0; i < 3; i++) { const x = -1.7 + i * 1.7; addBox(g, '#c9ab55', x, 0.26, -0.5, 1.1, 0.2, 2.4); addBox(g, '#8c6a43', x, 0.4, -1.5, 0.8, 0.16, 0.45); }
+    addBox(g, '#6b4a2d', 2.1, 0.6, 1.3, 1, 0.12, 0.8); addCyl(g, '#6b4a2d', 2.1, 0.3, 1.3, 0.2, 0.55);
+    const thatch = new THREE.MeshLambertMaterial({ color: '#c9a54a', transparent: true, side: THREE.DoubleSide });
+    const roof = group(g);
+    for (const s of [-1, 1]) { const r = addBox(roof, thatch, 0, 3.35, s * 1.45, 7, 0.28, 3.4); r.rotation.x = s * 0.53; }
+    addCyl(roof, thatch, 0, 4.25, 0, 0.4, 7).rotation.z = Math.PI / 2;
+    out.roof = thatch;
+  },
+  fireplace(g, out) {
+    addBox(g, '#8f8a82', -2.3, 0.55, -1.7, 1.3, 1.1, 0.9);
+    addBox(g, '#2b2421', -2.3, 0.45, -1.22, 0.8, 0.6, 0.1);
+    out.fire = flames(g, -2.3, 0.2, -1.1, 0.55);
+    out.light = new THREE.PointLight('#ff9a3c', 0, 12, 1); out.light.position.set(-2, 1.5, -0.6); g.add(out.light);
+    out.smoke = group(g, -1, 2.2, 0.5);
+    for (let i = 0; i < 6; i++) addBall(out.smoke, new THREE.MeshBasicMaterial({ color: '#555555', transparent: true, opacity: 0.45 }), Math.sin(i * 2) * 1.6, (i % 3) * 0.4, Math.cos(i * 3), 1.3);
+  },
+  chimney(g, out) {
+    addBox(g, '#8f8a82', -2.3, 3, -1.9, 0.7, 3.9, 0.7);
+    addBox(g, '#6f6a63', -2.3, 5.05, -1.9, 0.9, 0.2, 0.9);
+    out.vent = group(g, -2.3, 5.4, -1.9);
+    for (let i = 0; i < 4; i++) addBall(out.vent, new THREE.MeshBasicMaterial({ color: '#cfcfcf', transparent: true, opacity: 0.5 - i * 0.09 }), i * 0.18, i * 0.7, 0, 0.5 + i * 0.2);
+  },
+  pen(g) {
+    for (let i = -4; i <= 4; i += 2) for (const [x, z] of [[i, -4], [i, 4], [-4, i], [4, i]]) addBox(g, '#6e4c2c', x, 0.6, z, 0.22, 1.2, 0.22);
+    for (const y of [0.55, 1]) { for (const z of [-4, 4]) addBox(g, '#8a6438', 0, y, z, 8, 0.14, 0.1); for (const x of [-4, 4]) addBox(g, '#8a6438', x, y, 0, 0.1, 0.14, 8); }
+    addBox(g, '#d9bb58', 2.6, 0.3, 2.6, 1.4, 0.5, 1);
+  },
+  garden(g, out, size = 5) {
+    addBox(g, '#6b4b30', 0, 0.1, 0, size, 0.16, size * 0.8);
+    out.crops = group(g);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { addCone(out.crops, '#5c9b3a', i * size / 6, 0.45, j * size / 7.5, 0.5, 0.7); addBall(out.crops, '#d8742c', i * size / 6 + 0.15, 0.35, j * size / 7.5, 0.22); }
+  },
+  field(g, out) { makers.garden(g, out, 11); },
+  rack(g) {
+    for (const x of [-1.6, 1.6]) addCyl(g, '#6e4c2c', x, 1, 0, 0.2, 2);
+    addCyl(g, '#8a6438', 0, 1.85, 0, 0.14, 3.5).rotation.z = Math.PI / 2;
+    for (let i = -2; i <= 2; i++) addBox(g, i % 2 ? '#a5502f' : '#c58a58', i * 0.6, 1.45, 0, 0.18, 0.65, 0.08);
+  },
+  palisade(g) {
+    for (let i = -3; i <= 3; i++) addCone(g, '#6e4c2c', i * 0.55, 0.9, 2.2, 0.5, 1.8);
+    for (const x of [-1.2, 1.2]) for (const z of [-1.2, 1.2]) addCyl(g, '#7a5630', x, 2, z, 0.28, 4);
+    addBox(g, '#8a6438', 0, 3.7, 0, 3.2, 0.2, 3.2); addCone(g, '#c9a54a', 0, 5.3, 0, 4, 1.4);
+  },
+  well(g) {
+    for (let i = 0; i < 10; i++) addBox(g, '#8f8a82', Math.cos(i * 0.628) * 1.2, 0.55, Math.sin(i * 0.628) * 1.2, 0.8, 1.1, 0.5).rotation.y = -i * 0.628 + Math.PI / 2;
+    addCyl(g, '#3d8fc4', 0, 0.8, 0, 1.9, 0.1);
+    for (const x of [-1.2, 1.2]) addCyl(g, '#6e4c2c', x, 1.7, 0, 0.18, 2.4);
+    addCone(g, '#9a4b32', 0, 3.3, 0, 3.4, 1);
+  },
+  clinic(g) {
+    addBox(g, '#d8ceb4', 0, 1.6, 0, 6, 3.2, 4.6);
+    addCone(g, '#8b4a34', 0, 4.2, 0, 8.6, 2).rotation.y = Math.PI / 4;
+    addBox(g, '#5b3d25', 0, 1, 2.32, 1.2, 2, 0.1);
+    addBox(g, '#c0392b', 2, 2.2, 2.33, 0.9, 0.3, 0.1); addBox(g, '#c0392b', 2, 2.2, 2.33, 0.3, 0.9, 0.1);
+  },
+};
+
+function makeBuilding(scene, b) {
+  const root = group(scene, b.x, height(b.x, b.z), b.z);
+  const solid = group(root), out = { root, solid };
+  makers[b.type](solid, out);
+  const site = group(root);
+  const r = b.type === 'hut' ? 3.3 : 1.8;
+  for (const x of [-r, r]) for (const z of [-r * 0.75, r * 0.75]) addCyl(site, '#e0b354', x, 0.6, z, 0.14, 1.2);
+  addBox(site, '#e0b354', 0, 1.1, r * 0.75, r * 2, 0.07, 0.07);
+  out.site = site;
+  root.traverse(o => { o.userData.buildingId = b.id; });
+  return out;
+}
+
+return { flames, makeBuilding };
+})();
+
+// ---- src/render/people.js
+const m_src_render_people_js = (() => {
+
+const { mat, addBox, addCyl, addCone, addBall, group, emojiSprite } = m_src_render_kit_js;
+const { height, riverX } = m_src_sim_world_js;
+// A character built from simple shapes, with jointed limbs for animation.
+class Figure {
+  constructor(p, kind = 'member') {
+    this.kind = kind; this.id = p.id;
+    this.root = new THREE.Group();
+    this.body = group(this.root);
+    this.key = Figure.keyFor(p);
+    this.phase = p.id * 1.7;
+    this.baby = p.stage === 'baby';
+    this.build(p);
+    this.emote = new THREE.Sprite(emojiSprite('😊'));
+    this.emote.position.y = this.baby ? 1.6 : 3.1; this.emote.scale.set(0.8, 0.8, 1); this.emote.visible = false;
+    this.root.add(this.emote);
+    this.root.traverse(o => { o.userData.personId = p.id; });
+  }
+
+  static keyFor(p) { return `${p.stage}|${p.clothes}`; }
+
+  build(p) {
+    const b = this.body, skin = p.skin;
+    if (this.baby) {
+      addBall(b, p.clothes ? '#ded5c0' : p.cloth, 0, 0.35, 0, 0.6, 0.55, 0.9);
+      addBall(b, skin, 0, 0.55, 0.4, 0.45);
+      addBall(b, '#222222', -0.08, 0.6, 0.62, 0.05); addBall(b, '#222222', 0.08, 0.6, 0.62, 0.05);
+      return;
+    }
+    const raider = this.kind === 'raider';
+    const cloth = raider ? '#3d2b25' : p.clothes ? '#d9cfb8' : p.cloth;
+    const wide = p.gender === 'male' ? 0.72 : 0.62;
+    this.legs = [-0.18, 0.18].map(x => {
+      const leg = group(b, x, 0.95, 0);
+      addCyl(leg, p.clothes ? '#8f8672' : skin, 0, -0.45, 0, 0.26, 0.9);
+      addBox(leg, '#4a3524', 0, -0.9, 0.08, 0.26, 0.14, 0.42);
+      return leg;
+    });
+    this.torso = group(b, 0, 0.95, 0);
+    addBox(this.torso, cloth, 0, 0.45, 0, wide, 0.9, 0.4);
+    if (p.gender === 'female' || p.clothes) addCone(this.torso, cloth, 0, 0.05, 0, wide + 0.3, 0.55);
+    addBox(this.torso, '#5a4128', 0, 0.16, 0, wide + 0.03, 0.1, 0.43);
+    if (p.clothes) addBall(this.torso, '#f1ead8', 0, 0.9, 0, wide, 0.2, 0.46);
+    this.arms = [-1, 1].map(s => {
+      const arm = group(this.torso, s * (wide / 2 + 0.1), 0.8, 0);
+      addCyl(arm, cloth, 0, -0.12, 0, 0.2, 0.3);
+      addCyl(arm, skin, 0, -0.52, 0, 0.16, 0.56);
+      addBall(arm, skin, 0, -0.83, 0, 0.19);
+      return arm;
+    });
+    this.head = group(this.torso, 0, 1.22, 0);
+    const fw = p.face === 'round' ? 0.6 : p.face === 'square' ? 0.56 : 0.52;
+    if (p.face === 'square') addBox(this.head, skin, 0, 0, 0, fw, 0.58, 0.5); else addBall(this.head, skin, 0, 0, 0, fw, 0.64, 0.56);
+    for (const x of [-0.12, 0.12]) {
+      addBall(this.head, '#ffffff', x, 0.05, 0.255, 0.11, 0.08, 0.05);
+      addBall(this.head, '#1c130d', x, 0.05, 0.285, 0.05);
+    }
+    this.brows = [-0.12, 0.12].map(x => addBox(this.head, p.hair, x, 0.14, 0.27, 0.13, 0.03, 0.03));
+    addBall(this.head, skin, 0, -0.04, 0.29, 0.08);
+    // the mouth is a small arc that flips to show the mood
+    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.017, 6, 12, Math.PI), mat('#7a2f2a'));
+    this.mouth.position.set(0, -0.13, 0.275); this.head.add(this.mouth);
+    this.hair(p);
+    this.tools = this.makeTools();
+    this.load = group(this.torso, 0, 0.65, -0.38);
+    addBox(this.load, '#9a7446', 0, 0, 0, 0.55, 0.5, 0.35);
+    this.load.visible = false;
+    if (raider) addBox(this.head, '#8b1e1e', 0, 0.17, 0.02, fw + 0.04, 0.1, 0.56);
+    const s = p.stage === 'child' ? 0.66 : 1;
+    this.body.scale.set(s, s, s);
+  }
+
+  hair(p) {
+    const h = this.head, c = p.hair;
+    if (p.hairStyle === 'bald') return;
+    addBall(h, c, 0, 0.14, -0.07, 0.64, 0.5, 0.62);
+    if (p.hairStyle === 'long') addBox(h, c, 0, -0.14, -0.23, 0.56, 0.6, 0.18);
+    if (p.hairStyle === 'bun') addBall(h, c, 0, 0.42, -0.12, 0.28);
+    if (p.hairStyle === 'ponytail') { const t = addCyl(h, c, 0, -0.1, -0.38, 0.17, 0.55); t.rotation.x = 0.35; }
+    if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) addBall(h, c, Math.cos(i * 0.7) * 0.25, 0.25 + (i % 2) * 0.08, Math.sin(i * 0.7) * 0.22 - 0.08, 0.26);
+  }
+
+  makeTools() {
+    const hand = this.arms[1], tools = {};
+    const make = (name, fn) => { const g = group(hand, 0, -0.83, 0); fn(g); g.visible = false; tools[name] = g; };
+    make('axe', g => { addCyl(g, '#7b5530', 0, -0.05, 0.3, 0.07, 0.8).rotation.x = Math.PI / 2; addBox(g, '#8b8f96', 0, 0.1, 0.66, 0.08, 0.3, 0.18); });
+    make('hammer', g => { addCyl(g, '#7b5530', 0, 0, 0.22, 0.07, 0.55).rotation.x = Math.PI / 2; addBox(g, '#77736c', 0, 0, 0.5, 0.18, 0.32, 0.18); });
+    make('rod', g => { const r = addCyl(g, '#a5814f', 0, 0.45, 0.9, 0.05, 2.3); r.rotation.x = 1.1; addCyl(g, '#e8e8e8', 0, 0.1, 1.93, 0.015, 1.7); });
+    make('bow', g => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.035, 6, 14, Math.PI), mat('#8a5a2e')); t.rotation.set(0, Math.PI / 2, -Math.PI / 2); g.add(t); });
+    make('basket', g => { addCyl(g, '#b08a52', 0, -0.15, 0.05, 0.4, 0.28); });
+    make('bucket', g => { addCyl(g, '#7a5c39', 0, -0.2, 0, 0.36, 0.34); });
+    make('staff', g => { addCyl(g, '#6e4c2c', 0, -0.1, 0.1, 0.08, 1.7); });
+    return tools;
+  }
+
+  setMood(h) {
+    if (!this.mouth) return;
+    const happy = h >= 55, sad = h < 35;
+    this.mouth.rotation.z = happy ? Math.PI : 0;
+    this.mouth.position.y = happy ? -0.11 : -0.17;
+    this.mouth.scale.y = !happy && !sad ? 0.15 : 1;
+    this.brows[0].rotation.z = sad ? 0.3 : 0; this.brows[1].rotation.z = sad ? -0.3 : 0;
+  }
+
+  // pose describes what the character is doing right now
+  animate(p, pose, time, tool) {
+    const t = time * 1 + this.phase;
+    let y = height(p.x, p.z);
+    this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
+    this.root.position.set(p.x, y, p.z);
+    let d = (p.face_dir || 0) - this.root.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.root.rotation.y += d * 0.2;
+    if (this.baby) { this.body.position.y = Math.sin(t * (p.attention < 35 ? 9 : 2)) * 0.04; return; }
+    const [la, ra] = this.arms, [ll, rl] = this.legs;
+    for (const j of [la, ra, ll, rl, this.head, this.torso]) j.rotation.set(0, 0, 0);
+    for (const k in this.tools) this.tools[k].visible = k === tool;
+    la.rotation.z = -0.06; ra.rotation.z = 0.06;
+    const s = Math.sin;
+    switch (pose) {
+      case 'walk': case 'run': case 'carry': {
+        const sp = pose === 'run' ? 13 : 8, amp = pose === 'run' ? 0.9 : 0.6;
+        ll.rotation.x = s(t * sp) * amp; rl.rotation.x = -s(t * sp) * amp;
+        la.rotation.x = -s(t * sp) * amp * 0.8; ra.rotation.x = s(t * sp) * amp * 0.8;
+        if (pose === 'run') this.torso.rotation.x = 0.25;
+        if (pose === 'carry') { la.rotation.x = -0.5; ra.rotation.x = -0.5; }
+        this.body.position.y = Math.abs(s(t * sp)) * 0.08;
+        break;
+      }
+      case 'chop': ra.rotation.x = -1.6 + s(t * 6) * 1.1; la.rotation.x = -1.4 + s(t * 6) * 0.9; this.torso.rotation.x = 0.2; break;
+      case 'hammer': ra.rotation.x = -1.2 + s(t * 9) * 0.7; la.rotation.x = -0.5; this.torso.rotation.x = 0.35; break;
+      case 'gather': this.torso.rotation.x = 0.85 + s(t * 2.5) * 0.15; la.rotation.x = -0.9 + s(t * 5) * 0.4; ra.rotation.x = -0.9 - s(t * 5) * 0.4; ll.rotation.x = -0.15; break;
+      case 'fish': ra.rotation.x = -0.9 + s(t * 1.3) * 0.08; la.rotation.x = -0.8; break;
+      case 'hunt': ra.rotation.x = -1.55; la.rotation.x = -1.55; la.rotation.z = 0.5; ll.rotation.x = -0.4; rl.rotation.x = 0.4; this.torso.rotation.y = s(t * 0.8) * 0.6; break;
+      case 'sleep': this.body.rotation.x = -Math.PI / 2; this.body.position.set(0, 0.55, 1.3); this.torso.rotation.x = s(t * 1.5) * 0.015; break;
+      case 'eat': case 'drink': this.sit(); ra.rotation.x = -1.6 + s(t * 4) * 0.5; la.rotation.x = -0.6; this.head.rotation.x = pose === 'drink' ? -0.25 : 0.1; break;
+      case 'sit': this.sit(); la.rotation.x = -0.7; ra.rotation.x = -0.7 + Math.max(0, s(t * 1.7)) * -0.6; this.head.rotation.y = s(t * 0.7) * 0.4; break;
+      case 'talk': ra.rotation.x = -0.5 - Math.max(0, s(t * 3)) * 0.8; ra.rotation.z = 0.3; la.rotation.x = -Math.max(0, s(t * 2 + 2)) * 0.6; this.head.rotation.x = s(t * 4) * 0.08; break;
+      case 'argue': ra.rotation.x = -1.6 + s(t * 9) * 0.5; la.rotation.x = -1.6 - s(t * 9) * 0.5; this.head.rotation.y = s(t * 10) * 0.2; break;
+      case 'dance': this.body.position.y = Math.abs(s(t * 6)) * 0.3; this.body.rotation.y = s(t * 1.5) * 2; la.rotation.z = -2.2 + s(t * 6) * 0.5; ra.rotation.z = 2.2 + s(t * 6) * 0.5; ll.rotation.x = s(t * 6) * 0.4; rl.rotation.x = -s(t * 6) * 0.4; break;
+      case 'stars': this.sit(); this.head.rotation.x = -0.6; this.torso.rotation.x = -0.3; la.rotation.x = 0.4; ra.rotation.x = 0.4; break;
+      case 'swim': {
+        const sx = riverX(p.z) + s(t * 0.5) * 2.5;
+        this.root.position.set(sx, height(sx, p.z) + 0.1, p.z + s(t * 0.3) * 3);
+        this.body.rotation.x = 1.35; this.body.position.y = 0.6;
+        la.rotation.x = -t * 4; ra.rotation.x = -t * 4 + Math.PI; ll.rotation.x = s(t * 8) * 0.4; rl.rotation.x = -s(t * 8) * 0.4;
+        break;
+      }
+      case 'bathe': this.body.position.y = -0.55; la.rotation.x = -2 + s(t * 5) * 0.5; ra.rotation.x = -2 - s(t * 5) * 0.5; break;
+      case 'care': this.sit(); la.rotation.x = -1.1 + s(t * 2) * 0.15; ra.rotation.x = -1.1 - s(t * 2) * 0.15; this.head.rotation.x = 0.3; break;
+      case 'fight': ra.rotation.x = -2.4 + s(t * 8) * 1.2; la.rotation.x = -1.2; ll.rotation.x = -0.3; rl.rotation.x = 0.3; break;
+      default:
+        this.torso.rotation.x = s(t * 1.6) * 0.012; this.head.rotation.y = s(t * 0.5) * 0.5;
+    }
+  }
+
+  sit() {
+    this.body.position.y = -0.55;
+    for (const l of this.legs) l.rotation.x = -1.5;
+  }
+}
+
+return { Figure };
+})();
+
+// ---- src/render/camera.js
+const m_src_render_camera_js = (() => {
+
+const { height } = m_src_sim_world_js;
+// Orbit camera: left drag pans, right drag (or Q/E) rotates, wheel zooms. Touch: drag, pinch, twist.
+class CameraRig {
+  constructor(camera, dom, onClick, onMove) {
+    this.camera = camera;
+    this.target = new THREE.Vector3(0, 0, 8);
+    this.goal = { x: 0, z: 8, yaw: 0.3, pitch: 0.85, dist: 48 };
+    this.now = { yaw: 0.3, pitch: 0.85, dist: 48 };
+    this.keys = new Set();
+    this.follow = null;
+    this.userMoved = 0;
+    this.listeners = new AbortController();
+    const opts = { signal: this.listeners.signal };
+    const pointers = new Map();
+    let moved = 0, pinch = null;
+    dom.addEventListener('contextmenu', e => e.preventDefault());
+    dom.addEventListener('pointerdown', e => {
+      try { dom.setPointerCapture(e.pointerId); } catch {}
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey });
+      if (pointers.size === 1) moved = 0;
+      pinch = null;
+    });
+    dom.addEventListener('pointermove', e => {
+      onMove(e);
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
+        if (pinch) { this.zoom(pinch.d / Math.max(20, d)); this.goal.yaw += ang - pinch.ang; }
+        pinch = { d, ang }; moved += 10;
+      } else if (moved > 6) {
+        if (p.button === 2 || p.shift) this.rotate(-dx * 0.006, dy * 0.005);
+        else this.pan(-dx, -dy);
+      }
+    });
+    const up = e => {
+      const p = pointers.get(e.pointerId);
+      pointers.delete(e.pointerId); pinch = null;
+      if (p && moved <= 6 && p.button === 0 && e.type === 'pointerup') onClick(e);
+    };
+    dom.addEventListener('pointerup', up);
+    dom.addEventListener('pointercancel', up);
+    dom.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
+    addEventListener('keydown', e => { if (!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) this.keys.add(e.key.toLowerCase()); }, opts);
+    addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()), opts);
+    addEventListener('blur', () => this.keys.clear(), opts);
+  }
+  dispose() { this.listeners.abort(); }
+  touched() { this.userMoved = performance.now(); }
+  zoom(k) { this.goal.dist = Math.min(150, Math.max(7, this.goal.dist * k)); this.touched(); }
+  rotate(dyaw, dpitch) { this.goal.yaw += dyaw; this.goal.pitch = Math.min(1.45, Math.max(0.2, this.goal.pitch + dpitch)); this.touched(); }
+  pan(dx, dy) {
+    const k = this.now.dist * 0.0016, c = Math.cos(this.now.yaw), s = Math.sin(this.now.yaw);
+    this.goal.x = Math.max(-100, Math.min(100, this.goal.x + (dx * c + dy * s) * k));
+    this.goal.z = Math.max(-100, Math.min(100, this.goal.z + (-dx * s + dy * c) * k));
+    this.follow = null; this.touched();
+  }
+  focus(x, z, dist) { this.goal.x = x; this.goal.z = z; if (dist) this.goal.dist = dist; }
+  update(dt) {
+    const k = this.keys, sp = 600 * dt;
+    if (k.has('w') || k.has('arrowup')) this.pan(0, -sp);
+    if (k.has('s') || k.has('arrowdown')) this.pan(0, sp);
+    if (k.has('a') || k.has('arrowleft')) this.pan(-sp, 0);
+    if (k.has('d') || k.has('arrowright')) this.pan(sp, 0);
+    if (k.has('q')) this.rotate(1.6 * dt, 0);
+    if (k.has('e')) this.rotate(-1.6 * dt, 0);
+    const a = 1 - Math.exp(-dt * 6);
+    for (const p of ['yaw', 'pitch', 'dist']) this.now[p] += (this.goal[p] - this.now[p]) * a;
+    this.target.x += (this.goal.x - this.target.x) * a;
+    this.target.z += (this.goal.z - this.target.z) * a;
+    this.target.y += (height(this.target.x, this.target.z) + 1.5 - this.target.y) * a;
+    const { yaw, pitch, dist } = this.now;
+    this.camera.position.set(this.target.x + Math.sin(yaw) * Math.cos(pitch) * dist, this.target.y + Math.sin(pitch) * dist, this.target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+    const floor = height(this.camera.position.x, this.camera.position.z) + 2;
+    if (this.camera.position.y < floor) this.camera.position.y = floor;
+    this.camera.lookAt(this.target);
+  }
+}
+
+return { CameraRig };
+})();
+
+// ---- src/data.js
+const m_src_data_js = (() => {
+// Static game data and balance numbers. Time is measured in game minutes.
+const DAY = 1440;
+const REAL_SECONDS_PER_MINUTE = 0.4; // 1x speed: one game day is about 10 real minutes
+const SPEEDS = [0, 1, 3, 8];
+
+const TRAITS = {
+  cheerful:    { label: 'Cheerful',    mood: 8,  social: 1.2,  work: 1,    conflict: 0.5, hint: 'Happier by nature, lifts others' },
+  serious:     { label: 'Serious',     mood: -2, social: 0.85, work: 1.08, conflict: 0.8, hint: 'Focused worker, reserved talker' },
+  sociable:    { label: 'Sociable',    mood: 2,  social: 1.45, work: 1,    conflict: 0.8, hint: 'Bonds quickly, seeks company' },
+  shy:         { label: 'Shy',         mood: 0,  social: 0.65, work: 1,    conflict: 0.6, hint: 'Slow to open up, loves nature' },
+  aggressive:  { label: 'Aggressive',  mood: -3, social: 0.8,  work: 1.05, conflict: 2.6, hint: 'Argues more, fights well' },
+  calm:        { label: 'Calm',        mood: 5,  social: 1,    work: 1,    conflict: 0.3, hint: 'Rarely argues, careful with fire' },
+  hardworking: { label: 'Hardworking', mood: 0,  social: 1,    work: 1.25, conflict: 1,   hint: 'Works faster' },
+  lazy:        { label: 'Lazy',        mood: 3,  social: 1.05, work: 0.75, conflict: 1,   hint: 'Works slower, likes resting' },
+};
+const OPPOSITES = [['cheerful','serious'],['sociable','shy'],['aggressive','calm'],['hardworking','lazy']];
+
+const ATTRS = { strength: 'Strength', dexterity: 'Dexterity', endurance: 'Endurance', charisma: 'Charm' };
+
+const ETHNICITIES = {
+  african:       { label: 'African',        skins: ['#5b3a29','#6f4630','#85573a'], hair: ['#15100d','#2a1c14'] },
+  eastAsian:     { label: 'East Asian',     skins: ['#e8c39e','#dcb48c','#f0d0ac'], hair: ['#121010','#2b1f1a'] },
+  southAsian:    { label: 'South Asian',    skins: ['#a8714a','#bd855a','#925f3d'], hair: ['#120d0b','#2c1b12'] },
+  european:      { label: 'European',       skins: ['#f1cba8','#e8b992','#f6d8bc'], hair: ['#6b4226','#c99a4e','#2a1a12','#a0522d'] },
+  latino:        { label: 'Latin American', skins: ['#c68e64','#d6a179','#ae7a52'], hair: ['#1d130e','#4a2e1d'] },
+  middleEastern: { label: 'Middle Eastern', skins: ['#c99a72','#b98760','#dbb08a'], hair: ['#181110','#3a2418'] },
+  indigenous:    { label: 'Indigenous',     skins: ['#b07a52','#9c6844','#c28c62'], hair: ['#100c0b','#241813'] },
+  pacific:       { label: 'Pacific Islander', skins: ['#a5704a','#8f5c3b','#bc865c'], hair: ['#140e0c','#33211a'] },
+};
+const HAIR_COLORS = ['#121010','#2a1a12','#4a2e1d','#6b4226','#a0522d','#c99a4e','#e3c985','#8d8d8d'];
+const HAIR_STYLES = ['short','long','bun','curly','ponytail','bald'];
+const FACES = ['round','oval','square'];
+const CLOTH_COLORS = ['#8a6a46','#7b5b3a','#9c8156','#6e6248','#8c5a3c','#736b52'];
+const NAMES = {
+  female: ['Ana','Mira','Lena','Noor','Ayla','Iris','Kaia','Rosa','Sana','Tessa','Yuna','Zuri','Beatriz','Inês','Freya','Nia'],
+  male: ['Rui','Teo','Kofi','Aran','Davi','Ilan','Mateo','Niko','Omar','Ravi','Sami','Tiago','Kenji','Luca','Amir','Bento'],
+};
+
+const RES = {
+  wood: ['🪵','Wood'], stone: ['🪨','Stone'], straw: ['🌾','Straw'], water: ['💧','River water'], cleanWater: ['🫙','Boiled water'],
+  berries: ['🫐','Berries'], fruit: ['🍎','Fruit'], meat: ['🥩','Raw meat'], fish: ['🐟','Raw fish'], meals: ['🍲','Cooked meals'],
+  milk: ['🥛','Goat milk'], seeds: ['🌱','Seeds'], herbs: ['🌿','Herbs'], wool: ['🧶','Wool'], arrows: ['🏹','Arrows'], bows: ['🎯','Bows'],
+};
+// hunger restored per unit, and chance of stomach illness
+const FOODS = {
+  meals: { food: 42, risk: 0 }, fruit: { food: 18, risk: 0 }, berries: { food: 14, risk: 0 },
+  milk: { food: 18, risk: 0 }, fish: { food: 22, risk: 0.18 }, meat: { food: 24, risk: 0.22 },
+};
+const SPOIL_PER_DAY = { meat: 0.25, fish: 0.3, berries: 0.12, fruit: 0.1, milk: 0.4, meals: 0.15 };
+
+const BUILDINGS = {
+  campfire: { label: 'Campfire', icon: '🔥', cost: { wood: 4, stone: 4 }, work: 60, radius: 3, desc: 'Cook, boil water and gather around it. Put it out afterwards.' },
+  hut:      { label: 'Straw hut', icon: '🛖', cost: { wood: 16, straw: 10, stone: 2 }, work: 420, radius: 5, beds: 3, desc: 'Sleeping area for 3, a roof, and a place to eat and gather.' },
+  fireplace:{ label: 'Fireplace', icon: '♨️', cost: { stone: 8 }, work: 120, upgrade: 'hut', desc: 'Indoor hearth. Without a chimney its smoke is poisonous.' },
+  chimney:  { label: 'Chimney', icon: '🧱', cost: { stone: 8, wood: 2 }, work: 150, upgrade: 'hut', needs: 'fireplace', desc: 'Vents smoke so the fireplace is safe to use.' },
+  pen:      { label: 'Goat pen', icon: '🐐', cost: { wood: 14, stone: 2 }, work: 240, radius: 6, capacity: 5, desc: 'Fenced enclosure for up to 5 captured goats.' },
+  garden:   { label: 'Garden plot', icon: '🥕', cost: { wood: 4, seeds: 8 }, work: 200, radius: 4, desc: 'Daily harvest. Yield follows soil fertility.' },
+  rack:     { label: 'Drying rack', icon: '🪢', cost: { wood: 8, straw: 3 }, work: 120, radius: 3, max: 1, desc: 'Food spoils half as fast.' },
+  palisade: { label: 'Watch post', icon: '🛡️', cost: { wood: 24, stone: 14 }, work: 480, radius: 3, max: 2, desc: 'Strong bonus when defending against raiders.' },
+  well:     { label: 'Well', icon: '⛲', cost: { stone: 30, wood: 12 }, work: 600, radius: 3, max: 2, branch: 'urban', desc: 'Urban development: clean water every day.' },
+  field:    { label: 'Farm field', icon: '🚜', cost: { wood: 20, seeds: 24, stone: 6 }, work: 600, radius: 7, branch: 'agriculture', desc: 'Agriculture: large daily harvest.' },
+  clinic:   { label: "Healer's house", icon: '⚕️', cost: { wood: 30, stone: 20, straw: 12, herbs: 6 }, work: 700, radius: 5, max: 1, branch: 'healthcare', desc: 'Healthcare: faster healing and less illness.' },
+};
+
+const BRANCHES = {
+  urban: { label: 'Urban development', icon: '🏘️', desc: 'Wells and infrastructure. Construction work is 30% faster.' },
+  agriculture: { label: 'Agriculture', icon: '🌾', desc: 'Organised farming. Harvests are 50% larger.' },
+  healthcare: { label: 'Healthcare', icon: '⚕️', desc: "A healer's house. Illness passes twice as fast." },
+};
+
+// zone: where the command is offered. dur: minutes of work. energy: cost over the whole job.
+const ACTIVITIES = {
+  wood:     { zone: 'forest', icon: '🪓', label: 'Collect wood', dur: 90, energy: 14, haul: true, adult: false },
+  gather:   { zone: 'forest', icon: '🫐', label: 'Gather berries & fruit', dur: 70, energy: 7, haul: true },
+  straw:    { zone: 'forest', icon: '🌾', label: 'Cut straw', dur: 60, energy: 7, haul: true },
+  seeds:    { zone: 'forest', icon: '🌰', label: 'Collect seeds', dur: 60, energy: 6, haul: true },
+  plant:    { zone: 'forest', icon: '🌱', label: 'Plant trees', dur: 75, energy: 10 },
+  hunt:     { zone: 'forest', icon: '🏹', label: 'Hunt', dur: 120, energy: 18, haul: true, adult: true },
+  explore:  { zone: 'forest', icon: '🧭', label: 'Explore', dur: 100, energy: 10, haul: true },
+  water:    { zone: 'river', icon: '🪣', label: 'Collect water', dur: 35, energy: 6, haul: true },
+  fish:     { zone: 'river', icon: '🎣', label: 'Fish', dur: 100, energy: 9, haul: true },
+  swim:     { zone: 'river', icon: '🏊', label: 'Swim', dur: 45, energy: 8 },
+  bathe:    { zone: 'river', icon: '🛁', label: 'Bathe', dur: 30, energy: 2 },
+  stone:    { zone: 'mountain', icon: '⛏️', label: 'Collect stones', dur: 80, energy: 14, haul: true },
+  herbs:    { zone: 'mountain', icon: '🌿', label: 'Search medicinal herbs', dur: 90, energy: 9, haul: true },
+  huntGoat: { zone: 'mountain', icon: '🏹', label: 'Hunt goats', dur: 110, energy: 18, haul: true, adult: true },
+  capture:  { zone: 'mountain', icon: '🪢', label: 'Capture a goat', dur: 120, energy: 18, adult: true },
+  sleep:    { zone: 'settlement', icon: '💤', label: 'Sleep', dur: 600, energy: 0 },
+  eat:      { zone: 'settlement', icon: '🍽️', label: 'Eat', dur: 25, energy: 0 },
+  drink:    { zone: 'settlement', icon: '🥤', label: 'Drink', dur: 8, energy: 0 },
+  build:    { zone: 'settlement', icon: '🔨', label: 'Construct', dur: 120, energy: 16 },
+  cook:     { zone: 'settlement', icon: '🍲', label: 'Cook meals', dur: 45, energy: 5 },
+  boil:     { zone: 'settlement', icon: '♨️', label: 'Boil water', dur: 35, energy: 3 },
+  relax:    { zone: 'settlement', icon: '🌤️', label: 'Relax in nature', dur: 60, energy: -6 },
+  campfire: { zone: 'settlement', icon: '🔥', label: 'Campfire gathering', dur: 100, energy: 2 },
+  dance:    { zone: 'settlement', icon: '💃', label: 'Dance', dur: 50, energy: 8 },
+  stories:  { zone: 'settlement', icon: '📖', label: 'Tell stories', dur: 50, energy: 2 },
+  douse:    { zone: 'settlement', icon: '🧯', label: 'Put out campfire', dur: 10, energy: 1 },
+  fightFire:{ zone: 'forest', icon: '🚒', label: 'Fight forest fire', dur: 60, energy: 18, adult: true },
+  clothes:  { zone: 'settlement', icon: '🧥', label: 'Make wool clothing', dur: 150, energy: 8, adult: true },
+  bow:      { zone: 'settlement', icon: '🎯', label: 'Craft a bow', dur: 100, energy: 8, adult: true },
+  arrows:   { zone: 'settlement', icon: '🏹', label: 'Craft arrows', dur: 50, energy: 5, adult: true },
+  care:     { zone: 'settlement', icon: '🍼', label: 'Care for baby', dur: 50, energy: 8 },
+  treat:    { zone: 'settlement', icon: '💊', label: 'Treat the sick', dur: 40, energy: 4 },
+  tend:     { zone: 'settlement', icon: '🐐', label: 'Tend goats', dur: 40, energy: 5 },
+  defend:   { zone: 'settlement', icon: '🛡️', label: 'Defend settlement', dur: 240, energy: 6, adult: true },
+};
+
+const INTERACTIONS = {
+  chat:    { icon: '💬', label: 'Chat', dur: 30, friend: 6, romance: 0 },
+  argue:   { icon: '💢', label: 'Argue', dur: 15, friend: -12, romance: -8 },
+  private: { icon: '🤫', label: 'Talk privately', dur: 40, friend: 5, romance: 8, romantic: true },
+  walk:    { icon: '🚶', label: 'Walk together', dur: 60, friend: 5, romance: 9, romantic: true },
+  alone:   { icon: '🫶', label: 'Spend time alone', dur: 60, friend: 4, romance: 10, romantic: true },
+  stars:   { icon: '✨', label: 'Watch the stars', dur: 60, friend: 5, romance: 14, romantic: true, night: true },
+  camping: { icon: '⛺', label: 'Go camping together', dur: 240, friend: 10, romance: 18, romantic: true },
+};
+
+return { DAY, REAL_SECONDS_PER_MINUTE, SPEEDS, TRAITS, OPPOSITES, ATTRS, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, RES, FOODS, SPOIL_PER_DAY, BUILDINGS, BRANCHES, ACTIVITIES, INTERACTIONS };
+})();
+
+// ---- src/sim/state.js
+const m_src_sim_state_js = (() => {
+const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, ATTRS } = m_src_data_js;
+const { makeTrees, SETTLEMENT } = m_src_sim_world_js;
+const pick = (rng, a) => a[Math.floor(rng() * a.length)];
+const clamp = (v, lo = 0, hi = 100) => (v < lo ? lo : v > hi ? hi : v);
+
+function randomCharacterDef(rng = Math.random, used = []) {
+  const gender = rng() < 0.5 ? 'female' : 'male';
+  const ethnicity = pick(rng, Object.keys(ETHNICITIES));
+  const e = ETHNICITIES[ethnicity];
+  const names = NAMES[gender].filter(n => !used.includes(n));
+  const keys = Object.keys(TRAITS);
+  const a = pick(rng, keys);
+  const banned = OPPOSITES.find(p => p.includes(a));
+  const b = pick(rng, keys.filter(k => k !== a && !banned.includes(k)));
+  // 13 points in total, the same budget the player has
+  const attrs = {}, names4 = Object.keys(ATTRS);
+  for (const k of names4) attrs[k] = 3;
+  attrs[pick(rng, names4)]++;
+  const from = pick(rng, names4), to = pick(rng, names4);
+  if (from !== to && attrs[to] < 5) { attrs[from]--; attrs[to]++; }
+  return {
+    name: pick(rng, names.length ? names : NAMES[gender]), gender, ethnicity, traits: [a, b], attrs,
+    skin: pick(rng, e.skins), hair: pick(rng, e.hair), hairStyle: pick(rng, HAIR_STYLES.slice(0, gender === 'male' ? 6 : 5)),
+    face: pick(rng, FACES), cloth: pick(rng, CLOTH_COLORS), relation: 'friend',
+  };
+}
+
+function makeCharacter(state, def, x, z) {
+  return {
+    ...JSON.parse(JSON.stringify(def)), id: state.nextId++, x, z, face_dir: 0, stage: 'adult', age: 0,
+    health: 90, energy: 85, food: 75, hydration: 75, comfort: 55, happiness: 65, hygiene: 75, social: 60, fun: 60,
+    illness: null, clothes: 0, task: null, carry: null, repeat: null, auto: true, parents: [], emote: null, dead: false,
+  };
+}
+
+const pairKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+function rel(state, a, b) {
+  const k = pairKey(a, b);
+  return state.rels[k] || (state.rels[k] = { friend: 0, romance: 0, family: null, partner: false });
+}
+
+function newState(defs, seed = Math.floor(Math.random() * 1e9)) {
+  const state = {
+    version: 1, seed, rngCount: 0, time: 7 * 60, nextId: 1, people: [], rels: {},
+    res: { wood: 8, stone: 4, straw: 4, water: 6, cleanWater: 8, berries: 14, fruit: 8, meat: 0, fish: 0, meals: 0, milk: 0, seeds: 10, herbs: 2, wool: 0, arrows: 0, bows: 0 },
+    buildings: [], trees: makeTrees(seed), treeVersion: 1,
+    env: { forest: 100, river: 100, soil: 100, rain: false, drought: 0, temp: 18, ash: 0 },
+    goats: [], wildGoats: 8, visitors: [], raid: null, log: [], alerts: [],
+    milestone: { reached: false, progress: 0 }, branch: null, satisfaction: 50,
+    stats: { born: 0, died: 0, raids: 0, planted: 0, felled: 0 },
+    lastRaidDay: 0, expecting: [],
+  };
+  defs.slice(0, 5).forEach((d, i) => state.people.push(makeCharacter(state, d, SETTLEMENT.x - 6 + i * 3, SETTLEMENT.z + 6)));
+  const first = state.people[0];
+  for (let i = 0; i < state.people.length; i++) {
+    for (let j = i + 1; j < state.people.length; j++) {
+      const r = rel(state, state.people[i].id, state.people[j].id);
+      r.friend = 22;
+    }
+  }
+  state.people.slice(1).forEach(p => {
+    const r = rel(state, first.id, p.id);
+    if (p.relation === 'sibling') { r.family = 'sibling'; r.friend = 50; }
+    if (p.relation === 'partner' && !state.people.some(q => q !== first && rel(state, first.id, q.id).partner)) { r.partner = true; r.friend = 65; r.romance = 65; }
+  });
+  // siblings of the first character are siblings of each other
+  const sibs = state.people.slice(1).filter(p => p.relation === 'sibling');
+  sibs.forEach((a, i) => sibs.slice(i + 1).forEach(b => { rel(state, a.id, b.id).family = 'sibling'; }));
+  return state;
+}
+
+// Deterministic random stream that survives save/load.
+function rand(state) {
+  let s = (state.seed + Math.imul(++state.rngCount, 0x9E3779B1)) >>> 0;
+  s = Math.imul(s ^ (s >>> 16), 0x85EBCA6B);
+  s = Math.imul(s ^ (s >>> 13), 0xC2B2AE35);
+  return ((s ^ (s >>> 16)) >>> 0) / 4294967296;
+}
+
+function log(state, text, kind = 'info') {
+  state.log.push({ t: state.time, text, kind });
+  if (state.log.length > 80) state.log.shift();
+  if (kind !== 'info') state.alerts.push({ text, kind });
+}
+
+const living = state => state.people.filter(p => !p.dead);
+const byId = (state, id) => state.people.find(p => p.id === id);
+const hasTrait = (p, t) => p.traits.includes(t);
+const traitProduct = (p, key) => p.traits.reduce((v, t) => v * TRAITS[t][key], 1);
+const built = (state, type) => state.buildings.filter(b => b.type === type && b.done);
+
+return { pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
+})();
+
+// ---- src/render/view.js
+const m_src_render_view_js = (() => {
+
+const { makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal } = m_src_render_scenery_js;
+const { makeBuilding, flames } = m_src_render_buildings_js;
+const { Figure } = m_src_render_people_js;
+const { CameraRig } = m_src_render_camera_js;
+const { emojiSprite, mat, addBox } = m_src_render_kit_js;
+const { height, riverX, SETTLEMENT } = m_src_sim_world_js;
+const { living, byId } = m_src_sim_state_js;
+const { BUILDINGS, DAY } = m_src_data_js;
+const TOOL = { wood: 'axe', build: 'hammer', fish: 'rod', hunt: 'bow', huntGoat: 'bow', gather: 'basket', seeds: 'basket', herbs: 'basket', water: 'bucket', fightFire: 'bucket', explore: 'staff', tend: 'basket' };
+const POSE = { wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
+
+function poseFor(p) {
+  const t = p.task;
+  if (!t) return p.moving ? 'walk' : 'idle';
+  if (t.phase === 'walk') return p.running ? 'run' : 'walk';
+  if (t.phase === 'return') return 'carry';
+  if (t.id === 'social') return t.type === 'argue' ? 'argue' : t.type === 'stars' ? 'stars' : t.type === 'walk' ? 'idle' : t.type === 'camping' || t.type === 'alone' ? 'sit' : 'talk';
+  if (t.id === 'stories') return p.id % 3 === 0 ? 'talk' : 'sit';
+  return POSE[t.id] || 'idle';
+}
+
+class View {
+  constructor(container, state, onClick, onHover) {
+    this.state = state;
+    const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+    const scene = this.scene = new THREE.Scene();
+    scene.background = new THREE.Color('#9fd0ee');
+    scene.fog = new THREE.Fog('#9fd0ee', 110, 300);
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.5, 600);
+    this.rig = new CameraRig(this.camera, renderer.domElement, onClick, onHover);
+
+    this.hemi = new THREE.HemisphereLight('#dff0ff', '#5a6b3a', 1.3); scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight('#fff2d8', 2);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
+    sun.shadow.bias = -0.0005; sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun, sun.target);
+
+    this.terrain = makeTerrain(); scene.add(this.terrain);
+    this.river = makeRiver(); scene.add(this.river.mesh);
+    scatter(scene);
+    this.updateForest = makeForest(scene, state.trees);
+    this.updateStore = makeStore(scene);
+    this.figures = new Map();
+    this.buildings = new Map();
+    this.goats = new Map();
+    this.wild = Array.from({ length: 10 }, (_, i) => Object.assign(makeAnimal(scene, 'goat'), { x: 6 + (i % 5) * 5, z: -56 - (i % 3) * 6 }));
+    this.deer = Array.from({ length: 6 }, (_, i) => Object.assign(makeAnimal(scene, i < 4 ? 'deer' : 'boar'), { x: -55 - i * 7, z: -10 + i * 13 }));
+    this.fish = Array.from({ length: 7 }, (_, i) => { const m = addBox(scene, '#b9c7cf', 0, -5, 0, 0.18, 0.3, 0.8); m.castShadow = false; return { m, z: -30 + i * 15, p: i * 1.9 }; });
+    this.fires = Array.from({ length: 60 }, () => { const f = flames(scene, 0, -20, 0, 3.2); f.visible = false; return f; });
+    this.raiders = [];
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28), new THREE.MeshBasicMaterial({ color: '#ffe45c', side: THREE.DoubleSide, depthTest: false, transparent: true }));
+    this.ring.rotation.x = -Math.PI / 2; scene.add(this.ring);
+    this.marker = new THREE.Sprite(emojiSprite('🔻')); this.marker.scale.set(0.9, 0.9, 1); scene.add(this.marker);
+    this.ghost = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 32), new THREE.MeshBasicMaterial({ color: '#4dff88', transparent: true, opacity: 0.4 }));
+    this.ghost.visible = false; scene.add(this.ghost);
+
+    const n = 1200, pts = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pts[i * 3] = Math.random() * 80 - 40; pts[i * 3 + 1] = Math.random() * 35; pts[i * 3 + 2] = Math.random() * 80 - 40; }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    this.rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: '#cfe4ff', size: 0.18, transparent: true, opacity: 0.7 }));
+    this.rain.frustumCulled = false; scene.add(this.rain);
+
+    this.ray = new THREE.Raycaster();
+    this.treeClock = 9;
+    this.treeVersion = -1;
+    this.cine = null;
+    this.resize = () => { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
+    addEventListener('resize', this.resize); this.resize();
+  }
+
+  dispose() {
+    removeEventListener('resize', this.resize);
+    this.rig.dispose();
+    this.renderer.dispose(); this.renderer.domElement.remove();
+  }
+
+  hit(e) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.camera);
+  }
+  pick(e) {
+    this.hit(e);
+    // generous screen-space test first, so small or distant people are easy to select
+    const r = this.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+    let best = null, bd = 30;
+    for (const [id, f] of this.figures) {
+      if (f.kind === 'raider') continue;
+      v.copy(f.root.position); v.y += f.baby ? 0.5 : 1.3; v.project(this.camera);
+      if (v.z > 1) continue;
+      const d = Math.hypot((v.x + 1) / 2 * r.width + r.left - e.clientX, (1 - v.y) / 2 * r.height + r.top - e.clientY);
+      if (d < bd) { bd = d; best = id; }
+    }
+    if (best !== null) return { personId: best };
+    const hits = this.ray.intersectObjects([...this.buildings.values()].map(b => b.root), true);
+    if (hits.length) return { buildingId: hits[0].object.userData.buildingId };
+    const g = this.ray.intersectObject(this.terrain);
+    return g.length ? { point: g[0].point } : null;
+  }
+
+  showGhost(type, point, ok) {
+    this.ghost.visible = !!type && !!point;
+    if (!this.ghost.visible) return;
+    const r = BUILDINGS[type].radius;
+    this.ghost.position.set(point.x, height(point.x, point.z) + 0.3, point.z);
+    this.ghost.scale.set(r, 1, r);
+    this.ghost.material.color.set(ok ? '#4dff88' : '#ff5a4d');
+  }
+
+  syncPeople(time, selectedId) {
+    const s = this.state, list = [...living(s), ...s.visitors], seen = new Set();
+    for (const p of list) {
+      let f = this.figures.get(p.id);
+      if (f && f.key !== Figure.keyFor(p)) { this.scene.remove(f.root); f = null; }
+      if (!f) { f = new Figure(p, p.visitor ? 'visitor' : 'member'); this.figures.set(p.id, f); this.scene.add(f.root); }
+      seen.add(p.id);
+      const pose = poseFor(p), t = p.task;
+      const tool = t && t.phase === 'work' || t && t.id === 'explore' ? TOOL[t.id] : null;
+      f.animate(p, pose, time, tool);
+      // a person asleep in a hut lies along the bed
+      if (pose === 'sleep' && t.hutId) f.root.rotation.y = 0;
+      if (f.load) f.load.visible = !!(t && t.phase === 'return' && p.carry);
+      f.setMood(p.happiness);
+      let icon = p.emote?.icon || null;
+      if (!icon) icon = p.visitor ? '👋' : p.illness ? '🤒' : pose === 'sleep' ? '💤' : p.hydration < 22 ? '💧' : p.food < 22 ? '🍖' : p.happiness < 30 ? '😢' : null;
+      f.emote.visible = !!icon;
+      if (icon) f.emote.material = emojiSprite(icon);
+    }
+    for (const [id, f] of this.figures) if (!seen.has(id) && f.kind !== 'raider') { this.scene.remove(f.root); this.figures.delete(id); }
+
+    const raid = s.raid;
+    while (this.raiders.length > (raid ? raid.count : 0)) this.scene.remove(this.raiders.pop().f.root);
+    while (raid && this.raiders.length < raid.count) {
+      const i = this.raiders.length;
+      const p = { id: -10 - i, gender: 'male', stage: 'adult', clothes: 0, skin: ['#a8714a', '#e8b992', '#6f4630'][i % 3], hair: '#1a120d', hairStyle: ['short', 'long', 'bald'][i % 3], face: 'square', cloth: '#3d2b25', happiness: 10 };
+      const f = new Figure(p, 'raider'); this.scene.add(f.root); this.raiders.push({ f, p });
+    }
+    this.raiders.forEach(({ f, p }, i) => {
+      p.x = raid.x + (i % 3) * 2.2; p.z = raid.z + Math.floor(i / 3) * 2.2;
+      p.face_dir = Math.atan2(SETTLEMENT.x - p.x, SETTLEMENT.z - p.z);
+      f.animate(p, s.time < raid.arrive - 15 ? 'walk' : 'fight', time, 'staff'); f.setMood(10);
+    });
+
+    const sel = this.figures.get(selectedId);
+    this.ring.visible = this.marker.visible = !!sel;
+    if (sel) {
+      const pos = sel.root.position;
+      this.ring.position.set(pos.x, pos.y + 0.12, pos.z);
+      this.marker.position.set(pos.x, pos.y + (sel.baby ? 2.6 : 4 + Math.sin(time * 4) * 0.15), pos.z);
+    }
+  }
+
+  syncBuildings(time, selectedId) {
+    const s = this.state;
+    const sel = byId(s, selectedId);
+    for (const b of s.buildings) {
+      let v = this.buildings.get(b.id);
+      if (!v) { v = makeBuilding(this.scene, b); this.buildings.set(b.id, v); }
+      v.site.visible = !b.done;
+      v.solid.scale.y = b.done ? 1 : 0.08 + b.progress * 0.9;
+      const flick = 1 + Math.sin(time * 13 + b.id) * 0.12 + Math.sin(time * 29) * 0.06;
+      if (b.type === 'campfire') {
+        const on = b.done && b.lit;
+        v.fire.visible = on; v.fire.scale.set(1, flick, 1); v.light.intensity = on ? 9 * flick : 0;
+      }
+      if (b.type === 'fireplace') {
+        const hut = s.buildings.find(h => h.id === b.hutId), on = b.done && hut.indoorFire;
+        v.fire.visible = on; v.fire.scale.y = flick; v.light.intensity = on ? 5 * flick : 0;
+        v.smoke.visible = hut.smoke > 15;
+        v.smoke.children.forEach((c, i) => { c.scale.setScalar(Math.max(0.2, hut.smoke / 70)); c.position.y = (time * 0.4 + i * 0.3) % 1.6; });
+      }
+      if (b.type === 'chimney') {
+        const hut = s.buildings.find(h => h.id === b.hutId);
+        v.vent.visible = b.done && hut.indoorFire;
+        v.vent.children.forEach((c, i) => { c.position.y = (time * 0.8 + i * 0.7) % 2.8; });
+      }
+      if (b.type === 'hut' && v.roof) {
+        const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < 4.5 || this.rig.now.dist < 24 && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < 9;
+        const goal = b.done && inside ? 0.18 : 1;
+        v.roof.opacity += (goal - v.roof.opacity) * 0.1; v.roof.depthWrite = v.roof.opacity > 0.9;
+      }
+      if (v.crops) v.crops.scale.y = b.done ? 0.3 + 0.7 * ((s.time / DAY) % 1) * (s.env.soil / 100) + 0.2 : 0;
+    }
+  }
+
+  syncAnimals(time, dt) {
+    const s = this.state;
+    const wander = (a, cx, cz, r, visible) => {
+      a.g.visible = visible;
+      if (a.tx === undefined || Math.random() < dt * 0.12) { a.tx = cx + (Math.random() - 0.5) * r; a.tz = cz + (Math.random() - 0.5) * r; }
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), moving = d > 0.4;
+      if (moving) { a.x += dx / d * dt * 1.6; a.z += dz / d * dt * 1.6; a.dir = Math.atan2(dx, dz); }
+      a.set(a.x, a.z, a.dir || 0, moving, time);
+    };
+    this.wild.forEach((a, i) => wander(a, 14, -58, 30, i < s.wildGoats));
+    this.deer.forEach((a, i) => wander(a, -68, -5 + i * 11, 22, s.env.forest > 25 + i * 9));
+    const seen = new Set();
+    for (const g of s.goats) {
+      let a = this.goats.get(g.id);
+      if (!a) { a = makeAnimal(this.scene, 'goat'); this.goats.set(g.id, a); }
+      seen.add(g.id);
+      a.set(g.x, g.z, g.dir || 0, Math.hypot(g.tx - g.x, g.tz - g.z) > 0.2, time);
+    }
+    // goats being led home trail behind their captor
+    for (const p of living(s)) if (p.leading) {
+      const key = 'lead' + p.id;
+      let a = this.goats.get(key);
+      if (!a) { a = makeAnimal(this.scene, 'goat'); this.goats.set(key, a); }
+      seen.add(key);
+      a.set(p.x - Math.sin(p.face_dir) * 2, p.z - Math.cos(p.face_dir) * 2, p.face_dir, true, time);
+    }
+    for (const [id, a] of this.goats) if (!seen.has(id)) { this.scene.remove(a.g); this.goats.delete(id); }
+    this.fish.forEach((f, i) => {
+      const jump = ((time * 0.35 + f.p) % 4);
+      f.m.visible = jump < 0.8 && i < s.env.river / 14;
+      const x = riverX(f.z) + Math.sin(f.p * 7) * 3;
+      f.m.position.set(x, Math.sin(jump / 0.8 * Math.PI) * 1.6 - 0.8, f.z + jump); f.m.rotation.x = jump * 3 - 1.2;
+    });
+  }
+
+  sky() {
+    const s = this.state, h = (s.time % DAY) / 60;
+    const day = Math.max(0, Math.min(1, Math.min((h - 4.5) / 2.5, (21.5 - h) / 2.5)));
+    const dusk = Math.max(0, 1 - Math.abs(h - 19.5) / 2, 1 - Math.abs(h - 6.2) / 1.6);
+    const c = new THREE.Color('#101a36').lerp(new THREE.Color('#9fd0ee'), day).lerp(new THREE.Color('#e8976a'), dusk * 0.55);
+    if (s.env.rain) c.lerp(new THREE.Color('#6d7885'), 0.6 * day);
+    if (s.trees.some(t => t.burn)) c.lerp(new THREE.Color('#a9613c'), 0.35);
+    this.scene.background.copy(c); this.scene.fog.color.copy(c);
+    this.hemi.intensity = 0.45 + day * 0.9;
+    this.sun.intensity = 0.25 + day * (s.env.rain ? 0.9 : 1.9);
+    this.sun.color.set('#8fa8ff').lerp(new THREE.Color('#fff0d4'), day).lerp(new THREE.Color('#ff9d55'), dusk * 0.6);
+    const a = (h - 6) / 15 * Math.PI, t = this.rig.target;
+    this.sun.position.set(t.x + Math.cos(a) * 70, t.y + 35 + Math.max(0, Math.sin(a)) * 55, t.z + 35);
+    this.sun.target.position.copy(t);
+  }
+
+  // Move in close for conversations, romance and gatherings. Any manual input wins.
+  cinematic(selectedId, enabled) {
+    const p = byId(this.state, selectedId), t = p && !p.dead && p.task;
+    const social = t && t.phase === 'work' && ['social', 'campfire', 'stories', 'dance'].includes(t.id);
+    const key = enabled && social ? `${p.id}:${t.id}:${t.targetId || ''}` : null;
+    if (key && key !== this.cineKey) {
+      this.cine = this.cine || { ...this.rig.goal };
+      const other = t.targetId ? byId(this.state, t.targetId) : null;
+      const fire = this.state.buildings.find(b => b.type === 'campfire');
+      const x = other ? (p.x + other.x) / 2 : fire ? fire.x : p.x, z = other ? (p.z + other.z) / 2 : fire ? fire.z : p.z;
+      const romantic = ['private', 'walk', 'alone', 'stars', 'camping'].includes(t.type);
+      this.rig.focus(x, z, t.id === 'social' ? (romantic ? 10 : 12) : 17);
+      this.rig.goal.pitch = romantic ? 0.32 : 0.5;
+      this.cineStart = performance.now();
+    } else if (!key && this.cine) {
+      if (this.rig.userMoved < this.cineStart) Object.assign(this.rig.goal, this.cine);
+      this.cine = null;
+    }
+    if (key && t.type && ['walk', 'stars', 'alone', 'camping'].includes(t.type) && this.rig.userMoved < this.cineStart) this.rig.goal.yaw += 0.0012;
+    this.cineKey = key;
+  }
+
+  render(dt, time, selectedId, opts) {
+    const s = this.state;
+    this.treeClock += dt;
+    if (s.treeVersion !== this.treeVersion || this.treeClock > 2) { this.updateForest(s); this.treeVersion = s.treeVersion; this.treeClock = 0; }
+    const burning = s.trees.filter(t => t.burn);
+    this.fires.forEach((f, i) => {
+      const t = burning[i];
+      f.visible = !!t;
+      if (t) { f.position.set(t.x, height(t.x, t.z) + 1, t.z); f.scale.set(1, 1 + Math.sin(time * 11 + i) * 0.25, 1); f.rotation.y = time * 2 + i; }
+    });
+    this.syncPeople(time, selectedId);
+    this.syncBuildings(time, selectedId);
+    this.syncAnimals(time, dt);
+    this.updateStore(s.res);
+    this.river.update(time, s.env.river);
+    this.rain.visible = s.env.rain;
+    if (s.env.rain) {
+      const p = this.rain.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 28; if (y < 0) y += 35; p.setY(i, y); }
+      p.needsUpdate = true; this.rain.position.set(this.rig.target.x, 0, this.rig.target.z);
+    }
+    const f = this.rig.follow && byId(s, this.rig.follow);
+    if (f) this.rig.focus(f.x, f.z);
+    this.cinematic(selectedId, opts.cinematic);
+    this.rig.update(dt);
+    this.sky();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+return { poseFor, View };
+})();
+
+// ---- src/sim/needs.js
+const m_src_sim_needs_js = (() => {
+const { TRAITS, DAY } = m_src_data_js;
+const { rand, log, clamp, built, living, rel } = m_src_sim_state_js;
+const isNight = state => { const h = (state.time % DAY) / 60; return h >= 21 || h < 6; };
+
+function hutOf(state, p) {
+  return built(state, 'hut').find(h => Math.hypot(p.x - h.x, p.z - h.z) < 4.5) || null;
+}
+
+function fireNear(state, p, r = 9) {
+  return built(state, 'campfire').some(f => f.lit && Math.hypot(p.x - f.x, p.z - f.z) < r);
+}
+
+function sicken(state, p, type, severity, why) {
+  if (p.dead) return;
+  if (built(state, 'clinic').length) severity *= 0.6;
+  if (p.illness) { p.illness.severity = clamp(p.illness.severity + severity * 0.5); return; }
+  p.illness = { type, severity: clamp(severity) };
+  log(state, `🤒 ${p.name} is ill (${{ stomach: 'stomach sickness', fever: 'fever', smoke: 'smoke poisoning' }[type]}): ${why}. Herbs and rest help.`, 'bad');
+}
+
+function die(state, p, why) {
+  p.dead = true; p.task = null; state.stats.died++;
+  log(state, `🕯️ ${p.name} has died: ${why}`, 'bad');
+  for (const q of living(state)) {
+    const r = rel(state, p.id, q.id);
+    q.happiness = clamp(q.happiness - (r.partner || r.family ? 35 : r.friend > 30 ? 22 : 10));
+  }
+}
+
+// Explains in plain words what is currently hurting a character.
+function complaints(state, p) {
+  const c = [];
+  if (p.hydration < 30) c.push('Thirsty: collect and boil water, then drink');
+  if (p.food < 30) c.push('Hungry: gather, fish or hunt, then eat');
+  if (p.energy < 25) c.push('Exhausted: needs sleep (work is slower)');
+  if (p.illness) c.push('Ill: treat with medicinal herbs and let them rest');
+  if (p.hygiene < 30) c.push('Dirty: bathe or swim in the river');
+  if (p.comfort < 35) c.push(state.env.temp < 12 && !p.clothes ? 'Cold: wool clothing, shelter or fire would help' : 'Uncomfortable: build shelter, relax or bathe');
+  if (p.social < 25) c.push('Lonely: chat or join a gathering');
+  if (p.fun < 25) c.push('Bored: swim, dance or tell stories');
+  return c;
+}
+
+function updateNeeds(state, p, dt) {
+  const h = dt / 60, t = p.task, working = t && t.phase === 'work';
+  const asleep = working && t.id === 'sleep';
+  const hut = hutOf(state, p), sheltered = hut && asleep;
+  const slow = asleep ? 0.45 : 1;
+  const baby = p.stage === 'baby';
+
+  p.food = clamp(p.food - 2.8 * h * slow);
+  p.hydration = clamp(p.hydration - 3.6 * h * slow * (state.env.temp > 24 || state.env.drought > 0 ? 1.3 : 1));
+  p.hygiene = clamp(p.hygiene - (working ? 1.5 : 0.8) * h);
+  p.social = clamp(p.social - 2.4 * h * slow);
+  p.fun = clamp(p.fun - 2.4 * h * slow);
+  if (asleep) p.energy = clamp(p.energy + (hut ? 12 : 8) * h * (p.illness ? 0.7 : 1));
+  else p.energy = clamp(p.energy - 1.5 * h * (p.food < 25 ? 1.5 : 1) * (p.hydration < 25 ? 1.5 : 1) * (p.health < 40 ? 1.4 : 1));
+
+  if (baby) {
+    p.attention = clamp(p.attention - 5.5 * h);
+    p.energy = 90; p.social = p.attention; p.fun = p.attention; p.hygiene = Math.max(p.hygiene, p.attention);
+    p.food = Math.max(p.food, p.attention > 30 ? 50 : 0);
+    p.hydration = Math.max(p.hydration, p.attention > 30 ? 50 : 0);
+    if (p.attention < 35) p.emote = { icon: '😭', until: state.time + 5 };
+  }
+
+  // comfort drifts towards what the surroundings offer
+  let comfort = 45;
+  if (p.clothes) comfort += state.env.temp < 15 ? 20 : 10;
+  if (state.env.temp < 15) comfort -= (15 - state.env.temp) * (p.clothes ? 0.8 : 2.2) * (hut ? 0.3 : 1);
+  if (built(state, 'hut').length * 3 >= living(state).length) comfort += 14;
+  if (sheltered) comfort += 16; else if (asleep) comfort -= state.env.rain ? 30 : 12;
+  if (state.env.rain && !hut) comfort -= 10;
+  if (fireNear(state, p) || (hut && hut.indoorFire)) comfort += state.env.temp < 18 ? 14 : 6;
+  comfort += (p.hygiene - 55) * 0.3;
+  p.comfort = clamp(p.comfort + (clamp(comfort) - p.comfort) * Math.min(1, h * 0.25));
+
+  let mood = 0.91 * (p.health * 0.18 + p.food * 0.14 + p.hydration * 0.12 + p.comfort * 0.2 + p.social * 0.14 + p.fun * 0.12 + p.energy * 0.1);
+  mood += p.traits.reduce((v, k) => v + TRAITS[k].mood, 0) - 3;
+  if (Math.min(p.food, p.hydration) < 20) mood -= 15;
+  if (p.traits.includes('sociable') && p.social < 40) mood -= 6;
+  p.happiness = clamp(p.happiness + (clamp(mood) - p.happiness) * Math.min(1, h * 0.12));
+
+  let dh = 0;
+  if (p.food <= 0) dh -= 1.2; else if (p.food < 15) dh -= 0.4;
+  if (p.hydration <= 0) dh -= 2; else if (p.hydration < 15) dh -= 0.6;
+  if (p.hygiene < 15) { dh -= 0.25; if (rand(state) < h * 0.012) sicken(state, p, 'fever', 30, 'poor hygiene'); }
+  if (state.env.temp < 9 && !p.clothes && !hut && !fireNear(state, p)) { dh -= 0.3; if (rand(state) < h * 0.015) sicken(state, p, 'fever', 30, 'cold weather'); }
+  if (p.illness) {
+    dh -= p.illness.severity * 0.012;
+    const heal = (asleep ? 2.6 : 1.1) * (state.branch === 'healthcare' ? 2 : 1) * (p.food > 40 && p.hydration > 40 ? 1 : 0.3);
+    p.illness.severity -= heal * h;
+    if (p.illness.severity <= 0) { p.illness = null; log(state, `${p.name} has recovered`, 'good'); }
+  } else if (p.food > 40 && p.hydration > 40) dh += asleep ? 1.6 : 0.8;
+  p.health = clamp(p.health + dh * h);
+  if (baby) p.health = Math.max(p.health, 20);
+  else if (p.health <= 0) die(state, p, p.illness ? 'illness' : p.hydration <= 0 ? 'thirst' : p.food <= 0 ? 'starvation' : 'poor health');
+  if (p.emote && p.emote.until < state.time) p.emote = null;
+}
+
+return { isNight, hutOf, fireNear, sicken, die, complaints, updateNeeds };
+})();
+
+// ---- src/sim/environment.js
+const m_src_sim_environment_js = (() => {
+const { DAY, SPOIL_PER_DAY } = m_src_data_js;
+const { rand, log, clamp, built, living } = m_src_sim_state_js;
+function forestHealth(state) {
+  let v = 0;
+  for (const t of state.trees) v += t.st === 'tree' ? 1 : t.st === 'sapling' ? 0.25 + t.g * 0.4 : 0;
+  return clamp(100 - (1 - v / state.trees.length) * 260);
+}
+
+function fellTree(state, t) {
+  t.st = 'stump'; t.g = 0; state.stats.felled++; state.treeVersion++;
+}
+function plantTree(state, t) {
+  t.st = 'sapling'; t.g = 0.05; t.burn = 0; state.stats.planted++; state.treeVersion++;
+}
+
+function nearestTree(state, x, z, st) {
+  let best = null, bd = Infinity;
+  for (const t of state.trees) {
+    if (t.st !== st || t.burn || t.claimed > state.time) continue;
+    const d = (t.x - x) ** 2 + (t.z - z) ** 2;
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
+function startFire(state, tree, cause) {
+  if (!tree || tree.burn) return;
+  const first = !state.trees.some(t => t.burn);
+  tree.burn = 1; state.treeVersion++;
+  if (first) log(state, `🔥 Forest fire! ${cause}. Send adults to fight it.`, 'bad');
+}
+
+const burning = state => state.trees.filter(t => t.burn);
+
+function douseAround(state, x, z, n) {
+  const list = burning(state).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n);
+  for (const t of list) { t.burn = 0; state.treeVersion++; }
+  if (list.length && !burning(state).length) log(state, 'The forest fire is out', 'good');
+  return list.length;
+}
+
+function updateFire(state, dt) {
+  const fires = burning(state);
+  for (const t of fires) {
+    t.burn += dt * (state.env.rain ? 6 : 1);
+    if (rand(state) < dt * (state.env.drought > 0 ? 0.0030 : 0.0017) * (state.env.rain ? 0 : 1)) {
+      const near = state.trees.filter(o => o !== t && !o.burn && o.st !== 'stump' && Math.hypot(o.x - t.x, o.z - t.z) < 9);
+      if (near.length) startFire(state, near[Math.floor(rand(state) * near.length)], 'It is spreading');
+    }
+    if (t.burn > 150) {
+      t.burn = 0; t.st = 'stump'; t.g = 0; state.env.ash = Math.min(30, state.env.ash + 1.5); state.treeVersion++;
+      if (!burning(state).length) log(state, 'The fire burned itself out');
+    }
+  }
+}
+
+function updateEnvironment(state, dt) {
+  const env = state.env;
+  const day = state.time / DAY, hour = (state.time % DAY) / 60;
+  env.season = ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(day / 6) % 4];
+  const base = { Spring: 17, Summer: 25, Autumn: 14, Winter: 7 }[env.season];
+  env.temp = base + Math.sin((hour - 9) / 24 * Math.PI * 2) * 6 - (env.rain ? 3 : 0);
+  if (env.rain) { if (rand(state) < dt / 180) env.rain = false; }
+  else if (rand(state) < dt / (env.drought > 0 ? 20000 : 2600)) { env.rain = true; log(state, '🌧️ It started to rain'); }
+  if (env.drought > 0) env.drought = Math.max(0, env.drought - dt);
+
+  updateFire(state, dt);
+  env.forest = forestHealth(state);
+  env.ash = Math.max(0, env.ash - dt / DAY * 6);
+  const riverTarget = clamp(10 + env.forest * 0.9 - env.ash - (env.drought > 0 ? 22 : 0), 5, 100);
+  env.river += (riverTarget - env.river) * Math.min(1, dt / (DAY * 0.6));
+  const soilTarget = clamp(15 + env.forest * 0.85 - (env.drought > 0 ? 30 : 0), 5, 100);
+  env.soil += (soilTarget - env.soil) * Math.min(1, dt / (DAY * 1.5));
+
+  for (const t of state.trees) {
+    if (t.st !== 'sapling') continue;
+    t.g += dt / (DAY * 4) * (env.rain ? 1.5 : 1) * (env.drought > 0 ? 0.4 : 1) * (0.5 + env.soil / 200);
+    if (t.g >= 1) { t.st = 'tree'; t.g = 1; state.treeVersion++; }
+  }
+
+  // unattended campfires are the main danger to the forest
+  for (const f of built(state, 'campfire')) {
+    if (!f.lit) continue;
+    f.fuel -= dt;
+    const attended = living(state).some(p => p.stage === 'adult' && p.task && p.task.phase === 'work' && Math.hypot(p.x - f.x, p.z - f.z) < 9 && p.task.id !== 'sleep');
+    if (env.rain || f.fuel <= 0) f.lit = false;
+    else if (!attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
+      const trees = state.trees.filter(t => t.st !== 'stump' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
+      startFire(state, trees[Math.floor(rand(state) * 6)], 'Sparks escaped from an unattended campfire');
+      f.lit = false;
+    }
+  }
+}
+
+function dailyEnvironment(state) {
+  const env = state.env;
+  // natural regrowth is slow and fails in a badly damaged forest
+  const stumps = state.trees.filter(t => t.st === 'stump');
+  const n = Math.min(stumps.length, Math.floor(env.forest / 60));
+  for (let i = 0; i < n; i++) {
+    const t = stumps.splice(Math.floor(rand(state) * stumps.length), 1)[0];
+    t.st = 'sapling'; t.g = 0.02; state.treeVersion++;
+  }
+  state.wildGoats = Math.min(10, state.wildGoats + 1);
+  const rate = built(state, 'rack').length ? 0.5 : 1;
+  for (const k in SPOIL_PER_DAY) state.res[k] -= Math.floor(state.res[k] * SPOIL_PER_DAY[k] * rate);
+
+  const bonus = state.branch === 'agriculture' ? 1.5 : 1;
+  const plots = built(state, 'garden').length * 7 + built(state, 'field').length * 24;
+  if (plots) {
+    const got = Math.round(plots * env.soil / 100 * bonus * (env.drought > 0 ? 0.5 : 1));
+    state.res.fruit += Math.ceil(got / 2); state.res.berries += Math.floor(got / 2);
+    log(state, `🥕 Harvest: ${got} food (soil ${Math.round(env.soil)}%)`);
+  }
+  const wells = built(state, 'well').length;
+  if (wells) state.res.cleanWater += wells * 14;
+
+  const d = Math.floor(state.time / DAY);
+  if (d > 5 && env.drought <= 0 && rand(state) < 0.06) {
+    env.drought = DAY * 2; env.rain = false;
+    log(state, '☀️ A drought has begun. Water and soil will suffer, and fire spreads faster.', 'bad');
+  }
+  if (env.river < 55) log(state, `The river is polluted (${Math.round(env.river)}%). Boil water and replant the forest.`, 'bad');
+}
+
+return { forestHealth, fellTree, plantTree, nearestTree, startFire, burning, douseAround, updateEnvironment, dailyEnvironment };
+})();
+
+// ---- src/sim/social.js
+const m_src_sim_social_js = (() => {
+const { INTERACTIONS, DAY } = m_src_data_js;
+const { rel, rand, log, living, traitProduct, clamp, byId, built, randomCharacterDef, makeCharacter } = m_src_sim_state_js;
+function stageName(r) {
+  if (r.partner) return 'Romantic relationship';
+  if (r.romance >= 25 && r.friend >= 55) return 'Romantic interest';
+  if (r.friend >= 60) return 'Close friendship';
+  if (r.friend >= 30) return 'Friendship';
+  if (r.friend <= -20) return 'Rivals';
+  return 'Acquaintance';
+}
+
+const related = (state, a, b) => {
+  const r = rel(state, a.id, b.id);
+  return !!r.family || a.parents.includes(b.id) || b.parents.includes(a.id) || a.parents.some(p => b.parents.includes(p));
+};
+
+const partnerOf = (state, p) => living(state).find(q => q !== p && rel(state, p.id, q.id).partner);
+
+function canRomance(state, a, b) {
+  if (a.stage !== 'adult' || b.stage !== 'adult') return 'Romance is only for adults';
+  if (related(state, a, b)) return 'They are family';
+  const r = rel(state, a.id, b.id);
+  if (r.partner) return null;
+  if (r.friend < 55) return 'Needs a stronger friendship first (55)';
+  const pa = partnerOf(state, a), pb = partnerOf(state, b);
+  if (pa || pb) return `${(pa ? a : b).name} already has a partner`;
+  return null;
+}
+
+function changeRel(state, a, b, friend, romance = 0) {
+  const r = rel(state, a.id, b.id);
+  const mult = friend > 0 ? (traitProduct(a, 'social') + traitProduct(b, 'social')) / 2 : 1;
+  const before = stageName(r);
+  r.friend = clamp(r.friend + friend * mult, -100, 100);
+  if (romance && a.stage === 'adult' && b.stage === 'adult' && !related(state, a, b)) r.romance = clamp(r.romance + romance * (romance > 0 ? mult : 1));
+  if (!r.partner && r.romance >= 60 && r.friend >= 60 && !partnerOf(state, a) && !partnerOf(state, b)) {
+    r.partner = true;
+    log(state, `${a.name} and ${b.name} are now a couple ❤️`, 'good');
+  } else if (r.partner && r.friend < 15) {
+    r.partner = false; r.romance = 10;
+    log(state, `${a.name} and ${b.name} have separated`, 'bad');
+  }
+  const after = stageName(r);
+  if (after !== before && (after === 'Friendship' || after === 'Close friendship' || after === 'Romantic interest'))
+    log(state, `${a.name} and ${b.name}: ${after.toLowerCase()}`);
+}
+
+function finishInteraction(state, a, b, id) {
+  const it = INTERACTIONS[id];
+  let friend = it.friend, romance = it.romance;
+  const conflict = 0.07 * (traitProduct(a, 'conflict') + traitProduct(b, 'conflict')) / 2;
+  const grumpy = a.happiness < 35 || b.happiness < 35 ? 0.15 : 0;
+  if (id !== 'argue' && rand(state) < conflict + grumpy) {
+    friend = -7; romance = -4;
+    log(state, `${a.name} and ${b.name} had a disagreement`);
+    a.emote = b.emote = { icon: '💢', until: state.time + 30 };
+  } else {
+    a.emote = b.emote = { icon: friend < 0 ? '💢' : it.romantic ? '❤️' : '😊', until: state.time + 30 };
+  }
+  const charm = 0.85 + (a.attrs.charisma + b.attrs.charisma) * 0.05;
+  changeRel(state, a, b, friend > 0 ? friend * charm : friend, romance);
+  for (const p of [a, b]) {
+    p.social = clamp(p.social + (friend > 0 ? 28 : 5));
+    p.fun = clamp(p.fun + (friend > 0 ? (it.romantic ? 25 : 12) : -10));
+    p.happiness = clamp(p.happiness + (friend > 0 ? (it.romantic ? 6 : 2) : -5));
+    if (id === 'camping' || id === 'stars') p.comfort = clamp(p.comfort + 10);
+  }
+}
+
+function bedCount(state) {
+  return built(state, 'hut').length * 3;
+}
+
+// Returns null when the couple may try for a child, otherwise the reason they cannot.
+function childBlocker(state, a, b) {
+  const r = rel(state, a.id, b.id);
+  if (!r.partner) return 'They are not a couple';
+  if (r.romance < 70) return `Romance must reach 70 (now ${Math.round(r.romance)})`;
+  if (a.happiness < 60 || b.happiness < 60) return 'Both need happiness of 60+';
+  if (a.health < 60 || b.health < 60) return 'Both need health of 60+';
+  if (bedCount(state) <= living(state).length + state.expecting.length) return 'No spare bed: build another hut';
+  const food = state.res.meals * 2 + state.res.berries + state.res.fruit + state.res.meat + state.res.fish + state.res.milk;
+  if (food < 12) return 'Store more food first';
+  if (state.expecting.some(e => e.parents.includes(a.id) || e.parents.includes(b.id))) return 'A child is already on the way';
+  if (living(state).some(c => c.stage === 'baby' && c.parents.includes(a.id))) return 'They already have a baby to care for';
+  return null;
+}
+
+function haveChild(state, a, b) {
+  const why = childBlocker(state, a, b);
+  if (why) return why;
+  state.expecting.push({ parents: [a.id, b.id], due: state.time + DAY });
+  log(state, `${a.name} and ${b.name} are expecting a child. Arrival in one day.`, 'good');
+  return null;
+}
+
+function updateFamily(state) {
+  for (const e of [...state.expecting]) {
+    if (state.time < e.due) continue;
+    state.expecting.splice(state.expecting.indexOf(e), 1);
+    const [a, b] = e.parents.map(id => byId(state, id));
+    const parent = !a.dead ? a : b;
+    if (parent.dead) continue;
+    const def = randomCharacterDef(() => rand(state), state.people.map(p => p.name));
+    def.skin = rand(state) < 0.5 ? a.skin : b.skin;
+    def.hair = rand(state) < 0.5 ? a.hair : b.hair;
+    def.ethnicity = rand(state) < 0.5 ? a.ethnicity : b.ethnicity;
+    const baby = makeCharacter(state, def, parent.x + 1, parent.z + 1);
+    Object.assign(baby, { stage: 'baby', born: state.time, parents: e.parents, auto: false, attention: 80, social: 80, fun: 80 });
+    state.people.push(baby);
+    for (const p of living(state)) {
+      if (p === baby) continue;
+      const r = rel(state, p.id, baby.id);
+      r.friend = e.parents.includes(p.id) ? 70 : 15;
+      if (e.parents.includes(p.id)) r.family = 'parent';
+      else if (p.parents.some(x => e.parents.includes(x))) r.family = 'sibling';
+    }
+    state.stats.born++;
+    log(state, `${baby.name} was born! The baby needs care for four days.`, 'good');
+  }
+  for (const c of living(state)) {
+    if (c.stage === 'baby' && state.time - c.born >= 4 * DAY) {
+      c.stage = 'child'; c.auto = true; c.task = null; c.grew = state.time;
+      log(state, `${c.name} has grown into a child and can now help out`, 'good');
+    } else if (c.stage === 'child' && state.time - c.grew >= 24 * DAY) {
+      c.stage = 'adult';
+      log(state, `${c.name} is now an adult`, 'good');
+    }
+  }
+}
+
+return { stageName, related, canRomance, changeRel, finishInteraction, bedCount, childBlocker, haveChild, updateFamily };
+})();
+
+// ---- src/sim/tasks.js
+const m_src_sim_tasks_js = (() => {
+const { ACTIVITIES, INTERACTIONS, BUILDINGS, FOODS, DAY } = m_src_data_js;
+const { rand, log, clamp, built, living, byId, hasTrait, traitProduct, rel } = m_src_sim_state_js;
+const { FIRE_SPOT, STORE_SPOT, SETTLEMENT, riverX, RIVER_HALF } = m_src_sim_world_js;
+const { nearestTree, fellTree, plantTree, burning, douseAround } = m_src_sim_environment_js;
+const { changeRel, finishInteraction, canRomance, haveChild } = m_src_sim_social_js;
+const { isNight, sicken, die } = m_src_sim_needs_js;
+const hour = state => (state.time % DAY) / 60;
+const rawCount = s => s.res.meat + s.res.fish;
+const foodCount = s => s.res.meals + s.res.berries + s.res.fruit + s.res.meat + s.res.fish + s.res.milk;
+const waterCount = s => s.res.water + s.res.cleanWater;
+
+function productivity(p) {
+  let v = traitProduct(p, 'work');
+  v *= 0.55 + 0.45 * Math.min(1, p.energy / 50);
+  v *= 0.5 + p.health / 200;
+  v *= 0.85 + p.happiness / 500;
+  if (p.stage === 'child') v *= 0.45;
+  return v;
+}
+
+const jitter = (state, x, z, r) => ({ x: x + (rand(state) - 0.5) * r, z: z + (rand(state) - 0.5) * r });
+const litFire = s => built(s, 'campfire')[0];
+const cookSpot = s => litFire(s) || built(s, 'hut').find(h => built(s, 'fireplace').some(f => f.hutId === h.id) && built(s, 'chimney').some(c => c.hutId === h.id));
+const pendingSite = s => s.buildings.find(b => !b.done);
+const penWithRoom = s => built(s, 'pen').find(pen => s.goats.filter(g => g.pen === pen.id).length + living(s).filter(q => q.leading === pen.id).length < BUILDINGS.pen.capacity);
+const sickPerson = s => living(s).filter(q => q.illness).sort((a, b) => b.illness.severity - a.illness.severity)[0];
+const babies = s => living(s).filter(q => q.stage === 'baby');
+const unclothed = s => living(s).find(q => !q.clothes && q.stage !== 'baby');
+
+// Why can this character not do this right now? null means they can.
+function blocker(s, p, id) {
+  const a = ACTIVITIES[id];
+  if (p.stage === 'baby') return 'Babies cannot work';
+  if (p.stage === 'child' && a.adult) return 'Only adults can do this';
+  if (p.energy < 8 && a.energy > 5) return 'Too exhausted, needs sleep';
+  const R = s.res;
+  switch (id) {
+    case 'wood': return s.trees.some(t => t.st === 'tree' && !t.burn) ? null : 'No grown trees left';
+    case 'plant': return R.seeds < 3 ? 'Needs 3 seeds' : s.trees.some(t => t.st === 'stump') ? null : 'No cleared ground to plant';
+    case 'huntGoat': return s.wildGoats > 0 ? null : 'No wild goats right now';
+    case 'capture': return !penWithRoom(s) ? 'Build a goat pen with free space' : s.wildGoats > 0 ? null : 'No wild goats right now';
+    case 'eat': return foodCount(s) > 0 ? null : 'No food stored';
+    case 'drink': return waterCount(s) > 0 ? null : 'No water stored';
+    case 'build': return pendingSite(s) ? null : 'Place a building first (Build panel)';
+    case 'cook': return !cookSpot(s) ? 'Needs a campfire' : !rawCount(s) ? 'No raw meat or fish' : R.wood < 1 ? 'Needs 1 wood' : null;
+    case 'boil': return !cookSpot(s) ? 'Needs a campfire' : !R.water ? 'No river water stored' : R.wood < 1 ? 'Needs 1 wood' : null;
+    case 'campfire': return !litFire(s) ? 'Build a campfire first' : !litFire(s).lit && R.wood < 2 ? 'Needs 2 wood' : null;
+    case 'douse': return built(s, 'campfire').some(f => f.lit) ? null : 'No fire is burning';
+    case 'fightFire': return burning(s).length ? null : 'No forest fire';
+    case 'clothes': return R.wool < 3 ? 'Needs 3 wool (from goats)' : unclothed(s) ? null : 'Everyone already has wool clothes';
+    case 'bow': return R.wood < 4 || R.straw < 2 ? 'Needs 4 wood, 2 straw' : null;
+    case 'arrows': return R.wood < 1 || R.stone < 1 ? 'Needs 1 wood, 1 stone' : null;
+    case 'care': return babies(s).length ? null : 'There is no baby';
+    case 'treat': return R.herbs < 2 ? 'Needs 2 herbs (mountain)' : sickPerson(s) ? null : 'Nobody is ill';
+    case 'tend': return !s.goats.length ? 'No goats yet' : R.straw < 1 ? 'Needs straw for feed' : null;
+    case 'defend': return s.raid ? null : 'No threat in sight';
+    default: return null;
+  }
+}
+
+function targetFor(s, p, t) {
+  const rx = z => riverX(z) - RIVER_HALF + 0.3;
+  const forest = () => {
+    const tree = nearestTree(s, -34 + (rand(s) - 0.5) * 30, 14 + (rand(s) - 0.5) * 50, 'tree');
+    return tree ? jitter(s, tree.x + 1.5, tree.z, 2) : jitter(s, -48, 14, 30);
+  };
+  const atFire = () => {
+    const f = litFire(s) || FIRE_SPOT, a = p.id * 2.4;
+    return { x: f.x + Math.cos(a) * 3.6, z: f.z + Math.sin(a) * 3.6 };
+  };
+  switch (t.id) {
+    case 'wood': {
+      const tree = nearestTree(s, -30, 14 + (rand(s) - 0.5) * 60, 'tree');
+      if (!tree) return null;
+      tree.claimed = s.time + 300; t.tree = s.trees.indexOf(tree);
+      return { x: tree.x + 1.4, z: tree.z };
+    }
+    case 'gather': case 'straw': case 'seeds': return t.id === 'straw' ? jitter(s, -28, 36, 16) : forest();
+    case 'hunt': return jitter(s, -62, 20, 46);
+    case 'explore': return jitter(s, -70, 45, 60);
+    case 'plant': { const st = nearestTree(s, p.x, p.z, 'stump'); return st ? { x: st.x + 1, z: st.z } : null; }
+    case 'water': case 'fish': case 'bathe': { const z = 6 + (p.id % 6) * 4; return { x: rx(z), z }; }
+    case 'swim': { const z = 12 + (p.id % 5) * 3; return { x: riverX(z) - 1, z }; }
+    case 'stone': return jitter(s, -8, -52, 22);
+    case 'herbs': return jitter(s, -32, -58, 24);
+    case 'huntGoat': case 'capture': return jitter(s, 14, -55, 16);
+    case 'sleep': {
+      const huts = built(s, 'hut');
+      const sleepers = living(s).filter(q => q !== p && q.task && q.task.id === 'sleep');
+      for (const h of huts) {
+        const used = sleepers.filter(q => q.task.hutId === h.id);
+        if (used.length < 3) {
+          const slot = [0, 1, 2].find(i => !used.some(q => q.task.slot === i));
+          t.hutId = h.id; t.slot = slot;
+          return { x: h.x + (slot - 1) * 1.7, z: h.z - 0.6 };
+        }
+      }
+      return atFire();
+    }
+    case 'eat': case 'drink': return jitter(s, STORE_SPOT.x - 1.5, STORE_SPOT.z + 1, 3);
+    case 'build': { const b = pendingSite(s); t.siteId = b.id; const r = (BUILDINGS[b.type].radius || 4) * 0.8, a = p.id * 2.1; return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r }; }
+    case 'cook': case 'boil': { const f = cookSpot(s); return { x: f.x + 1.6, z: f.z + 0.4 }; }
+    case 'douse': { const f = built(s, 'campfire').find(f => f.lit); return { x: f.x - 1.4, z: f.z }; }
+    case 'campfire': case 'stories': return atFire();
+    case 'dance': { const f = atFire(); return { x: f.x * 1, z: f.z + 1 }; }
+    case 'relax': return jitter(s, SETTLEMENT.x + 14, SETTLEMENT.z + 14, 14);
+    case 'fightFire': { const f = burning(s).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return f ? { x: f.x + 2.5, z: f.z } : null; }
+    case 'care': { const b = babies(s).sort((a, c) => a.attention - c.attention)[0]; t.targetId = b.id; return { x: b.x + 1, z: b.z }; }
+    case 'treat': { const q = sickPerson(s); t.targetId = q.id; return { x: q.x + 1, z: q.z }; }
+    case 'tend': { const g = s.goats[0]; const pen = s.buildings.find(b => b.id === g.pen); return { x: pen.x - 3, z: pen.z + 2 }; }
+    case 'defend': return jitter(s, STORE_SPOT.x + 5, STORE_SPOT.z + 4, 8);
+    default: return jitter(s, STORE_SPOT.x, STORE_SPOT.z, 4);
+  }
+}
+
+function endTask(s, p) {
+  const t = p.task;
+  p.task = null;
+  if (t && t.id === 'social') {
+    const other = byId(s, t.targetId);
+    if (other && other.task && other.task.id === 'social' && other.task.targetId === p.id) other.task = null;
+  }
+}
+
+// Give a character a job. Returns an error message, or null on success.
+function assign(s, p, id, opts = {}) {
+  const why = blocker(s, p, id);
+  if (why) return why;
+  endTask(s, p);
+  const t = { id, phase: 'walk', t: 0, dur: ACTIVITIES[id].dur, byPlayer: !!opts.byPlayer };
+  const target = targetFor(s, p, t);
+  if (!target) return 'Nowhere to do that';
+  t.x = target.x; t.z = target.z; p.task = t;
+  if (opts.byPlayer) p.repeat = opts.repeat && ACTIVITIES[id].haul ? id : null;
+  return null;
+}
+
+function socialise(s, p, q, type) {
+  const it = INTERACTIONS[type];
+  if (p.stage === 'baby' || q.stage === 'baby') return 'Babies need care, not conversation';
+  if (it.romantic) { const why = canRomance(s, p, q); if (why) return why; }
+  if (it.night && !isNight(s) && hour(s) < 19) return 'Stars only come out in the evening (after 19:00)';
+  if (q.task && q.task.id === 'sleep' && q.task.phase === 'work') return `${q.name} is sleeping`;
+  if (q.task && (q.task.id === 'defend' || q.task.id === 'fightFire')) return `${q.name} is busy with an emergency`;
+  endTask(s, p); endTask(s, q);
+  const spots = { walk: [8, 36], alone: [-20, 34], stars: [-18, -22], camping: [-30, 52], private: [16, 30] };
+  const spot = spots[type] ? { x: spots[type][0], z: spots[type][1] } : { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+  p.repeat = null;
+  p.task = { id: 'social', type, targetId: q.id, lead: true, phase: 'walk', t: 0, dur: it.dur, x: spot.x - 0.9, z: spot.z, byPlayer: true };
+  q.task = { id: 'social', type, targetId: p.id, lead: false, phase: 'walk', t: 0, dur: it.dur, x: spot.x + 0.9, z: spot.z, byPlayer: true };
+  return null;
+}
+
+function gatherAll(s, p) {
+  let n = 0;
+  for (const q of living(s)) if (q.stage !== 'baby' && q.energy > 10 && !assign(s, q, 'campfire', { byPlayer: true })) n++;
+  return n ? null : 'Nobody can gather right now';
+}
+
+function move(s, p, x, z, dt) {
+  const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+  const urgent = p.task && (p.task.id === 'fightFire' || p.task.id === 'defend');
+  const speed = (p.stage === 'child' ? 1.5 : 1.9) * (urgent ? 1.6 : 1) * (p.energy < 10 ? 0.65 : 1);
+  p.running = urgent;
+  const step = speed * dt;
+  if (d <= step) { p.x = x; p.z = z; return true; }
+  p.x += dx / d * step; p.z += dz / d * step;
+  p.face_dir = Math.atan2(dx, dz);
+  return false;
+}
+
+function eatUnit(s, p) {
+  const k = ['meals', 'milk', 'fruit', 'berries', 'fish', 'meat'].find(k => s.res[k] > 0);
+  if (!k) return false;
+  s.res[k]--; p.food = clamp(p.food + FOODS[k].food);
+  if (rand(s) < FOODS[k].risk * (p.stage === 'child' ? 1.3 : 1)) sicken(s, p, 'stomach', 35, 'ate raw food (cook it first)');
+  return true;
+}
+function drinkUnit(s, p) {
+  if (s.res.cleanWater > 0) s.res.cleanWater--;
+  else if (s.res.water > 0) {
+    s.res.water--;
+    if (rand(s) < 0.05 + (100 - s.env.river) / 220) sicken(s, p, 'stomach', 25 + (100 - s.env.river) * 0.4, 'drank untreated river water');
+  } else return false;
+  p.hydration = clamp(p.hydration + 36);
+  return true;
+}
+
+function workmates(s, p, id) {
+  for (const q of living(s)) {
+    if (q === p || q.stage === 'baby' || !q.task || q.task.id !== id || Math.hypot(q.x - p.x, q.z - p.z) > 16) continue;
+    changeRel(s, p, q, id === 'eat' ? 2.5 : 2);
+    p.social = clamp(p.social + 8);
+  }
+}
+
+// Called once when the work timer finishes. Returns what the character now carries home.
+function complete(s, p, t) {
+  const R = s.res, k = productivity(p), n = v => Math.max(1, Math.round(v * k));
+  const forest = 0.4 + s.env.forest / 166;
+  const bow = () => { if (R.bows > 0 && R.arrows > 0) { R.arrows--; return 0.3; } return 0; };
+  workmates(s, p, t.id);
+  switch (t.id) {
+    case 'wood': {
+      const tree = s.trees[t.tree];
+      if (!tree || tree.st !== 'tree') return null;
+      fellTree(s, tree);
+      if (p.replant && R.seeds > 0) { R.seeds--; plantTree(s, tree); p.energy = clamp(p.energy - 6); }
+      return { wood: n(6) };
+    }
+    case 'gather': return { berries: n(7 * forest), fruit: n(4 * forest), seeds: rand(s) < 0.5 ? 1 : 0 };
+    case 'straw': return { straw: n(8) };
+    case 'seeds': return { seeds: n(8 * forest) };
+    case 'plant': {
+      for (let i = 0; i < 3 && R.seeds > 0; i++) {
+        const st = nearestTree(s, p.x, p.z, 'stump');
+        if (!st) break;
+        R.seeds--; plantTree(s, st);
+      }
+      log(s, `🌱 ${p.name} planted new trees`);
+      return null;
+    }
+    case 'hunt': {
+      if (rand(s) < 0.06) { p.health = clamp(p.health - 14); log(s, `🐗 ${p.name} was hurt by a wild boar while hunting`, 'bad'); if (p.health <= 0) die(s, p, 'a hunting accident'); }
+      if (rand(s) < (0.3 + p.attrs.dexterity * 0.09 + bow()) * forest) return { meat: n(9) };
+      log(s, `${p.name} came back from the hunt empty-handed (a bow and arrows help)`);
+      return null;
+    }
+    case 'explore': {
+      const r = rand(s);
+      if (r < 0.1) { p.health = clamp(p.health - 8); log(s, `🐍 ${p.name} had a run-in with a snake`, 'bad'); }
+      p.fun = clamp(p.fun + 30);
+      const found = [{ seeds: 6 }, { herbs: 3 }, { fruit: 8 }, { stone: 5, wood: 3 }, { berries: 9 }][Math.floor(rand(s) * 5)];
+      log(s, `🧭 ${p.name} explored and found useful things`);
+      return found;
+    }
+    case 'water': return { water: n(s.env.drought > 0 ? 7 : 12) };
+    case 'fish': {
+      const got = Math.round(6 * k * s.env.river / 100 * (0.5 + rand(s)) * (0.8 + p.attrs.dexterity * 0.07));
+      if (!got) log(s, `${p.name} caught nothing (river quality ${Math.round(s.env.river)}%)`);
+      return got ? { fish: got } : null;
+    }
+    case 'swim':
+      p.comfort = clamp(p.comfort + 18); p.fun = clamp(p.fun + 40); p.hygiene = clamp(p.hygiene + 30);
+      if (s.env.river < 40 && rand(s) < 0.25) sicken(s, p, 'fever', 25, 'swam in polluted water');
+      return null;
+    case 'bathe': p.hygiene = clamp(p.hygiene + 30 + s.env.river * 0.5); p.comfort = clamp(p.comfort + 10); return null;
+    case 'relax': p.comfort = clamp(p.comfort + 16); p.fun = clamp(p.fun + (hasTrait(p, 'shy') || hasTrait(p, 'lazy') ? 40 : 25)); p.happiness = clamp(p.happiness + s.env.forest / 25); return null;
+    case 'stone': return { stone: n(7) };
+    case 'herbs': return { herbs: n(3) };
+    case 'huntGoat': {
+      if (s.wildGoats > 0 && rand(s) < 0.35 + p.attrs.dexterity * 0.09 + bow()) { s.wildGoats--; return { meat: n(10), wool: 1 }; }
+      log(s, `The goats escaped ${p.name}`);
+      return null;
+    }
+    case 'capture': {
+      const pen = penWithRoom(s);
+      if (pen && s.wildGoats > 0 && rand(s) < 0.5 + p.attrs.dexterity * 0.08) { s.wildGoats--; p.leading = pen.id; log(s, `🐐 ${p.name} caught a goat and is leading it home`, 'good'); }
+      else log(s, `${p.name} could not catch a goat this time`);
+      return null;
+    }
+    case 'cook': {
+      if (R.wood < 1 || !rawCount(s)) return null;
+      R.wood--;
+      const fish = Math.min(R.fish, 8); R.fish -= fish;
+      const meat = Math.min(R.meat, 8 - fish); R.meat -= meat;
+      R.meals += fish + meat;
+      const f = litFire(s); if (f) { f.lit = true; f.fuel = 30; }
+      return null;
+    }
+    case 'boil': {
+      if (R.wood < 1) return null;
+      R.wood--;
+      const q = Math.min(R.water, s.env.river > 60 ? 12 : 7); // dirty water needs more fuel per litre
+      R.water -= q; R.cleanWater += q;
+      return null;
+    }
+    case 'clothes': { const q = unclothed(s); if (q && R.wool >= 3) { R.wool -= 3; q.clothes = 1; log(s, `🧥 ${p.name} made wool clothes for ${q.name}`, 'good'); } return null; }
+    case 'bow': if (R.wood >= 4 && R.straw >= 2) { R.wood -= 4; R.straw -= 2; R.bows++; log(s, '🎯 A new bow is ready'); } return null;
+    case 'arrows': if (R.wood >= 1 && R.stone >= 1) { R.wood--; R.stone--; R.arrows += 8; } return null;
+    case 'care': {
+      const b = byId(s, t.targetId);
+      if (b && !b.dead) {
+        b.attention = 100; eatUnit(s, b); drinkUnit(s, b); b.food = clamp(b.food + 30); b.hydration = clamp(b.hydration + 30);
+        changeRel(s, p, b, 5); b.emote = { icon: '🥰', until: s.time + 30 };
+      }
+      return null;
+    }
+    case 'treat': {
+      const q = byId(s, t.targetId);
+      if (q && q.illness && R.herbs >= 2) { R.herbs -= 2; q.illness.severity -= 45; q.health = clamp(q.health + 8); if (q !== p) changeRel(s, p, q, 6); if (q.illness.severity <= 0) q.illness = null; log(s, `💊 ${p.name} treated ${q.name}`, 'good'); }
+      return null;
+    }
+    case 'tend': {
+      const count = Math.min(R.straw, s.goats.length); R.straw -= count;
+      s.goats.slice(0, count).forEach(g => { g.fedUntil = s.time + DAY * 1.2; });
+      p.fun = clamp(p.fun + 12);
+      return null;
+    }
+    case 'douse': built(s, 'campfire').forEach(f => { f.lit = false; }); log(s, `🧯 ${p.name} put out the campfire`); return null;
+    case 'fightFire': {
+      const water = Math.min(R.water, 4); R.water -= water;
+      douseAround(s, p.x, p.z, 2 + water);
+      return null;
+    }
+    case 'campfire': {
+      const f = litFire(s);
+      const careful = hasTrait(p, 'calm') ? 0.85 : hasTrait(p, 'serious') ? 0.65 : hasTrait(p, 'lazy') ? 0.15 : 0.4;
+      const others = living(s).some(q => q !== p && q.task && q.task.id === 'campfire');
+      if (f && f.lit && !others) {
+        if (rand(s) < careful) { f.lit = false; log(s, `${p.name} put out the campfire after the gathering`); }
+        else log(s, '🔥 The campfire was left burning! Put it out before sparks reach the forest.', 'warn');
+      }
+      return null;
+    }
+    default: return null;
+  }
+}
+
+const GATHERINGS = ['campfire', 'dance', 'stories'];
+
+function work(s, p, t, dt) {
+  const a = ACTIVITIES[t.id];
+  if (a && a.energy) p.energy = clamp(p.energy - a.energy * (dt / a.dur) * (1.25 - p.attrs.endurance * 0.08));
+  t.t += dt;
+  if (GATHERINGS.includes(t.id)) {
+    p.fun = clamp(p.fun + dt * 0.45); p.social = clamp(p.social + dt * 0.4);
+    p.comfort = clamp(p.comfort + dt * 0.1); p.happiness = clamp(p.happiness + dt * 0.06);
+    const others = living(s).filter(q => q.id > p.id && q.task && q.task.phase === 'work' && GATHERINGS.includes(q.task.id) && Math.hypot(q.x - p.x, q.z - p.z) < 14);
+    for (const q of others) {
+      const r = rel(s, p.id, q.id);
+      changeRel(s, p, q, dt * 0.07 * (traitProduct(p, 'conflict') > 2 ? 0.5 : 1), r.partner || r.romance > 20 ? dt * 0.08 : r.friend > 55 ? dt * 0.025 : 0);
+    }
+    if (rand(s) < dt / 25) p.emote = { icon: ['🎵', '😄', '💬', '✨'][Math.floor(rand(s) * 4)], until: s.time + 8 };
+  }
+}
+
+function updateTask(s, p, dt) {
+  const t = p.task;
+  if (!t) return;
+  if (p.leading && t.phase !== 'return') t.phase = 'return';
+
+  if (t.phase === 'walk') {
+    if (t.id === 'care' || t.id === 'treat') { const q = byId(s, t.targetId); if (q) { t.x = q.x + 0.9; t.z = q.z; } }
+    if (move(s, p, t.x, t.z, dt)) {
+      t.phase = 'work';
+      if (t.id === 'campfire') {
+        const f = litFire(s);
+        if (f && !f.lit && s.res.wood >= 2) { s.res.wood -= 2; f.lit = true; }
+        if (f) f.fuel = Math.max(f.fuel || 0, 420);
+      }
+      const faceFire = ['campfire', 'stories', 'cook', 'boil', 'douse'].includes(t.id) && litFire(s);
+      if (faceFire) p.face_dir = Math.atan2(faceFire.x - p.x, faceFire.z - p.z);
+      else if (['water', 'fish', 'bathe'].includes(t.id)) p.face_dir = Math.PI / 2;
+    }
+    return;
+  }
+
+  if (t.phase === 'return') {
+    const pen = p.leading && s.buildings.find(b => b.id === p.leading);
+    const goal = pen ? { x: pen.x - 3.5, z: pen.z } : { x: STORE_SPOT.x - 1 + (p.id % 3), z: STORE_SPOT.z + 1.5 };
+    if (!move(s, p, goal.x, goal.z, dt)) return;
+    if (pen) {
+      s.goats.push({ id: s.nextId++, pen: pen.id, fedUntil: s.time + DAY, x: pen.x, z: pen.z });
+      p.leading = null; log(s, '🐐 A goat joined your herd', 'good');
+    }
+    if (p.carry) {
+      for (const k in p.carry) s.res[k] += p.carry[k];
+      p.lastHaul = p.carry; p.carry = null;
+    }
+    p.task = null;
+    if (p.repeat) { if (assign(s, p, p.repeat)) p.repeat = null; else p.task.byPlayer = true; }
+    return;
+  }
+
+  if (t.id === 'social') {
+    const q = byId(s, t.targetId);
+    if (!q || q.dead || !q.task || q.task.id !== 'social' || q.task.targetId !== p.id) { p.task = null; return; }
+    p.face_dir = Math.atan2(q.x - p.x, q.z - p.z);
+    if (q.task.phase !== 'work' || !t.lead) return;
+    t.t += dt; q.task.t = t.t;
+    if (t.t >= t.dur) { finishInteraction(s, p, q, t.type); p.task = q.task = null; }
+    return;
+  }
+
+  if (t.id === 'sleep') {
+    t.t += dt;
+    const morning = hour(s) >= 6 && hour(s) < 19;
+    if ((p.energy >= 92 && morning) || p.energy >= 100 && !isNight(s) || p.hydration < 14 || p.food < 10) p.task = null;
+    return;
+  }
+  if (t.id === 'eat') {
+    work(s, p, t, dt);
+    if (t.t < t.dur) return;
+    for (let i = 0; i < 4 && p.food < 80; i++) if (!eatUnit(s, p)) break;
+    workmates(s, p, 'eat'); p.task = null; return;
+  }
+  if (t.id === 'drink') {
+    work(s, p, t, dt);
+    if (t.t < t.dur) return;
+    for (let i = 0; i < 3 && p.hydration < 75; i++) if (!drinkUnit(s, p)) break;
+    p.task = null; return;
+  }
+  if (t.id === 'build') {
+    const b = s.buildings.find(b => b.id === t.siteId);
+    if (!b || b.done) { p.task = null; return; }
+    work(s, p, t, dt);
+    b.progress = Math.min(1, b.progress + dt * productivity(p) * (0.85 + p.attrs.strength * 0.05) * (s.branch === 'urban' ? 1.3 : 1) / BUILDINGS[b.type].work);
+    if (b.progress >= 1) { b.done = true; log(s, `${BUILDINGS[b.type].icon} ${BUILDINGS[b.type].label} is finished!`, 'good'); }
+    if (b.done || t.t >= t.dur) { workmates(s, p, 'build'); p.task = null; if (b && !b.done && p.energy > 25 && p.food > 25 && p.hydration > 25) assign(s, p, 'build', { byPlayer: t.byPlayer }); }
+    return;
+  }
+  if (t.id === 'defend') { if (!s.raid) p.task = null; return; }
+  if (t.id === 'fightFire' && !burning(s).length) { p.task = null; return; }
+
+  work(s, p, t, dt);
+  if (t.t < t.dur) return;
+  const carry = complete(s, p, t);
+  if (carry || p.leading || ACTIVITIES[t.id].haul) { p.carry = carry; t.phase = 'return'; }
+  else p.task = null;
+}
+
+// Characters look after themselves and the camp when idle.
+function autonomy(s, p) {
+  if (p.dead || p.stage === 'baby') return;
+  const t = p.task;
+  if (t) {
+    // a dire need overrides the current job
+    if (!p.auto || t.phase === 'return' || ['eat', 'drink', 'sleep', 'defend', 'fightFire', 'social'].includes(t.id)) return;
+    const need = (p.hydration < 14 && waterCount(s)) ? 'drink' : (p.food < 14 && foodCount(s)) ? 'eat' : p.energy < 7 ? 'sleep' : null;
+    if (need) { const keep = p.repeat; assign(s, p, need); p.repeat = keep; }
+    return;
+  }
+  // go back to a repeating job once basic needs are met
+  if (p.repeat && !s.raid && !burning(s).length && p.hydration >= 40 && p.food >= 40 && p.energy >= 30) {
+    if (!assign(s, p, p.repeat)) { p.task.byPlayer = true; return; }
+    p.repeat = null;
+  }
+  if (!p.auto) return;
+  const R = s.res, pop = living(s).length, h = hour(s);
+  const tryDo = id => !assign(s, p, id);
+  const nobody = id => !living(s).some(q => q.task && q.task.id === id);
+  const adult = p.stage === 'adult';
+
+  if (s.raid && adult && p.health > 30 && tryDo('defend')) return;
+  if (burning(s).length && adult && p.energy > 20 && tryDo('fightFire')) return;
+  if (p.hydration < 50) {
+    if (R.cleanWater < 2 && R.water > 0 && nobody('boil') && tryDo('boil')) return;
+    if (waterCount(s) > 0 && tryDo('drink')) return;
+    if (tryDo('water')) return;
+  }
+  if (p.food < 50) {
+    if (rawCount(s) > 0 && R.meals === 0 && nobody('cook') && tryDo('cook')) return;
+    if (foodCount(s) > 0 && tryDo('eat')) return;
+    if (tryDo('gather')) return;
+  }
+  if (p.energy < 25 || ((h >= 22.5 || h < 5) && p.energy < 85)) { if (tryDo('sleep')) return; }
+  if (babies(s).some(b => b.attention < 55) && nobody('care') && tryDo('care')) return;
+  if (p.illness && p.illness.severity > 25) { if (R.herbs >= 2 && nobody('treat') && tryDo('treat')) return; if (p.energy < 75 && tryDo('sleep')) return; }
+  if (sickPerson(s) && R.herbs >= 2 && nobody('treat') && tryDo('treat')) return;
+  if (p.hygiene < 35 && h > 7 && h < 19 && tryDo('bathe')) return;
+  if (h >= 19 && h < 22.5) {
+    if ((p.fun < 75 || p.social < 75) && R.wood >= 4 && tryDo('campfire')) return;
+    if (p.fun < 60 && tryDo(hasTrait(p, 'cheerful') ? 'dance' : 'relax')) return;
+  }
+  if (built(s, 'campfire').some(f => f.lit) && h < 18 && nobody('douse') && nobody('cook') && nobody('boil') && !hasTrait(p, 'lazy') && tryDo('douse')) return;
+  if (p.social < 30) {
+    const others = living(s).filter(q => q !== p && q.stage !== 'baby' && (!q.task || q.task.id === 'relax'));
+    if (others.length && !socialise(s, p, others[Math.floor(rand(s) * others.length)], 'chat')) return;
+  }
+  if (p.fun < 25 && tryDo(rand(s) < 0.5 ? 'swim' : 'relax')) return;
+
+  // camp chores, most pressing first
+  if (waterCount(s) < pop * 4 && nobody('water') && tryDo('water')) return;
+  if (R.cleanWater < pop * 3 && R.water > 0 && nobody('boil') && tryDo('boil')) return;
+  if (rawCount(s) >= 3 && nobody('cook') && tryDo('cook')) return;
+  if (foodCount(s) < pop * 6 && tryDo(s.env.river > 45 && rand(s) < 0.4 ? 'fish' : 'gather')) return;
+  if (R.wood < 8 && tryDo('wood')) return;
+  if (pendingSite(s) && tryDo('build')) return;
+  if (s.goats.length && R.straw > 0 && s.goats.some(g => g.fedUntil < s.time + 300) && nobody('tend') && tryDo('tend')) return;
+  if (R.wool >= 3 && nobody('clothes') && tryDo('clothes')) return;
+  if (s.env.forest < 75 && R.seeds >= 3 && nobody('plant') && tryDo('plant')) return;
+  if (hasTrait(p, 'lazy') && rand(s) < 0.5 && tryDo('relax')) return;
+  const stock = [['wood', R.wood / 30], ['straw', R.straw / 16], ['stone', R.stone / 20], ['gather', foodCount(s) / (pop * 12)], ['seeds', R.seeds / 14], ['herbs', R.herbs / 6]].sort((a, b) => a[1] - b[1]);
+  if (stock[0][1] < 1 && tryDo(stock[0][0])) return;
+  tryDo('relax');
+}
+
+function tryForChild(s, p) {
+  const q = living(s).find(q => q !== p && rel(s, p.id, q.id).partner);
+  return q ? haveChild(s, p, q) : 'No partner';
+}
+
+return { rawCount, foodCount, waterCount, productivity, penWithRoom, blocker, endTask, assign, socialise, gatherAll, updateTask, autonomy, tryForChild };
+})();
+
+// ---- src/sim/events.js
+const m_src_sim_events_js = (() => {
+const { DAY, BUILDINGS, ETHNICITIES } = m_src_data_js;
+const { rand, log, clamp, built, living, byId, makeCharacter, randomCharacterDef, rel, hasTrait } = m_src_sim_state_js;
+const { SETTLEMENT, STORE_SPOT, riverX } = m_src_sim_world_js;
+const { die, sicken } = m_src_sim_needs_js;
+const { bedCount } = m_src_sim_social_js;
+const { foodCount } = m_src_sim_tasks_js;
+// ---------- goats ----------
+function updateGoats(s, dt) {
+  for (const g of s.goats) {
+    const pen = s.buildings.find(b => b.id === g.pen);
+    if (rand(s) < dt / 25 || g.tx === undefined) { g.tx = pen.x + (rand(s) - 0.5) * 6; g.tz = pen.z + (rand(s) - 0.5) * 6; }
+    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz);
+    if (d > 0.1) { const k = Math.min(1, dt * 0.35 / d); g.x += dx * k; g.z += dz * k; g.dir = Math.atan2(dx, dz); }
+  }
+}
+
+function dailyGoats(s) {
+  if (!s.goats.length) return;
+  const fed = s.goats.filter(g => g.fedUntil > s.time);
+  const wool = Math.round(fed.length * 0.8), milk = fed.length;
+  s.res.wool += wool; s.res.milk += milk;
+  if (fed.length) log(s, `🐐 Goats gave ${wool} wool and ${milk} milk`);
+  const hungry = s.goats.find(g => g.fedUntil < s.time - DAY);
+  if (hungry && rand(s) < 0.4) { s.goats.splice(s.goats.indexOf(hungry), 1); log(s, 'A neglected goat escaped. Keep straw and tend the herd.', 'bad'); }
+  for (const pen of built(s, 'pen')) {
+    const herd = fed.filter(g => g.pen === pen.id);
+    if (herd.length >= 2 && s.goats.filter(g => g.pen === pen.id).length < BUILDINGS.pen.capacity && rand(s) < 0.2) {
+      s.goats.push({ id: s.nextId++, pen: pen.id, fedUntil: s.time + DAY, x: pen.x, z: pen.z });
+      log(s, '🐐 A kid goat was born', 'good');
+    }
+  }
+}
+
+// ---------- travellers from other communities ----------
+function spawnVisitor(s, place) {
+  if (s.visitors.length >= 2) return;
+  const places = { river: [riverX(30) - 9, 30], forest: [-36, 10], mountain: [0, -42], settlement: [SETTLEMENT.x + 18, SETTLEMENT.z + 14] };
+  const key = place || Object.keys(places)[Math.floor(rand(s) * 4)];
+  const def = randomCharacterDef(() => rand(s), s.people.map(p => p.name));
+  def.cloth = '#4f6b73';
+  const v = makeCharacter(s, def, places[key][0], places[key][1]);
+  Object.assign(v, { visitor: true, place: key, attitude: Math.round(rand(s) * 30), leaves: s.time + DAY * 0.8, home: places[key], met: {} });
+  s.visitors.push(v);
+  log(s, `👋 ${v.name}, a traveller from another community, was seen near the ${key}`, 'good');
+}
+
+function updateVisitors(s, dt) {
+  for (const v of [...s.visitors]) {
+    if (s.time > v.leaves) { s.visitors.splice(s.visitors.indexOf(v), 1); log(s, `${v.name} moved on`); continue; }
+    if (rand(s) < dt / 60 || v.tx === undefined) { v.tx = v.home[0] + (rand(s) - 0.5) * 9; v.tz = v.home[1] + (rand(s) - 0.5) * 9; }
+    const dx = v.tx - v.x, dz = v.tz - v.z, d = Math.hypot(dx, dz);
+    v.moving = d > 0.15;
+    if (v.moving) { const k = Math.min(1, dt * 0.5 / d); v.x += dx * k; v.z += dz * k; v.face_dir = Math.atan2(dx, dz); }
+  }
+}
+
+const NPC_ACTIONS = { greet: '👋 Greet', share: '🍲 Share food', trade: '🔁 Trade wood for herbs', insult: '💢 Insult', invite: '🏡 Invite to join' };
+
+function npcInteract(s, p, v, action) {
+  if (p.stage !== 'adult') return 'Only adults can deal with strangers';
+  if (Math.hypot(p.x - v.x, p.z - v.z) > 7) return `${p.name} is too far away. Use "Walk to them" first.`;
+  const charm = p.attrs.charisma;
+  if (action !== 'invite' && action !== 'trade' && v.met[action]) return 'You already did that today';
+  v.met[action] = true;
+  const done = (delta, text) => { v.attitude = clamp(v.attitude + delta, -100, 100); log(s, text, delta < 0 ? 'bad' : 'good'); p.social = clamp(p.social + 15); return null; };
+  switch (action) {
+    case 'greet': return done(8 + charm * 2, `${p.name} greeted ${v.name}`);
+    case 'share': {
+      const k = ['meals', 'fruit', 'berries'].find(k => s.res[k] >= 2);
+      if (!k) { v.met.share = false; return 'No food to spare'; }
+      s.res[k] -= 2; return done(28, `${p.name} shared a meal with ${v.name}`);
+    }
+    case 'trade': {
+      if (v.attitude < 10) return `${v.name} does not trust you enough to trade`;
+      if (s.res.wood < 6) return 'You need 6 wood';
+      s.res.wood -= 6; s.res.herbs += 3; s.res.seeds += 2; return done(5, `Traded 6 wood for 3 herbs and 2 seeds with ${v.name}`);
+    }
+    case 'insult': s.reputation = (s.reputation || 0) - 1; v.leaves = Math.min(v.leaves, s.time + 60); return done(-45, `${p.name} insulted ${v.name}. Their community will remember.`);
+    case 'invite': {
+      if (v.attitude < 45) { v.met.invite = false; return `${v.name} is not ready (${Math.round(v.attitude)}/45). Greet them and share food.`; }
+      if (bedCount(s) <= living(s).length) { v.met.invite = false; return 'No spare bed: build another hut'; }
+      join(s, v, p);
+      return null;
+    }
+  }
+}
+
+function join(s, v, host) {
+  s.visitors.splice(s.visitors.indexOf(v), 1);
+  const { visitor, place, attitude, leaves, home, met, tx, tz, moving, ...person } = v;
+  s.people.push(person);
+  for (const q of living(s)) if (q.id !== v.id) rel(s, q.id, v.id).friend = q === host ? 35 : 12;
+  log(s, `🏡 ${v.name} joined your community!`, 'good');
+}
+
+// ---------- raiders ----------
+function startRaid(s) {
+  const strength = 3 + rand(s) * 3 + living(s).length * 0.35 + Math.max(0, -(s.reputation || 0)) * 1.5;
+  const side = rand(s) < 0.5 ? [-95, 70] : [10, 98];
+  s.raid = { strength: +strength.toFixed(1), x: side[0], z: side[1], sx: side[0], sz: side[1], start: s.time, arrive: s.time + 200, count: 2 + Math.floor(strength / 3) };
+  s.lastRaidDay = Math.floor(s.time / DAY);
+  log(s, `⚔️ Hostile hunters spotted! Strength ${s.raid.strength}. They arrive in about 3 hours. Send adults to defend, or offer food.`, 'bad');
+}
+
+function defencePower(s) {
+  const fighters = living(s).filter(p => p.task && p.task.id === 'defend' && Math.hypot(p.x - STORE_SPOT.x, p.z - STORE_SPOT.z) < 18);
+  let stones = s.res.stone, bows = s.res.bows, arrows = s.res.arrows, power = 0, usedStones = 0, usedArrows = 0;
+  for (const p of fighters) {
+    let v = 0.8 + p.attrs.strength * 0.25;
+    if (bows > 0 && arrows >= 3) { bows--; arrows -= 3; usedArrows += 3; v += 1.6 + p.attrs.dexterity * 0.2; }
+    else if (stones >= 3) { stones -= 3; usedStones += 3; v += 0.8; }
+    if (hasTrait(p, 'aggressive')) v *= 1.3;
+    power += v * (0.4 + p.health / 170);
+  }
+  if (fighters.length) power += built(s, 'palisade').length * 2.5;
+  return { power: +power.toFixed(1), fighters, usedStones, usedArrows };
+}
+
+function resolveRaid(s) {
+  const r = s.raid, d = defencePower(s);
+  s.res.stone -= d.usedStones; s.res.arrows -= d.usedArrows;
+  s.stats.raids++;
+  const win = d.power >= r.strength;
+  const hurt = d.fighters.length ? d.fighters : living(s).filter(p => p.stage === 'adult');
+  if (hurt.length && rand(s) < (win ? 0.35 : 0.8)) {
+    const v = hurt[Math.floor(rand(s) * hurt.length)];
+    v.health = clamp(v.health - (win ? 10 : 28));
+    log(s, `${v.name} was injured in the clash`, 'bad');
+    if (v.health <= 0) die(s, v, 'wounds from the raid');
+  }
+  if (win) {
+    log(s, `🛡️ Raiders driven off! Your defence ${d.power} beat their strength ${r.strength}.`, 'good');
+    for (const p of living(s)) p.happiness = clamp(p.happiness + 5);
+  } else {
+    let stolen = 0;
+    for (const k of ['meals', 'meat', 'fish', 'fruit', 'berries', 'milk']) { const n = Math.ceil(s.res[k] * 0.45); s.res[k] -= n; stolen += n; }
+    for (const p of living(s)) p.happiness = clamp(p.happiness - 14);
+    log(s, `Raiders stole ${stolen} food. Defence ${d.power} vs strength ${r.strength}: more defenders, bows, stones or a watch post would help.`, 'bad');
+  }
+  s.raid = null;
+}
+
+function payOff(s) {
+  if (!s.raid) return 'No raiders';
+  const need = Math.ceil(s.raid.strength * 2);
+  if (foodCount(s) < need) return `They demand ${need} food`;
+  let left = need;
+  for (const k of ['meat', 'fish', 'berries', 'fruit', 'milk', 'meals']) { const n = Math.min(left, s.res[k]); s.res[k] -= n; left -= n; }
+  log(s, `You gave the strangers ${need} food and they left peacefully`, 'warn');
+  s.raid = null;
+  return null;
+}
+
+function updateRaid(s) {
+  const r = s.raid;
+  if (!r) return;
+  const k = clamp((s.time - r.start) / (r.arrive - r.start), 0, 1);
+  r.x = r.sx + (STORE_SPOT.x + 9 - r.sx) * k;
+  r.z = r.sz + (STORE_SPOT.z + 9 - r.sz) * k;
+  if (s.time >= r.arrive) resolveRaid(s);
+}
+
+// ---------- daily and hourly events ----------
+function hourlyEvents(s) {
+  const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
+  if (!s.raid && day >= 5 && day - s.lastRaidDay >= 5 && h === 13 && rand(s) < 0.22) startRaid(s);
+  if ((h === 9 || h === 15) && day >= 1 && rand(s) < 0.2) spawnVisitor(s);
+  if (h === 12 && day >= 3 && rand(s) < 0.04) {
+    const who = living(s).filter(p => p.stage !== 'baby');
+    if (who.length) sicken(s, who[Math.floor(rand(s) * who.length)], 'fever', 30, 'a seasonal bug');
+  }
+  if (h === 8 && foodCount(s) < living(s).length * 2) log(s, '🍽️ Food is running short. Gather, fish or hunt.', 'bad');
+}
+
+// ---------- progression ----------
+function communityStats(s) {
+  const who = living(s).filter(p => p.stage !== 'baby');
+  const avg = k => who.length ? who.reduce((v, p) => v + p[k], 0) / who.length : 0;
+  const pop = living(s).length;
+  const supply = Math.min(1, (foodCount(s) + s.res.meals) / Math.max(1, pop * 5));
+  return {
+    pop, health: avg('health'), happiness: avg('happiness'), nutrition: avg('food'), supply,
+    food: avg('food') * 0.5 + supply * 50, beds: bedCount(s), water: s.res.cleanWater,
+  };
+}
+const GOALS = { health: 80, food: 75, happiness: 72 };
+const MILESTONE_DAYS = 3; // how long the three conditions must hold
+
+function updateProgress(s, dt) {
+  const c = communityStats(s);
+  if (!s.milestone.reached) {
+    const ok = c.pop > 0 && c.health >= GOALS.health && c.food >= GOALS.food && c.happiness >= GOALS.happiness && c.beds >= c.pop;
+    s.milestone.progress = clamp(s.milestone.progress + (ok ? dt : -dt * 0.5), 0, DAY * MILESTONE_DAYS);
+    if (s.milestone.progress >= DAY * MILESTONE_DAYS) {
+      s.milestone.reached = true; s.milestone.at = s.time; s.justReached = true;
+      log(s, '🎉 Your survivors have become a village!', 'good');
+    }
+  }
+  const variety = new Set(s.buildings.filter(b => b.done).map(b => b.type)).size;
+  const clothed = living(s).filter(p => p.clothes).length / Math.max(1, c.pop);
+  const target = clamp(c.happiness * 0.4 + Math.min(1, c.beds / Math.max(1, c.pop)) * 20 + variety * 3 + clothed * 10 + c.supply * 10 + (s.branch ? 6 : 0));
+  s.satisfaction += (target - s.satisfaction) * Math.min(1, dt / DAY);
+}
+
+function dailyNewcomers(s) {
+  if (!s.milestone.reached) return;
+  if (s.satisfaction > 55 && bedCount(s) > living(s).length && rand(s) < (s.satisfaction - 45) / 80) {
+    spawnVisitor(s, 'settlement');
+    const v = s.visitors[s.visitors.length - 1];
+    if (v) { v.attitude = Math.max(v.attitude, 60); log(s, `${v.name} has heard of your village and would like to join`, 'good'); }
+  }
+}
+
+return { updateGoats, dailyGoats, spawnVisitor, updateVisitors, NPC_ACTIONS, npcInteract, defencePower, payOff, updateRaid, hourlyEvents, communityStats, GOALS, MILESTONE_DAYS, updateProgress, dailyNewcomers };
+})();
+
+// ---- src/sim/index.js
+const m_src_sim_index_js = (() => {
+const { BUILDINGS, DAY } = m_src_data_js;
+const { rand, log, living, built, rel } = m_src_sim_state_js;
+const { SETTLEMENT, riverX } = m_src_sim_world_js;
+const { updateEnvironment, dailyEnvironment } = m_src_sim_environment_js;
+const { updateNeeds, sicken, isNight } = m_src_sim_needs_js;
+const { updateTask, autonomy, endTask } = m_src_sim_tasks_js;
+const { updateFamily } = m_src_sim_social_js;
+const ev = m_src_sim_events_js;
+function updateHuts(s, dt) {
+  for (const hut of built(s, 'hut')) {
+    const fireplace = built(s, 'fireplace').some(f => f.hutId === hut.id);
+    const chimney = built(s, 'chimney').some(f => f.hutId === hut.id);
+    const inside = living(s).filter(p => p.task && p.task.id === 'sleep' && p.task.phase === 'work' && p.task.hutId === hut.id);
+    // a safe hearth lights itself on cold nights
+    if (fireplace && chimney) hut.indoorFire = inside.length > 0 && s.env.temp < 15 && s.res.wood > 0;
+    if (!fireplace) hut.indoorFire = false;
+    hut.smoke = Math.max(0, (hut.smoke || 0) - dt * 0.3);
+    if (!hut.indoorFire) continue;
+    hut.burned = (hut.burned || 0) + dt;
+    if (hut.burned > 240) { hut.burned = 0; if (s.res.wood > 0) s.res.wood--; else hut.indoorFire = false; }
+    if (!chimney) {
+      hut.smoke = Math.min(100, hut.smoke + dt * 1);
+      if (hut.smoke > 45) for (const p of inside) {
+        p.health = Math.max(0, p.health - dt * 0.09);
+        if (!p.illness || p.illness.type !== 'smoke') sicken(s, p, 'smoke', 45, 'fire indoors with no chimney');
+        else p.illness.severity = Math.min(100, p.illness.severity + dt * 0.25);
+      }
+    }
+  }
+}
+
+function step(s, dt) {
+  const hourBefore = Math.floor(s.time / 60), dayBefore = Math.floor((s.time - 360) / DAY);
+  s.time += dt;
+  updateEnvironment(s, dt);
+  for (const p of living(s)) {
+    autonomy(s, p);
+    updateTask(s, p, dt);
+    updateNeeds(s, p, dt);
+    if (p.dead) endTask(s, p);
+  }
+  updateHuts(s, dt);
+  updateFamily(s);
+  ev.updateGoats(s, dt);
+  ev.updateVisitors(s, dt);
+  ev.updateRaid(s);
+  ev.updateProgress(s, dt);
+  if (Math.floor(s.time / 60) !== hourBefore) ev.hourlyEvents(s);
+  if (Math.floor((s.time - 360) / DAY) !== dayBefore) { dailyEnvironment(s); ev.dailyGoats(s); ev.dailyNewcomers(s); s.newDay = true; }
+}
+
+function tick(s, minutes) {
+  while (minutes > 0.0001) { const d = Math.min(2, minutes); step(s, d); minutes -= d; }
+}
+
+function placementError(s, type, x, z) {
+  const def = BUILDINGS[type];
+  for (const k in def.cost) if (s.res[k] < def.cost[k]) return 'Not enough materials';
+  if (def.branch && s.branch !== def.branch) return 'Requires that development branch';
+  if (def.max && s.buildings.filter(b => b.type === type).length >= def.max) return 'You already have the maximum';
+  if (def.upgrade) return null;
+  if (Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z) > SETTLEMENT.r) return 'Too far from the camp';
+  if (Math.abs(x - riverX(z)) < 12) return 'Too close to the river';
+  if (Math.hypot(x - 7, z - 10) < def.radius + 2.5) return 'That is the storage area';
+  for (const b of s.buildings) {
+    const r = BUILDINGS[b.type].radius;
+    if (r && Math.hypot(b.x - x, b.z - z) < r + def.radius) return 'Overlaps another structure';
+  }
+  return null;
+}
+
+// Upgrades take a hut id; other buildings take a position.
+function place(s, type, x, z, hutId) {
+  const def = BUILDINGS[type];
+  if (def.upgrade) {
+    const hut = s.buildings.find(b => b.id === hutId) || built(s, 'hut').find(h => !s.buildings.some(b => b.type === type && b.hutId === h.id) && (!def.needs || built(s, def.needs).some(f => f.hutId === h.id)));
+    if (!hut) return def.needs ? 'Needs a finished hut with a fireplace' : 'Needs a finished hut without one';
+    x = hut.x; z = hut.z; hutId = hut.id;
+  }
+  const why = placementError(s, type, x, z);
+  if (why) return why;
+  for (const k in def.cost) s.res[k] -= def.cost[k];
+  s.buildings.push({ id: s.nextId++, type, x, z, hutId, progress: 0, done: false });
+  log(s, `${def.icon} ${def.label} planned. Assign people to Construct.`);
+  return null;
+}
+
+return { tick, placementError, place };
+})();
+
+// ---- src/ui/portrait.js
+const m_src_ui_portrait_js = (() => {
+const cache = new Map();
+// A small drawn portrait that matches the 3D figure's appearance.
+function portrait(p, size = 96) {
+  const key = [p.skin, p.hair, p.hairStyle, p.face, p.cloth, p.gender, p.stage, p.clothes, Math.round((p.happiness ?? 70) / 25), size].join();
+  if (cache.has(key)) return cache.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'); g.scale(size / 100, size / 100);
+  const oval = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  g.fillStyle = '#cfe3c0'; g.fillRect(0, 0, 100, 100);
+  if (p.hairStyle === 'long') { g.fillStyle = p.hair; g.fillRect(23, 30, 54, 55); }
+  if (p.hairStyle === 'ponytail') oval(76, 52, 9, 22, p.hair);
+  if (p.hairStyle === 'bun') oval(50, 15, 12, 11, p.hair);
+  oval(50, 104, 36, 27, p.clothes ? '#d9cfb8' : p.cloth);
+  g.fillStyle = p.skin; g.fillRect(42, 66, 16, 16);
+  const [rx, ry] = p.face === 'round' ? [27, 28] : p.face === 'oval' ? [23, 30] : [25, 27];
+  if (p.face === 'square') { g.fillStyle = p.skin; g.beginPath(); g.roundRect(26, 23, 48, 54, 13); g.fill(); } else oval(50, 48, rx, ry, p.skin);
+  if (p.hairStyle !== 'bald') {
+    if (p.hairStyle === 'curly') for (let i = 0; i < 9; i++) oval(25 + i * 6.3, 28 - Math.sin(i / 8 * Math.PI) * 9, 9, 9, p.hair);
+    else { g.fillStyle = p.hair; g.beginPath(); g.ellipse(50, 36, rx + 3, 21, 0, Math.PI, Math.PI * 2); g.fill(); }
+  }
+  for (const x of [40, 60]) { oval(x, 47, 5, 3.5, '#fff'); oval(x, 47, 2.4, 2.6, '#221710'); g.fillStyle = p.hair; g.fillRect(x - 6, 39, 12, 2.4); }
+  oval(50, 56, 3, 4, 'rgba(0,0,0,.12)');
+  const mood = p.happiness ?? 70;
+  g.strokeStyle = '#7a2f2a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(41, 65); g.quadraticCurveTo(50, mood >= 55 ? 74 : mood < 35 ? 59 : 66, 59, 65); g.stroke();
+  const url = c.toDataURL();
+  cache.set(key, url);
+  return url;
+}
+
+return { portrait };
+})();
+
+// ---- src/ui/hud.js
+const m_src_ui_hud_js = (() => {
+const { RES, ACTIVITIES, INTERACTIONS, BUILDINGS, BRANCHES, TRAITS, ATTRS, DAY, SPEEDS } = m_src_data_js;
+const { living, byId, rel, built } = m_src_sim_state_js;
+const { zoneAt } = m_src_sim_world_js;
+const { complaints, isNight } = m_src_sim_needs_js;
+const T = m_src_sim_tasks_js;
+const { stageName, canRomance, childBlocker } = m_src_sim_social_js;
+const { communityStats, GOALS, MILESTONE_DAYS, NPC_ACTIONS, npcInteract, payOff, defencePower } = m_src_sim_events_js;
+const { place, placementError } = m_src_sim_index_js;
+const { portrait } = m_src_ui_portrait_js;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const ZONES = { forest: ['🌲', 'Forest', [-52, 16]], river: ['🏞️', 'River', [30, 20]], mountain: ['⛰️', 'Mountain', [-4, -52]], settlement: ['🏕️', 'Camp', [-2, 14]] };
+const NEEDS = [['health', '❤️', 'Health'], ['energy', '⚡', 'Energy'], ['food', '🍖', 'Food'], ['hydration', '💧', 'Water'], ['comfort', '🛋️', 'Comfort'], ['happiness', '😊', 'Happiness'], ['hygiene', '🧼', 'Hygiene']];
+
+const bar = (v, label, goal) => `<div class="bar" role="meter" aria-label="${label}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;background:${v > 60 ? '#62b54a' : v > 30 ? '#e2a62f' : '#d8503f'}"></i>${goal ? `<u style="left:${goal}%"></u>` : ''}</div>`;
+
+function taskLabel(s, p) {
+  const t = p.task;
+  if (p.stage === 'baby') return p.attention < 35 ? 'Crying for attention' : 'Resting';
+  if (!t) return 'Idle';
+  if (t.phase === 'return') return p.leading ? 'Leading a goat home' : 'Carrying it home';
+  const name = t.id === 'social' ? `${INTERACTIONS[t.type].label} with ${byId(s, t.targetId)?.name}` : t.label || ACTIVITIES[t.id].label;
+  return (t.phase === 'walk' ? 'Going: ' : '') + name;
+}
+
+class HUD {
+  constructor(root, game) {
+    this.root = root; this.game = game;
+    this.zone = null; this.panel = null; this.placing = null; this.target = null; this.holding = false;
+    this.cache = {};
+    root.innerHTML = ['top', 'env', 'roster', 'side', 'actions', 'popup', 'modal', 'banner', 'toasts'].map(id => `<div id="${id}"></div>`).join('');
+    this.el = Object.fromEntries([...root.children].map(c => [c.id, c]));
+    root.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { this.act(b.dataset.a, b.dataset.v, b); this.draw(); } };
+    this.down = () => { this.holding = true; };
+    this.up = () => { setTimeout(() => { this.holding = false; }, 30); };
+    root.addEventListener('pointerdown', this.down);
+    addEventListener('pointerup', this.up);
+    addEventListener('pointercancel', this.up);
+    this.compact = matchMedia('(max-width: 800px)').matches;
+    this.hideSide = this.compact;
+    this.draw();
+  }
+  get s() { return this.game.state; }
+
+  // Replace a region only when it changed, keeping the player's scroll positions.
+  set(id, html) {
+    if (this.cache[id] === html) return;
+    this.cache[id] = html;
+    const el = this.el[id], scrollers = () => [el, ...el.querySelectorAll('.card, .acts, .tabs')];
+    const at = scrollers().map(e => [e.scrollLeft, e.scrollTop]);
+    el.innerHTML = html;
+    scrollers().forEach((e, i) => { if (at[i]) [e.scrollLeft, e.scrollTop] = at[i]; });
+  }
+
+  toast(text, kind = 'info') {
+    const d = document.createElement('div'); d.className = `toast ${kind}`; d.textContent = text;
+    this.el.toasts.appendChild(d);
+    while (this.el.toasts.children.length > 4) this.el.toasts.firstChild.remove();
+    setTimeout(() => d.remove(), 6000);
+  }
+  say(result) { if (result) this.toast(result, 'warn'); }
+
+  select(id) {
+    this.game.selected = id; this.target = null; this.zone = null; this.hideSide = false;
+  }
+
+  act(a, v) {
+    const s = this.s, g = this.game, p = byId(s, g.selected);
+    switch (a) {
+      case 'select': { const q = byId(s, +v); if (g.selected === q.id) g.view.rig.focus(q.x, q.z, 22); else this.select(q.id); break; }
+      case 'speed': g.speed = +v; break;
+      case 'panel': this.panel = this.panel === v ? null : v; break;
+      case 'close': this.panel = null; this.target = null; this.hideSide = this.compact; break;
+      case 'zone': this.zone = v; break;
+      case 'look': g.view.rig.follow = null; g.view.rig.focus(...ZONES[v][2], 45); break;
+      case 'do': if (p) this.say(T.assign(s, p, v, { byPlayer: true, repeat: g.repeat })); break;
+      case 'gatherAll': if (p) this.say(T.gatherAll(s, p)); break;
+      case 'stop': if (p) { T.endTask(s, p); p.repeat = null; p.auto = false; this.toast(`${p.name} stopped. Turn "Acts on their own" back on when ready.`); } break;
+      case 'auto': p.auto = !p.auto; break;
+      case 'repeat': g.repeat = !g.repeat; if (!g.repeat && p) p.repeat = null; break;
+      case 'replant': p.replant = !p.replant; break;
+      case 'follow': g.view.rig.follow = g.view.rig.follow === p.id ? null : p.id; if (g.view.rig.follow) g.view.rig.goal.dist = 20; break;
+      case 'cine': g.cinematic = !g.cinematic; break;
+      case 'social': { const q = byId(s, this.target); this.say(T.socialise(s, p, q, v)); this.target = null; break; }
+      case 'child': this.say(T.tryForChild(s, p)); this.target = null; break;
+      case 'npc': { const n = s.visitors.find(n => n.id === this.target); if (n) this.say(npcInteract(s, p, n, v)); break; }
+      case 'walkto': { const n = s.visitors.find(n => n.id === this.target); if (n) { T.endTask(s, p); p.repeat = null; p.task = { id: 'relax', phase: 'walk', t: 0, dur: 60, x: n.x + 2, z: n.z, byPlayer: true, label: 'Meeting a traveller' }; } break; }
+      case 'target': this.target = +v; this.panel = null; break;
+      case 'build': {
+        const def = BUILDINGS[v];
+        if (def.upgrade) this.say(place(s, v));
+        else if (placementError(s, v, -20, 14) === 'Not enough materials') this.say('Not enough materials yet');
+        else { this.placing = v; this.panel = null; this.toast(`Tap the ground near camp to place the ${def.label.toLowerCase()}. Esc cancels.`); }
+        break;
+      }
+      case 'cancelPlace': this.placing = null; g.view.showGhost(null); break;
+      case 'builders': { let n = 0; for (const q of living(s)) if (q.stage !== 'baby' && q.energy > 20 && !T.assign(s, q, 'build', { byPlayer: true })) n++; this.say(n ? null : 'Nobody is able to build right now'); break; }
+      case 'defendAll': for (const q of living(s)) if (q.stage === 'adult') T.assign(s, q, 'defend', { byPlayer: true }); break;
+      case 'payoff': this.say(payOff(s)); break;
+      case 'fightAll': for (const q of living(s)) if (q.stage === 'adult' && q.energy > 10) T.assign(s, q, 'fightFire', { byPlayer: true }); break;
+      case 'douse': { const q = p && p.stage !== 'baby' ? p : living(s).find(q => q.stage !== 'baby'); if (q) this.say(T.assign(s, q, 'douse', { byPlayer: true })); break; }
+      case 'indoor': { const h = s.buildings.find(b => b.id === +v); h.indoorFire = !h.indoorFire; if (h.indoorFire) this.toast('⚠️ No chimney: smoke will poison anyone sleeping inside.', 'bad'); break; }
+      case 'branch': s.branch = v; this.toast(`${BRANCHES[v].label} chosen. Its building is now in the Build panel.`, 'good'); break;
+      case 'save': g.save(true); break;
+      case 'load': g.load(); break;
+      case 'new': this.panel = 'confirmNew'; break;
+      case 'newYes': g.newGame(); break;
+      case 'side': this.hideSide = !this.hideSide; break;
+    }
+  }
+
+  // pointer interaction with the 3D world
+  worldClick(hit) {
+    const s = this.s, g = this.game;
+    if (this.placing) {
+      if (!hit?.point) return;
+      const why = place(s, this.placing, hit.point.x, hit.point.z);
+      if (why) return this.say(why);
+      this.placing = null; g.view.showGhost(null);
+      this.toast('Site marked. Press "Send everyone to build" in the Build panel, or assign Construct.', 'good');
+    } else if (hit?.personId !== undefined) {
+      const sel = byId(s, g.selected), id = hit.personId;
+      if (sel && id !== sel.id && sel.stage !== 'baby') { this.target = id; this.panel = null; }
+      else if (s.people.some(q => q.id === id)) this.select(id);
+    } else if (hit?.buildingId !== undefined) { this.panel = 'build'; this.target = null; }
+    else this.target = null;
+    this.draw();
+  }
+  worldHover(hit) {
+    if (!this.placing || !hit?.point) return;
+    const why = placementError(this.s, this.placing, hit.point.x, hit.point.z);
+    this.game.view.showGhost(this.placing, hit.point, !why);
+  }
+
+  draw() {
+    const s = this.s, g = this.game, p = byId(s, g.selected);
+    const day = Math.floor(s.time / DAY) + 1, h = Math.floor((s.time % DAY) / 60), m = Math.floor(s.time % 60 / 10) * 10;
+    const c = communityStats(s);
+    this.set('top', `
+      <div class="clock"><b>Day ${day}</b> ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${s.env.rain ? '🌧️' : isNight(s) ? '🌙' : '☀️'} <span>${s.env.season || 'Spring'} ${Math.round(s.env.temp)}°</span></div>
+      <div class="speeds">${SPEEDS.map((v, i) => `<button data-a="speed" data-v="${v}" class="${g.speed === v ? 'on' : ''}" title="Key ${i}">${['⏸', '▶', '▶▶', '▶▶▶'][i]}</button>`).join('')}</div>
+      <div class="res">${Object.entries(RES).filter(([k]) => ['wood', 'stone', 'straw', 'cleanWater', 'water', 'seeds'].includes(k) || s.res[k] > 0).map(([k, [icon, label]]) => `<span title="${label}">${icon} ${Math.floor(s.res[k])}</span>`).join('')}</div>
+      <div class="menu">${[['build', '🔨', 'Build'], ['community', '👥', 'People'], ['inventory', '🎒', 'Stores'], ['log', '📜', 'Log'], ['help', '❓', 'Help']].map(([k, i, l]) => `<button data-a="panel" data-v="${k}" class="${this.panel === k ? 'on' : ''}">${i}<small>${l}</small></button>`).join('')}</div>`);
+
+    const env = [['🌲 Forest', s.env.forest], ['🏞️ River', s.env.river], ['🌱 Soil', s.env.soil]];
+    this.set('env', `${env.map(([l, v]) => `<div title="${l}: ${Math.round(v)}%"><span>${l}</span>${bar(v, l)}<b>${Math.round(v)}</b></div>`).join('')}
+      <div title="Keep health, food and happiness above their targets for ${MILESTONE_DAYS} days"><span>${s.milestone.reached ? '🏡 Village' : '🏕️ Progress'}</span>${bar(s.milestone.reached ? s.satisfaction : s.milestone.progress / (DAY * MILESTONE_DAYS) * 100, 'progress')}<b>${s.milestone.reached ? Math.round(s.satisfaction) : Math.round(s.milestone.progress / (DAY * MILESTONE_DAYS) * 100)}</b></div>`);
+
+    this.set('roster', [...living(s)].map(q => `
+      <button class="who ${q.id === g.selected ? 'on' : ''}" data-a="select" data-v="${q.id}" title="${esc(q.name)}: ${esc(taskLabel(s, q))}">
+        <img src="${portrait(q, 56)}" alt=""><span><b>${esc(q.name)}</b><small>${esc(taskLabel(s, q))}</small>
+        <em>${['health', 'energy', 'food', 'hydration'].map(k => bar(q[k], k)).join('')}</em></span></button>`).join(''));
+
+    this.set('side', p && !p.dead && !this.hideSide ? this.sidePanel(p) : '');
+    this.set('actions', p && !p.dead ? this.actions(p) : '');
+    this.set('popup', p && this.target !== null ? this.popup(p) : '');
+    this.set('modal', this.modal(c));
+    this.set('banner', this.banner());
+
+    for (const a of s.alerts.splice(0)) this.toast(a.text, a.kind);
+  }
+
+  sidePanel(p) {
+    const s = this.s, g = this.game, problems = complaints(s, p);
+    const rels = living(s).filter(q => q !== p).map(q => ({ q, r: rel(s, p.id, q.id) })).sort((a, b) => b.r.friend - a.r.friend);
+    return `<div class="card">
+      <header><img src="${portrait(p, 96)}" alt=""><div><h2>${esc(p.name)}</h2><small>${p.stage} · ${p.gender}${p.clothes ? ' · wool clothes' : ''}</small>
+        <div>${p.traits.map(t => `<span class="tag" title="${TRAITS[t].hint}">${TRAITS[t].label}</span>`).join('')}</div></div><button class="x" data-a="close" aria-label="Close">✕</button></header>
+      <p class="doing">${esc(taskLabel(s, p))}${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</p>
+      ${NEEDS.map(([k, i, l]) => `<div class="need"><span>${i} ${l}</span>${bar(p[k], l)}<b>${Math.round(p[k])}</b></div>`).join('')}
+      ${problems.length ? `<ul class="why">${problems.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+      <div class="toggles">
+        <button data-a="auto" class="${p.auto ? 'on' : ''}">🧠 Acts on their own</button>
+        <button data-a="follow" class="${g.view.rig.follow === p.id ? 'on' : ''}">🎥 Follow</button>
+        <button data-a="cine" class="${g.cinematic ? 'on' : ''}">🎬 Close-ups</button>
+        <button data-a="replant" class="${p.replant ? 'on' : ''}" title="Uses 1 seed and extra energy after each tree">🌱 Replant after felling</button>
+      </div>
+      <p class="attrline">${Object.entries(ATTRS).map(([k, l]) => `${l} ${p.attrs[k]}`).join(' · ')}</p>
+      <h3>Relationships</h3>
+      ${rels.length ? rels.map(({ q, r }) => `<button class="relrow" data-a="target" data-v="${q.id}"><img src="${portrait(q, 56)}" alt=""><span><b>${esc(q.name)}</b><small>${r.family ? `Family (${r.family}) · ` : ''}${stageName(r)}</small>
+        <em>🤝 ${bar(Math.max(0, r.friend), 'friendship')}</em>${r.romance > 0 ? `<em>❤️ <div class="bar"><i style="width:${r.romance}%;background:#e2608a"></i></div></em>` : ''}</span></button>`).join('') : '<p class="hint">Nobody else yet. Travellers may pass by.</p>'}
+    </div>`;
+  }
+
+  actions(p) {
+    const s = this.s, g = this.game;
+    if (p.stage === 'baby') return `<div class="dock"><p class="hint">${esc(p.name)} is a baby. Select someone else and choose Camp → Care for baby.</p></div>`;
+    const here = zoneAt(p.x, p.z), zone = this.zone || (ZONES[here] ? here : 'settlement');
+    const ids = Object.keys(ACTIVITIES).filter(k => ACTIVITIES[k].zone === zone);
+    // emergencies and fire control are offered wherever you are
+    return `<div class="dock">
+      <div class="tabs">${Object.entries(ZONES).map(([k, [i, l]]) => `<button data-a="zone" data-v="${k}" class="${zone === k ? 'on' : ''}">${i} ${l}${here === k ? ' •' : ''}</button>`).join('')}
+        <button data-a="look" data-v="${zone}" title="Move camera there">👁</button>
+        <button data-a="repeat" class="${g.repeat ? 'on' : ''}" title="Keep repeating gathering jobs">🔁</button>
+        <button data-a="stop" title="Stop current task">✋</button>
+        <button data-a="side" title="Show or hide character details">👤</button></div>
+      <div class="acts">${ids.map(k => {
+        const a = ACTIVITIES[k], why = T.blocker(s, p, k);
+        return `<button data-a="do" data-v="${k}" class="${why ? 'off' : ''} ${p.task?.id === k ? 'on' : ''}" title="${why || `${a.dur} min · energy ${a.energy}`}"><i>${a.icon}</i><span>${a.label}</span><small>${why ? why : `${a.dur >= 60 ? +(a.dur / 60).toFixed(1) + 'h' : a.dur + 'm'}${a.energy > 0 ? ` · ⚡${a.energy}` : ''}`}</small></button>`;
+      }).join('')}
+      ${zone === 'settlement' ? '<button data-a="gatherAll"><i>📣</i><span>Call everyone to the fire</span><small>Builds friendships</small></button>' : ''}</div></div>`;
+  }
+
+  popup(p) {
+    const s = this.s;
+    const npc = s.visitors.find(n => n.id === this.target);
+    const head = (q, sub) => `<header><img src="${portrait(q, 56)}" alt=""><div><b>${esc(q.name)}</b><small>${sub}</small></div><button class="x" data-a="close" aria-label="Close">✕</button></header>`;
+    if (npc) return `<div class="card">${head(npc, `Traveller · attitude ${Math.round(npc.attitude)}`)}
+      <button data-a="walkto">🚶 Walk ${esc(p.name)} to them</button>
+      ${Object.entries(NPC_ACTIONS).map(([k, l]) => `<button data-a="npc" data-v="${k}">${l}</button>`).join('')}</div>`;
+    const q = byId(s, this.target);
+    if (!q || q.dead || q === p) return '';
+    const r = rel(s, p.id, q.id), why = canRomance(s, p, q), child = r.partner ? childBlocker(s, p, q) : null;
+    return `<div class="card">${head(q, `${stageName(r)} with ${esc(p.name)}`)}
+      ${Object.entries(INTERACTIONS).filter(([, it]) => !it.romantic || !why).map(([k, it]) => `<button data-a="social" data-v="${k}">${it.icon} ${it.label}</button>`).join('')}
+      ${why && p.stage === 'adult' && q.stage === 'adult' ? `<p class="hint">Romance: ${why}</p>` : ''}
+      ${r.partner ? `<button data-a="child" class="${child ? 'off' : ''}">👶 Have a child</button>${child ? `<p class="hint">${child}</p>` : ''}` : ''}
+      <button data-a="select" data-v="${q.id}">👤 Control ${esc(q.name)}</button></div>`;
+  }
+
+  banner() {
+    const s = this.s, out = [];
+    if (s.raid) {
+      const d = defencePower(s), mins = Math.max(0, Math.round(s.raid.arrive - s.time));
+      out.push(`<div class="alert">⚔️ Raiders in ${mins} min · strength ${s.raid.strength} · your defence ${d.power}<button data-a="defendAll">🛡️ All adults defend</button><button data-a="payoff">🍲 Give ${Math.ceil(s.raid.strength * 2)} food</button></div>`);
+    }
+    const fire = s.trees.filter(t => t.burn).length;
+    if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
+    if (built(s, 'campfire').some(f => f.lit) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
+    if (this.placing) out.push(`<div class="alert soft">Placing: ${BUILDINGS[this.placing].label}<button data-a="cancelPlace">Cancel</button></div>`);
+    return out.join('');
+  }
+
+  modal(c) {
+    const s = this.s;
+    const wrap = (title, body, closable = true) => `<div class="card modal"><header><h2>${title}</h2>${closable ? '<button class="x" data-a="close" aria-label="Close">✕</button>' : ''}</header>${body}</div>`;
+    if (!living(s).length) return wrap('The camp has fallen silent', '<p>Nobody survived.</p><button data-a="load">Load last save</button><button class="primary" data-a="newYes">Start again</button>', false);
+    if (s.justReached) return wrap('🎉 A new level of development', `<p>Health, food and happiness held for ${MILESTONE_DAYS} days. Your camp is now a <b>village</b>. Satisfaction matters from now on: the higher it is, the more people will want to join.</p><p>Choose what to invest in first:</p>${Object.entries(BRANCHES).map(([k, b]) => `<button class="choice" data-a="branch" data-v="${k}"><b>${b.icon} ${b.label}</b><small>${b.desc}</small></button>`).join('')}`, false);
+    switch (this.panel) {
+      case 'build': return wrap('Construction', `
+        <button data-a="builders">👷 Send everyone to build</button>
+        ${s.buildings.filter(b => !b.done).map(b => `<div class="need"><span>${BUILDINGS[b.type].label}</span>${bar(b.progress * 100, 'construction')}<b>${Math.round(b.progress * 100)}%</b></div>`).join('')}
+        ${built(s, 'hut').filter(h => s.buildings.some(f => f.type === 'fireplace' && f.hutId === h.id && f.done) && !s.buildings.some(f => f.type === 'chimney' && f.hutId === h.id && f.done)).map(h => `<button data-a="indoor" data-v="${h.id}">${h.indoorFire ? 'Put out indoor fire' : '⚠️ Light indoor fire (no chimney)'}</button>`).join('')}
+        ${Object.entries(BUILDINGS).filter(([, d]) => !d.branch || d.branch === s.branch).map(([k, d]) => {
+          const n = s.buildings.filter(b => b.type === k).length;
+          return `<button class="choice" data-a="build" data-v="${k}"><b>${d.icon} ${d.label}${n ? ` (${n})` : ''}</b><small>${d.desc}</small><small>${Object.entries(d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}">${RES[r][0]} ${Math.floor(s.res[r])}/${v}</span>`).join(' ')}</small></button>`;
+        }).join('')}`);
+      case 'community': return wrap('Community', `
+        <p><b>${c.pop}</b> people · ${c.beds} beds · ${s.stats.born} born · ${s.stats.planted} trees planted, ${s.stats.felled} felled · satisfaction ${Math.round(s.satisfaction)}</p>
+        <h3>${s.milestone.reached ? `Village${s.branch ? ': ' + BRANCHES[s.branch].label : ''}` : 'Goals to become a village'}</h3>
+        ${[['health', 'Health'], ['food', 'Food and nutrition'], ['happiness', 'Happiness']].map(([k, l]) => `<div class="need"><span>${l}</span>${bar(c[k], l, GOALS[k])}<b>${Math.round(c[k])}/${GOALS[k]}</b></div>`).join('')}
+        ${!s.milestone.reached ? `<p class="hint">Also needs a bed for everyone. Hold all of it for ${MILESTONE_DAYS} days.</p>` : !s.branch ? Object.entries(BRANCHES).map(([k, b]) => `<button data-a="branch" data-v="${k}">${b.icon} ${b.label}</button>`).join('') : ''}
+        <h3>Relationships and family</h3>
+        <table>${living(s).flatMap((a, i, all) => all.slice(i + 1).map(b => { const r = rel(s, a.id, b.id); return `<tr><td>${esc(a.name)} – ${esc(b.name)}</td><td>${r.family ? r.family === 'sibling' ? 'Siblings' : 'Parent and child' : stageName(r)}</td><td>🤝${Math.round(r.friend)}</td><td>${r.romance ? '❤️' + Math.round(r.romance) : ''}</td></tr>`; })).join('')}</table>`);
+      case 'inventory': return wrap('Stores', `<table>${Object.entries(RES).map(([k, [i, l]]) => `<tr><td>${i} ${l}</td><td>${Math.floor(s.res[k])}</td></tr>`).join('')}<tr><td>🐐 Goats in pens</td><td>${s.goats.length}</td></tr></table><p class="hint">Fresh food spoils over days. A drying rack halves that.</p>`);
+      case 'log': return wrap('What happened', `<div class="log">${[...s.log].reverse().map(e => `<p class="${e.kind}"><small>Day ${Math.floor(e.t / DAY) + 1}, ${String(Math.floor(e.t % DAY / 60)).padStart(2, '0')}h</small> ${esc(e.text)}</p>`).join('') || '<p>Nothing yet.</p>'}</div>`);
+      case 'help': return wrap('How to play', `
+        <p><b>Camera:</b> drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist.</p>
+        <p><b>People:</b> tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.</p>
+        <p><b>First days:</b> collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.</p>
+        <p><b>Watch out:</b> untreated water and raw meat make people ill. Felling trees hurts the river and soil, so plant seeds. Put out campfires.</p>
+        <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button></p>`);
+      case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
+      default: return '';
+    }
+  }
+
+  dispose() { removeEventListener('pointerup', this.up); removeEventListener('pointercancel', this.up); this.root.removeEventListener('pointerdown', this.down); this.root.onclick = null; this.root.innerHTML = ''; }
+}
+
+return { taskLabel, HUD };
+})();
+
+// ---- src/ui/creator.js
+const m_src_ui_creator_js = (() => {
+const { TRAITS, OPPOSITES, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, ATTRS, NAMES } = m_src_data_js;
+const { randomCharacterDef, pick } = m_src_sim_state_js;
+const { portrait } = m_src_ui_portrait_js;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const POINTS = 13;
+
+function showCreator(root, { onStart, onContinue }) {
+  const people = [];
+  const add = () => { people.push(randomCharacterDef(Math.random, people.map(p => p.name))); };
+  add(); add(); add();
+  let cur = 0;
+
+  const swatches = (field, list, value) => list.map(c => `<button class="swatch ${c === value ? 'on' : ''}" style="background:${c}" data-set="${field}" data-v="${c}" aria-label="${field} ${c}"></button>`).join('');
+  const chips = (field, list, value) => list.map(([v, label]) => `<button class="chip ${v === value ? 'on' : ''}" data-set="${field}" data-v="${v}">${label}</button>`).join('');
+
+  function draw() {
+    const p = people[cur], e = ETHNICITIES[p.ethnicity];
+    const used = Object.values(p.attrs).reduce((a, b) => a + b, 0);
+    root.innerHTML = `
+    <div class="creator"><div class="creator-card">
+      <header><h1>🌿 Wildroots</h1><p>A few people, untouched land, and everything still to build. Choose one to five survivors.</p></header>
+      <nav class="slots">
+        ${people.map((q, i) => `<button class="slot ${i === cur ? 'on' : ''}" data-slot="${i}"><img src="${portrait(q)}" alt=""><span>${esc(q.name)}</span></button>`).join('')}
+        ${people.length < 5 ? '<button class="slot add" data-act="add">＋<span>Add</span></button>' : ''}
+      </nav>
+      <div class="creator-body">
+        <aside><img class="big" src="${portrait(p, 220)}" alt="Portrait of ${esc(p.name)}">
+          <button data-act="random">🎲 Randomise person</button>
+          ${people.length > 1 ? '<button data-act="remove">Remove</button>' : ''}</aside>
+        <form autocomplete="off">
+          <label>Name <input id="name" maxlength="16" value="${esc(p.name)}"></label>
+          <label>Gender <span>${chips('gender', [['female', 'Female'], ['male', 'Male']], p.gender)}</span></label>
+          <label>Ethnicity <span><select id="ethnicity">${Object.entries(ETHNICITIES).map(([k, v]) => `<option value="${k}" ${k === p.ethnicity ? 'selected' : ''}>${v.label}</option>`).join('')}</select> <button type="button" data-act="ethnicity">🎲 Random</button></span></label>
+          <label>Skin <span>${swatches('skin', e.skins, p.skin)}</span></label>
+          <label>Hair colour <span>${swatches('hair', HAIR_COLORS.includes(p.hair) ? HAIR_COLORS : [p.hair, ...HAIR_COLORS], p.hair)}</span></label>
+          <label>Hairstyle <span>${chips('hairStyle', HAIR_STYLES.map(h => [h, h]), p.hairStyle)}</span></label>
+          <label>Face <span>${chips('face', FACES.map(f => [f, f]), p.face)}</span></label>
+          <label>Clothing <span>${swatches('cloth', CLOTH_COLORS, p.cloth)}</span></label>
+          <label>Personality (two) <span>${Object.entries(TRAITS).map(([k, t]) => `<button class="chip ${p.traits.includes(k) ? 'on' : ''}" data-trait="${k}" title="${t.hint}">${t.label}</button>`).join('')}</span></label>
+          <p class="hint">${p.traits.map(t => `<b>${TRAITS[t].label}</b>: ${TRAITS[t].hint}`).join(' · ')}</p>
+          <label>Attributes <em>${POINTS - used} points left</em></label>
+          <div class="attrs">${Object.entries(ATTRS).map(([k, l]) => `<div>${l}<span><button data-attr="${k}" data-d="-1">−</button><b>${'●'.repeat(p.attrs[k])}${'○'.repeat(5 - p.attrs[k])}</b><button data-attr="${k}" data-d="1">+</button></span></div>`).join('')}</div>
+          ${cur > 0 ? `<label>Relation to ${esc(people[0].name)} <span>${chips('relation', [['friend', 'Friend'], ['sibling', 'Sibling'], ['partner', 'Partner']], p.relation)}</span></label>` : ''}
+        </form>
+      </div>
+      <footer>${onContinue ? '<button data-act="continue">Continue saved game</button>' : ''}<button class="primary" data-act="start">Begin with ${people.length} ${people.length > 1 ? 'people' : 'person'} →</button></footer>
+    </div></div>`;
+  }
+
+  root.onclick = ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    ev.preventDefault();
+    const p = people[cur], d = b.dataset;
+    if (d.slot) cur = +d.slot;
+    else if (d.act === 'add') { add(); cur = people.length - 1; }
+    else if (d.act === 'remove') { people.splice(cur, 1); cur = Math.max(0, cur - 1); }
+    else if (d.act === 'random') people[cur] = { ...randomCharacterDef(Math.random, people.map(q => q.name)), relation: p.relation };
+    else if (d.act === 'ethnicity') setEthnicity(pick(Math.random, Object.keys(ETHNICITIES)));
+    else if (d.act === 'start') { root.onclick = root.oninput = root.onchange = null; onStart(people); return; }
+    else if (d.act === 'continue') { root.onclick = root.oninput = root.onchange = null; onContinue(); return; }
+    else if (d.set) {
+      p[d.set] = d.v;
+      if (d.set === 'gender') { p.name = pick(Math.random, NAMES[p.gender]); if (p.gender === 'female' && p.hairStyle === 'bald') p.hairStyle = 'short'; }
+    } else if (d.trait) {
+      if (!p.traits.includes(d.trait)) {
+        const opposite = OPPOSITES.find(o => o.includes(d.trait))?.find(t => t !== d.trait);
+        p.traits = p.traits.filter(t => t !== opposite);
+        p.traits.push(d.trait);
+        if (p.traits.length > 2) p.traits.shift();
+      }
+    } else if (d.attr) {
+      const used = Object.values(p.attrs).reduce((a, c) => a + c, 0), next = p.attrs[d.attr] + +d.d;
+      if (next >= 1 && next <= 5 && (+d.d < 0 || used < POINTS)) p.attrs[d.attr] = next;
+    }
+    draw();
+  };
+  function setEthnicity(k) {
+    const p = people[cur], e = ETHNICITIES[k];
+    p.ethnicity = k; p.skin = pick(Math.random, e.skins); p.hair = pick(Math.random, e.hair);
+  }
+  root.oninput = ev => { if (ev.target.id === 'name') { people[cur].name = ev.target.value.trim() || 'Nameless'; root.querySelectorAll('.slot span')[cur].textContent = people[cur].name; } };
+  root.onchange = ev => { if (ev.target.id === 'ethnicity') { setEthnicity(ev.target.value); draw(); } };
+  draw();
+}
+
+return { showCreator };
+})();
+
+// ---- src/main.js
+const m_src_main_js = (() => {
+const { View } = m_src_render_view_js;
+const { HUD } = m_src_ui_hud_js;
+const { showCreator } = m_src_ui_creator_js;
+const { newState, living, byId } = m_src_sim_state_js;
+const { tick } = m_src_sim_index_js;
+const { REAL_SECONDS_PER_MINUTE } = m_src_data_js;
+const SAVE_KEY = 'wildroots-save-v1';
+const $ = id => document.getElementById(id);
+
+// ---- accounts and cloud saves (Supabase). The publishable key is public by design: row level security limits each player to their own save.
+const SUPABASE_URL = 'https://tkywyckpvovdvsciectv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_jjvpJgNrAsph2iIYK0uT4A_hwoUUasr';
+let db = null, user = null, cloud = null, note = '';
+
+const keyFor = uid => uid ? `${SAVE_KEY}:${uid}` : SAVE_KEY;
+const valid = s => s?.version === 1 ? s : null;
+const local = {
+  get(uid) { try { return valid(JSON.parse(localStorage.getItem(keyFor(uid)))); } catch { return null; } },
+  set(uid, v) { try { localStorage.setItem(keyFor(uid), JSON.stringify(v)); return true; } catch { return false; } },
+};
+const newest = (a, b) => !a ? b : !b ? a : (b.savedAt || 0) > (a.savedAt || 0) ? b : a;
+
+// Newest of the cloud copy and this device's copy. A guest camp is offered to an account that has none yet.
+const savedCamp = () => user ? newest(cloud, local.get(user.id)) || local.get(null) : local.get(null);
+
+async function fetchCloud() {
+  const { data, error } = await db.from('wildroots_saves').select('data').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  return valid(data?.data);
+}
+
+// Uploads run one after another so an older save can never land on top of a newer one.
+let queue = Promise.resolve();
+function upload(uid, snapshot) {
+  const job = queue.then(async () => {
+    if (user?.id !== uid) return false;
+    const { error } = await db.from('wildroots_saves').upsert({ user_id: uid, data: snapshot, updated_at: new Date().toISOString() });
+    if (error) return false;
+    cloud = snapshot;
+    return true;
+  }).catch(() => false);
+  queue = job;
+  return job;
+}
+
+function drawAccount() {
+  const box = $('account');
+  box.hidden = $('menu').hidden;
+  if (box.hidden) return;
+  box.innerHTML = !db ? '<span>Playing as guest (accounts unavailable right now)</span>'
+    : user ? `<span>Signed in as <b></b>. Progress saves to your account.</span><button type="button" data-auth="out">Log out</button><p></p>`
+    : `<input type="email" name="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
+       <input type="password" name="password" placeholder="Password (6+ characters)" autocomplete="current-password" aria-label="Password" minlength="6" required>
+       <button class="primary" value="in">Log in</button><button value="up">Create account</button><p></p>`;
+  if (user) box.querySelector('b').textContent = user.email;
+  const p = box.querySelector('p'); if (p) p.textContent = note;
+  $('menu').style.paddingTop = `${box.offsetHeight}px`;
+}
+
+const say = text => { note = text; const p = $('account').querySelector('p'); if (p) p.textContent = text; $('menu').style.paddingTop = `${$('account').offsetHeight}px`; };
+
+$('account').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.currentTarget, signUp = ev.submitter?.value === 'up';
+  const creds = { email: f.elements.email.value.trim(), password: f.elements.password.value };
+  say(signUp ? 'Creating your account…' : 'Logging in…');
+  try {
+    const { data, error } = signUp
+      ? await db.auth.signUp({ ...creds, options: { emailRedirectTo: location.origin + location.pathname } })
+      : await db.auth.signInWithPassword(creds);
+    if (error) say(error.message);
+    else if (!data.session) say('Check your email to confirm the account, then log in.');
+  } catch { say('Could not reach the server. Check your connection.'); }
+};
+$('account').onclick = async ev => {
+  if (ev.target.dataset.auth !== 'out') return;
+  await queue;
+  await db.auth.signOut({ scope: 'local' });
+};
+
+async function changeUser(next) {
+  if ((next?.id || null) === (user?.id || null)) return;
+  stop();
+  user = next; cloud = null; note = '';
+  if (user) {
+    $('menu').hidden = false; $('menu').innerHTML = '<p class="fatal">Loading your camp…</p>';
+    try { cloud = await fetchCloud(); }
+    catch { note = 'Could not load your cloud save. Showing the copy on this device, if any.'; }
+  }
+  menu();
+}
+
+async function connect() {
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+    // deferred: calling Supabase from inside this callback can deadlock the client
+    db.auth.onAuthStateChange((_event, session) => setTimeout(() => changeUser(session?.user || null), 0));
+  } catch (err) { console.warn(err); db = null; }
+  drawAccount();
+}
+
+let game = null;
+
+function start(state) {
+  stop();
+  $('menu').innerHTML = ''; $('menu').hidden = true; $('account').hidden = true;
+  const g = game = { state, speed: 1, selected: living(state)[0]?.id, repeat: true, cinematic: true, running: true };
+  const uid = user?.id || null;
+  let savedTime = null;
+  g.save = async manual => {
+    // nothing new since the last save: don't overwrite progress made on another device
+    if (!manual && state.time === savedTime) return;
+    savedTime = state.time;
+    state.savedAt = Date.now();
+    const snapshot = JSON.parse(JSON.stringify({ ...state, alerts: [] }));
+    const ok = local.set(uid, snapshot);
+    const online = uid ? await upload(uid, snapshot) : null;
+    if (!manual || game !== g) return;
+    if (online) g.hud.toast('Game saved to your account', 'good');
+    else if (uid) g.hud.toast(ok ? 'Saved on this device only: could not reach your account' : 'Could not save', 'warn');
+    else g.hud.toast(ok ? 'Game saved in this browser' : 'This browser did not allow saving', ok ? 'good' : 'bad');
+  };
+  g.load = async () => {
+    if (uid) { try { cloud = await fetchCloud(); } catch { g.hud.toast('Could not reach your account, using this device', 'warn'); } }
+    const s = savedCamp();
+    if (s) start(structuredClone(s)); else g.hud.toast('No saved game found', 'warn');
+  };
+  g.newGame = () => { stop(); menu(); };
+  try {
+    g.view = new View($('view'), state, e => g.hud.worldClick(g.view.pick(e)), e => { if (g.hud?.placing) g.hud.worldHover(g.view.pick(e)); });
+  } catch (err) {
+    console.error(err);
+    $('menu').hidden = false; $('menu').innerHTML = '<p class="fatal">3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.</p>';
+    return;
+  }
+  g.hud = new HUD($('hud'), g);
+  g.view.rig.focus(-2, 14, 34);
+  g.hud.toast('Start with water and food, then build a campfire and a hut. ❓ has the controls.');
+  let last = performance.now(), ui = 0;
+  const frame = now => {
+    if (!g.running) return;
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    const blocked = state.justReached || !living(state).length;
+    if (g.speed && !blocked) tick(state, dt / REAL_SECONDS_PER_MINUTE * g.speed);
+    if (state.newDay) { state.newDay = false; g.save(false); }
+    if (byId(state, g.selected)?.dead) g.selected = living(state)[0]?.id;
+    g.view.render(dt, now / 1000, g.selected, { cinematic: g.cinematic });
+    if ((ui += dt) > 0.25 && !g.hud.holding) {
+      ui = 0;
+      const had = state.justReached;
+      g.hud.draw();
+      // the milestone window stays until a branch is chosen
+      if (had && state.branch) state.justReached = false;
+    }
+    g.raf = requestAnimationFrame(frame);
+  };
+  g.raf = requestAnimationFrame(frame);
+  g.keys = e => {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if ('0123'.includes(e.key)) g.speed = [0, 1, 3, 8][+e.key];
+    if (e.code === 'Space') { e.preventDefault(); if (g.speed) { g.resume = g.speed; g.speed = 0; } else g.speed = g.resume || 1; }
+    if (e.key === 'Escape') { g.hud.placing = null; g.hud.panel = null; g.hud.target = null; g.view.showGhost(null); }
+  };
+  addEventListener('keydown', g.keys);
+}
+
+function stop() {
+  if (!game) return;
+  game.running = false;
+  cancelAnimationFrame(game.raf);
+  removeEventListener('keydown', game.keys);
+  game.hud?.dispose(); game.view?.dispose();
+  game = null;
+}
+
+function menu() {
+  $('menu').hidden = false;
+  const saved = savedCamp();
+  showCreator($('menu'), { onStart: defs => start(newState(defs)), onContinue: saved ? () => start(structuredClone(saved)) : null });
+  drawAccount();
+}
+
+setInterval(() => game?.save(false), 30000);
+addEventListener('visibilitychange', () => { if (document.hidden) game?.save(false); });
+addEventListener('pagehide', () => game?.save(false));
+window.wildroots = { get game() { return game; } };
+menu();
+connect();
+
+return {  };
+})();
+</script>
+</body>
+</html>
