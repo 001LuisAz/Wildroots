@@ -1823,7 +1823,6 @@ function childBlocker(state, a, b) {
   if (r.romance < 70) return `Romance must reach 70 (now ${Math.round(r.romance)})`;
   if (a.happiness < 60 || b.happiness < 60) return 'Both need happiness of 60+';
   if (a.health < 60 || b.health < 60) return 'Both need health of 60+';
-  if (bedCount(state) <= living(state).length + state.expecting.length) return 'No spare bed: build another hut';
   const food = state.res.meals * 2 + state.res.berries + state.res.fruit + state.res.meat + state.res.fish + state.res.milk;
   if (food < 12) return 'Store more food first';
   if (state.expecting.some(e => e.parents.includes(a.id) || e.parents.includes(b.id))) return 'A child is already on the way';
@@ -2521,7 +2520,6 @@ function npcInteract(s, p, v, action) {
     case 'insult': s.reputation = (s.reputation || 0) - 1; v.leaves = Math.min(v.leaves, s.time + 60); return done(-45, `${p.name} insulted ${v.name}. Their community will remember.`);
     case 'invite': {
       if (v.attitude < 45) { v.met.invite = false; return `${v.name} is not ready (${Math.round(v.attitude)}/45). Greet them and share food.`; }
-      if (bedCount(s) <= living(s).length) { v.met.invite = false; return 'No spare bed: build another hut'; }
       join(s, v, p);
       return null;
     }
@@ -2603,11 +2601,25 @@ function updateRaid(s) {
   if (s.time >= r.arrive) resolveRaid(s);
 }
 
+// Newcomers settle in three times a day. There is no population limit.
+const ARRIVAL_HOURS = [9, 14, 19];
+function newcomer(s) {
+  if (!living(s).length) return;
+  const def = randomCharacterDef(() => rand(s), living(s).map(p => p.name));
+  const spot = navFor(s).nearest(SETTLEMENT.x + 14 + rand(s) * 4, SETTLEMENT.z + 8 + rand(s) * 8);
+  const v = makeCharacter(s, def, spot.x, spot.z);
+  for (const q of living(s)) rel(s, q.id, v.id).friend = 12;
+  s.people.push(v);
+  s.res.berries += 6; s.res.cleanWater += 4; // they bring a little with them
+  log(s, `🏡 ${v.name} joined your community!`, 'good');
+}
+
 // ---------- daily and hourly events ----------
 function hourlyEvents(s) {
   const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
   if (!s.raid && day >= 5 && day - s.lastRaidDay >= 5 && h === 13 && rand(s) < 0.22) startRaid(s);
   if ((h === 9 || h === 15) && day >= 1 && rand(s) < 0.2) spawnVisitor(s);
+  if (ARRIVAL_HOURS.includes(h) && !s.raid) newcomer(s);
   if (h === 12 && day >= 3 && rand(s) < 0.04) {
     const who = living(s).filter(p => p.stage !== 'baby');
     if (who.length) sicken(s, who[Math.floor(rand(s) * who.length)], 'fever', 30, 'a seasonal bug');
