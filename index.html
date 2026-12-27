@@ -2657,14 +2657,40 @@ function taskLabel(s, p) {
   return (t.phase === 'walk' ? 'Going: ' : '') + name;
 }
 
+const parse = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+// Update only what changed, so text that stays the same is never rewritten (and never flickers).
+function patch(live, a, b) {
+  if (a.isEqualNode(b)) return;
+  if (b.attributes) {
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) live.removeAttribute(name);
+    for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) live.setAttribute(name, value);
+  }
+  const shape = n => [...n.childNodes].map(c => c.nodeType === 1 ? c.tagName : c.textContent.trim()).join('|');
+  const kids = [...live.children].filter(c => c.tagName !== 'FONT'); // FONT: added by browser translators
+  const same = shape(a) === shape(b) && kids.map(c => c.tagName).join() === [...a.children].map(c => c.tagName).join();
+  if (same) kids.forEach((k, i) => patch(k, a.children[i], b.children[i]));
+  else live.replaceChildren(...b.cloneNode(true).childNodes);
+}
+
 class HUD {
+  // A new action is shown only once it has lasted a moment, so in-between states don't flash by.
+  label(q) {
+    const text = taskLabel(this.s, q), now = performance.now();
+    const l = this.labels.get(q.id);
+    if (!l) { this.labels.set(q.id, { shown: text, next: text, since: now }); return text; }
+    if (l.next !== text) { l.next = text; l.since = now; }
+    else if (now - l.since >= 600) l.shown = text;
+    return l.shown;
+  }
+
   constructor(root, game) {
+    this.labels = new Map();
     this.root = root; this.game = game;
     this.zone = null; this.panel = null; this.placing = null; this.target = null; this.holding = false;
     this.cache = {};
     root.innerHTML = ['top', 'env', 'roster', 'side', 'actions', 'popup', 'modal', 'banner', 'toasts'].map(id => `<div id="${id}"></div>`).join('');
     this.el = Object.fromEntries([...root.children].map(c => [c.id, c]));
-    root.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { this.act(b.dataset.a, b.dataset.v, b); this.draw(); } };
+    root.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { this.act(b.dataset.a, b.dataset.v, b); this.labels.clear(); this.draw(); } };
     this.down = () => { this.holding = true; };
     this.up = () => { setTimeout(() => { this.holding = false; }, 30); };
     root.addEventListener('pointerdown', this.down);
@@ -2678,11 +2704,12 @@ class HUD {
 
   // Replace a region only when it changed, keeping the player's scroll positions.
   set(id, html) {
-    if (this.cache[id] === html) return;
+    const old = this.cache[id];
+    if (old === html) return;
     this.cache[id] = html;
     const el = this.el[id], scrollers = () => [el, ...el.querySelectorAll('.card, .acts, .tabs')];
     const at = scrollers().map(e => [e.scrollLeft, e.scrollTop]);
-    el.innerHTML = html;
+    patch(el, parse(old || ''), parse(html));
     scrollers().forEach((e, i) => { if (at[i]) [e.scrollLeft, e.scrollTop] = at[i]; });
   }
 
@@ -2781,8 +2808,8 @@ class HUD {
       <div title="Keep health, food and happiness above their targets for ${MILESTONE_DAYS} days"><span>${s.milestone.reached ? '🏡 Village' : '🏕️ Progress'}</span>${bar(s.milestone.reached ? s.satisfaction : s.milestone.progress / (DAY * MILESTONE_DAYS) * 100, 'progress')}<b>${s.milestone.reached ? Math.round(s.satisfaction) : Math.round(s.milestone.progress / (DAY * MILESTONE_DAYS) * 100)}</b></div>`);
 
     this.set('roster', [...living(s)].map(q => `
-      <button class="who ${q.id === g.selected ? 'on' : ''}" data-a="select" data-v="${q.id}" title="${esc(q.name)}: ${esc(taskLabel(s, q))}">
-        <img src="${portrait(q, 56)}" alt=""><span><b>${esc(q.name)}</b><small>${esc(taskLabel(s, q))}</small>
+      <button class="who ${q.id === g.selected ? 'on' : ''}" data-a="select" data-v="${q.id}" title="${esc(q.name)}: ${esc(this.label(q))}">
+        <img src="${portrait(q, 56)}" alt=""><span><b>${esc(q.name)}</b><small>${esc(this.label(q))}</small>
         <em>${['health', 'energy', 'food', 'hydration'].map(k => bar(q[k], k)).join('')}</em></span></button>`).join(''));
 
     this.set('side', p && !p.dead && !this.hideSide ? this.sidePanel(p) : '');
@@ -2800,7 +2827,7 @@ class HUD {
     return `<div class="card">
       <header><img src="${portrait(p, 96)}" alt=""><div><h2>${esc(p.name)}</h2><small>${p.stage} · ${p.gender}${p.clothes ? ' · wool clothes' : ''}</small>
         <div>${p.traits.map(t => `<span class="tag" title="${TRAITS[t].hint}">${TRAITS[t].label}</span>`).join('')}</div></div><button class="x" data-a="close" aria-label="Close">✕</button></header>
-      <p class="doing">${esc(taskLabel(s, p))}${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</p>
+      <p class="doing">${esc(this.label(p))}${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</p>
       ${NEEDS.map(([k, i, l]) => `<div class="need"><span>${i} ${l}</span>${bar(p[k], l)}<b>${Math.round(p[k])}</b></div>`).join('')}
       ${problems.length ? `<ul class="why">${problems.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       <div class="toggles">
