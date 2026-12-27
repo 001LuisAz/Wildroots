@@ -823,7 +823,7 @@ return { Figure };
 const m_src_render_camera_js = (() => {
 
 const { height } = m_src_sim_world_js;
-// Orbit camera: left drag pans, right drag (or Q/E) rotates, wheel zooms. Touch: drag, pinch, twist.
+// Orbit camera: left drag pans, right drag (or Q/E) rotates, wheel zooms. Touch: drag, pinch, twist, two fingers up or down to tilt.
 class CameraRig {
   constructor(camera, dom, onClick, onMove) {
     this.camera = camera;
@@ -1995,6 +1995,28 @@ function targetFor(s, p, t) {
   }
 }
 
+// Room for each person: nobody stops (or sits) where someone else already is.
+const ROOM = 2.3;
+function freeSpot(s, x, z, except, alongBank) {
+  const taken = living(s).filter(o => !except.includes(o) && o.stage !== 'baby' && !(o.task && o.task.id === 'sleep' && o.task.hutId)).flatMap(o => {
+    const t = o.task;
+    if (!t) return [o];
+    if (t.phase === 'walk') return t.spaced ? [t] : [];
+    return [o];
+  });
+  const nav = navFor(s);
+  const angles = alongBank ? [Math.PI / 2, -Math.PI / 2] : [0, 4, 2, 6, 1, 5, 3, 7].map(i => i * Math.PI / 4);
+  for (let ring = 0; ring <= 4; ring++) {
+    for (const a of ring ? angles : [0]) {
+      const c = { x: x + Math.cos(a) * ROOM * ring, z: z + Math.sin(a) * ROOM * ring };
+      const open = nav.nearest(c.x, c.z);
+      if (Math.hypot(open.x - c.x, open.z - c.z) > 0.3 && ring) continue;
+      if (taken.every(o => Math.hypot(o.x - c.x, o.z - c.z) >= ROOM - 0.1)) return c;
+    }
+  }
+  return { x, z };
+}
+
 function endTask(s, p) {
   const t = p.task;
   p.task = null;
@@ -2030,8 +2052,11 @@ function socialise(s, p, q, type) {
   const fire = type === 'couple' && s.buildings.find(b => b.type === 'campfire' && b.done !== false);
   const spot = fire ? { x: fire.x, z: fire.z + 3.5 } : spots[type] ? { x: spots[type][0], z: spots[type][1] } : { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
   p.repeat = null;
-  p.task = { id: 'social', type, targetId: q.id, lead: true, phase: 'walk', t: 0, dur: it.dur, x: spot.x - 0.9, z: spot.z, byPlayer: true };
-  q.task = { id: 'social', type, targetId: p.id, lead: false, phase: 'walk', t: 0, dur: it.dur, x: spot.x + 0.9, z: spot.z, byPlayer: true };
+  // sitting with legs out needs more space between the two
+  const half = ['private', 'alone', 'camping'].includes(type) ? 1.4 : 0.9;
+  const mid = freeSpot(s, spot.x, spot.z, [p, q]);
+  p.task = { id: 'social', type, targetId: q.id, lead: true, phase: 'walk', t: 0, dur: it.dur, x: mid.x - half, z: mid.z, byPlayer: true, spaced: true };
+  q.task = { id: 'social', type, targetId: p.id, lead: false, phase: 'walk', t: 0, dur: it.dur, x: mid.x + half, z: mid.z, byPlayer: true, spaced: true };
   return null;
 }
 
@@ -2238,6 +2263,10 @@ function updateTask(s, p, dt) {
   if (p.leading && t.phase !== 'return') t.phase = 'return';
 
   if (t.phase === 'walk') {
+    if (!t.spaced && !['care', 'treat', 'social'].includes(t.id) && !(t.id === 'sleep' && t.hutId)) {
+      const c = freeSpot(s, t.x, t.z, [p], ['water', 'fish', 'bathe', 'swim'].includes(t.id));
+      t.x = c.x; t.z = c.z; t.spaced = true;
+    }
     if (t.id === 'care' || t.id === 'treat') {
       const q = byId(s, t.targetId);
       if (!q || q.dead) { p.task = null; return; }
@@ -2778,7 +2807,7 @@ A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doen�
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
 Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|Dance together=Dançar juntos|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
-Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
+Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🎵 Music=🎵 Música|🔊 Sounds=🔊 Sons|📁 My own music=📁 A minha música|Game music=Música do jogo|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
 Health=Saúde|Energy=Energia|Food=Comida|Water=Água|Comfort=Conforto|Happiness=Felicidade|Hygiene=Higiene|Food and nutrition=Comida e nutrição
 health=saúde|energy=energia|food=comida|hydration=água|friendship=amizade|construction=construção
@@ -2893,7 +2922,7 @@ people=pessoas|Goats in pens=Cabras no curral
 Fresh food spoils over days. A drying rack halves that.=A comida fresca estraga-se com os dias. Um secador reduz isso para metade.
 What happened=O que aconteceu|Nothing yet.=Ainda nada.
 How to play=Como jogar|Camera:=Câmara:|People:=Pessoas:|First days:=Primeiros dias:|Watch out:=Cuidado:
-drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist.=arraste para mover, botão direito (ou Q/E) para rodar, roda para aproximar, WASD para deslocar. Ecrã tátil: arrastar, juntar e rodar os dedos.
+drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist, two fingers up or down to tilt.=arraste para mover, botão direito (ou Q/E) para rodar, roda para aproximar, WASD para deslocar. Ecrã tátil: arrastar, juntar e rodar os dedos; dois dedos para cima ou para baixo para inclinar.
 tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.=toque numa para a controlar. Com alguém selecionado, toque noutra para conversar, namorar ou trocar. As teclas 0-3 mudam a velocidade e o Espaço faz pausa.
 collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.=recolha água e comida, depois faça uma fogueira (cozinhar e ferver) e a seguir uma cabana. Junte lareira e chaminé antes do frio.
 untreated water and raw meat make people ill. Felling trees hurts the river and soil, so plant seeds. Put out campfires.=água por ferver e carne crua causam doenças. Cortar árvores prejudica o rio e o solo, por isso plante sementes. Apague as fogueiras.
@@ -3220,7 +3249,155 @@ return { portrait };
 })();
 
 // ---- src/ui/hud.js
+const m_src_ui_audio_js = (() => {
+// All sounds are synthesised here; the player can also pick a music file that stays on their device.
+const KEY = 'wildroots-sound';
+const prefs = { music: true, effects: true };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const savePrefs = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
+
+let ctx = null, sfx = null, music = null, noise = null, own = null, nextNote = 0, bar = 0;
+const timers = new Map();
+
+function unlock() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!ctx) {
+    ctx = new AC();
+    sfx = ctx.createGain(); sfx.gain.value = 0.55; sfx.connect(ctx.destination);
+    music = ctx.createGain(); music.gain.value = 0.16; music.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+  if (own && prefs.music && own.paused) own.play().catch(() => {});
+}
+addEventListener('pointerdown', unlock, true);
+addEventListener('keydown', unlock, true);
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { ctx.suspend(); own?.pause(); } else unlock();
+});
+
+function tone(out, at, freq, len, vol, type = 'sine', to = freq, attack = 0.005) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.05);
+}
+function hiss(at, len, vol, type, freq, to = freq) {
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = noise; f.type = type; f.frequency.setValueAtTime(freq, at); f.frequency.exponentialRampToValueAtTime(to, at + len);
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  src.connect(f).connect(g).connect(sfx); src.start(at, Math.random() * 0.5, len + 0.05);
+}
+
+// each entry: seconds between repeats, then the sound
+const SOUNDS = {
+  chop:  [0.9, (t, v) => { hiss(t, 0.09, 0.7 * v, 'lowpass', 1400); tone(sfx, t, 170, 0.14, 0.6 * v, 'triangle', 70); }],
+  stone: [1.0, (t, v) => { hiss(t, 0.05, 0.4 * v, 'highpass', 2500); tone(sfx, t, 1900, 0.18, 0.18 * v, 'square', 1500); }],
+  build: [0.7, (t, v) => { tone(sfx, t, 420, 0.08, 0.35 * v, 'square', 180); hiss(t, 0.04, 0.3 * v, 'bandpass', 1800); }],
+  fish:  [3.0, (t, v) => { hiss(t, 0.35, 0.35 * v, 'bandpass', 700, 2400); tone(sfx, t + 0.02, 520, 0.16, 0.3 * v, 'sine', 140); }],
+  water: [1.6, (t, v) => { hiss(t, 0.45, 0.28 * v, 'bandpass', 900, 1700); tone(sfx, t + 0.15, 380, 0.09, 0.18 * v, 'sine', 800); }],
+  rustle:[1.3, (t, v) => { hiss(t, 0.18, 0.22 * v, 'highpass', 3200); hiss(t + 0.2, 0.14, 0.16 * v, 'highpass', 4200); }],
+  hunt:  [2.2, (t, v) => hiss(t, 0.25, 0.35 * v, 'bandpass', 500, 3000)],
+  fire:  [0.5, (t, v) => { for (let i = 0; i < 3; i++) hiss(t + Math.random() * 0.4, 0.02 + Math.random() * 0.03, (0.15 + Math.random() * 0.25) * v, 'highpass', 1500); }],
+  eat:   [0.8, (t, v) => { hiss(t, 0.07, 0.3 * v, 'bandpass', 1200); hiss(t + 0.22, 0.07, 0.25 * v, 'bandpass', 900); }],
+  drink: [1.1, (t, v) => { tone(sfx, t, 300, 0.1, 0.25 * v, 'sine', 620); tone(sfx, t + 0.2, 280, 0.1, 0.2 * v, 'sine', 560); }],
+  care:  [3.5, (t, v) => { tone(sfx, t, 660, 0.5, 0.14 * v); tone(sfx, t + 0.3, 880, 0.6, 0.12 * v); }],
+  cry:   [2.6, (t, v) => { for (let i = 0; i < 2; i++) tone(sfx, t + i * 0.5, 520, 0.4, 0.14 * v, 'sawtooth', 390, 0.08); }],
+};
+const TASK = { wood: 'chop', stone: 'stone', build: 'build', repair: 'build', craft: 'build', fish: 'fish', water: 'water', bathe: 'water', swim: 'water', douse: 'water', straw: 'rustle', gather: 'rustle', seeds: 'rustle', plant: 'rustle', herbs: 'rustle', hunt: 'hunt', huntGoat: 'hunt', capture: 'rustle', cook: 'fire', boil: 'fire', campfire: 'fire', eat: 'eat', drink: 'drink', care: 'care', treat: 'care' };
+
+// A gentle harp-and-flute tune in D pentatonic, made up as it goes.
+const SCALE = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99, 880];
+const CHORDS = [[146.83, 220, 293.66, 369.99], [123.47, 185, 246.94, 293.66], [98, 146.83, 246.94, 293.66], [110, 164.81, 220, 329.63]];
+let note = 3;
+function compose() {
+  const now = ctx.currentTime;
+  if (nextNote < now) nextNote = now + 0.1;
+  while (nextNote < now + 0.5) {
+    const chord = CHORDS[Math.floor(bar / 2) % CHORDS.length];
+    chord.forEach((f, i) => tone(music, nextNote + i * 0.42, f, 2.2, 0.35, 'triangle', f, 0.01));
+    chord.slice(1).forEach((f, i) => tone(music, nextNote + 1.68 + i * 0.42, f, 1.8, 0.22, 'triangle', f, 0.01));
+    if (bar % 8 >= 2) for (const at of [0, 0.84, 1.68, 2.52]) {
+      if (Math.random() < 0.3) continue;
+      note = Math.max(0, Math.min(SCALE.length - 1, note + Math.floor(Math.random() * 5) - 2));
+      tone(music, nextNote + at, SCALE[note], 1.1, 0.28, 'sine', SCALE[note], 0.12);
+    }
+    nextNote += 3.36; bar++;
+  }
+}
+
+// called every frame by the game loop
+function update(state, listener, selectedId, running) {
+  if (!ctx || ctx.state !== 'running') return;
+  if (prefs.music && !own) compose();
+  if (!prefs.effects || !running) return;
+  const now = ctx.currentTime;
+  let played = 0;
+  for (const p of state.people) {
+    if (p.dead) continue;
+    const t = p.task;
+    let name = p.stage === 'baby' ? (p.attention < 35 ? 'cry' : null) : t && t.phase === 'work' ? TASK[t.id] : null;
+    if (!name || now < (timers.get(p.id) || 0)) continue;
+    // nearer to the middle of the screen is louder; far away is silent
+    const d = Math.hypot(p.x - listener.x, p.z - listener.z);
+    const v = p.id === selectedId ? 1 : Math.max(0, 1 - d / 45);
+    if (v < 0.05 || played > 2) continue;
+    const [every, play] = SOUNDS[name];
+    play(now + 0.02, v); played++;
+    timers.set(p.id, now + every * (0.9 + Math.random() * 0.2));
+  }
+}
+
+// ---- the player's own music file, kept in this browser only ----
+function store(mode, run) {
+  return new Promise((done, fail) => {
+    const open = indexedDB.open('wildroots-audio', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('files');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('files', mode), req = run(tx.objectStore('files'));
+      tx.oncomplete = () => { open.result.close(); done(req?.result); };
+      tx.onerror = tx.onabort = () => { open.result.close(); fail(tx.error); };
+    };
+  });
+}
+function useFile(blob) {
+  if (own) { own.pause(); URL.revokeObjectURL(own.src); own = null; }
+  if (!blob) return;
+  own = new Audio(URL.createObjectURL(blob)); own.loop = true; own.volume = 0.45;
+  if (prefs.music && ctx) own.play().catch(() => {});
+}
+store('readonly', files => files.get('music')).then(blob => blob && !own && useFile(blob)).catch(() => {});
+
+function chooseMusic() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'audio/*';
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    prefs.music = true; savePrefs(); useFile(file);
+    store('readwrite', files => files.put(file, 'music')).catch(() => {});
+  };
+  input.click();
+}
+function defaultMusic() { useFile(null); store('readwrite', files => files.delete('music')).catch(() => {}); }
+function toggle(kind) {
+  prefs[kind] = !prefs[kind]; savePrefs(); unlock();
+  if (kind === 'music') {
+    if (!prefs.music) own?.pause(); else own?.play().catch(() => {});
+    if (music) music.gain.value = prefs.music ? 0.16 : 0;
+  }
+}
+
+return { prefs, update, toggle, chooseMusic, defaultMusic, hasOwnMusic: () => !!own };
+})();
+
 const m_src_ui_hud_js = (() => {
+const audio = m_src_ui_audio_js;
 const { tr, translate, toggleLang, langButton } = m_src_ui_i18n_js;
 const { RES, ACTIVITIES, INTERACTIONS, BUILDINGS, BRANCHES, TRAITS, ATTRS, DAY, SPEEDS } = m_src_data_js;
 const { living, byId, rel, built } = m_src_sim_state_js;
@@ -3356,6 +3533,10 @@ class HUD {
       case 'load': g.load(); break;
       case 'new': this.panel = 'confirmNew'; break;
       case 'logout': g.logOut(); break;
+      case 'music': audio.toggle('music'); break;
+      case 'effects': audio.toggle('effects'); break;
+      case 'mymusic': audio.chooseMusic(); break;
+      case 'tune': audio.defaultMusic(); break;
       case 'newYes': g.newGame(); break;
       case 'side': this.hideSide = !this.hideSide; break;
     }
@@ -3507,10 +3688,12 @@ class HUD {
       case 'inventory': return wrap('Stores', `<table>${Object.entries(RES).map(([k, [i, l]]) => `<tr><td>${i} ${l}</td><td>${Math.floor(s.res[k])}</td></tr>`).join('')}<tr><td>🐐 Goats in pens</td><td>${s.goats.length}</td></tr></table><p class="hint">Fresh food spoils over days. A drying rack halves that.</p>`);
       case 'log': return wrap('What happened', `<div class="log">${[...s.log].reverse().map(e => `<p class="${e.kind}"><small>Day ${Math.floor(e.t / DAY) + 1}, ${String(Math.floor(e.t % DAY / 60)).padStart(2, '0')}h</small> ${esc(e.text)}</p>`).join('') || '<p>Nothing yet.</p>'}</div>`);
       case 'help': return wrap('How to play', `
-        <p><b>Camera:</b> drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist.</p>
+        <p><b>Camera:</b> drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist, two fingers up or down to tilt.</p>
         <p><b>People:</b> tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.</p>
         <p><b>First days:</b> collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.</p>
         <p><b>Watch out:</b> untreated water and raw meat make people ill. Felling trees hurts the river and soil, so plant seeds. Put out campfires.</p>
+        <p><button data-a="music" class="${audio.prefs.music ? 'on' : ''}">🎵 Music</button><button data-a="effects" class="${audio.prefs.effects ? 'on' : ''}">🔊 Sounds</button></p>
+        <p><button data-a="mymusic">📁 My own music</button>${audio.hasOwnMusic() ? ' <button data-a="tune">Game music</button>' : ''}</p>
         <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';
@@ -3818,6 +4001,7 @@ function start(state) {
     if (state.newDay) { state.newDay = false; g.save(false); }
     if (byId(state, g.selected)?.dead) g.selected = living(state)[0]?.id;
     g.view.render(dt, now / 1000, g.selected, { cinematic: g.cinematic });
+    m_src_ui_audio_js.update(state, g.view.rig.target, g.selected, !!g.speed && !blocked);
     g.bubbles.update(state, g.view, now, !g.speed || !!blocked);
     if ((ui += dt) > 0.25 && !g.hud.holding) {
       ui = 0;
