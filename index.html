@@ -1955,7 +1955,7 @@ const BUILDINGS = {
   pen:      { label: 'Goat pen', icon: '🐐', cost: { wood: 14, stone: 2 }, work: 240, radius: 6, capacity: 5, desc: 'Fenced enclosure for up to 5 captured goats.' },
   garden:   { label: 'Garden plot', icon: '🥕', cost: { wood: 4, seeds: 8 }, work: 200, radius: 4, desc: 'Daily harvest. Yield follows soil fertility.' },
   rack:     { label: 'Drying rack', icon: '🪢', cost: { wood: 8, straw: 3 }, work: 120, radius: 3, max: 1, desc: 'Food spoils half as fast.' },
-  palisade: { label: 'Watch post', icon: '🛡️', cost: { wood: 24, stone: 14 }, work: 480, radius: 3, max: 2, desc: 'Strong bonus when defending against raiders.' },
+  palisade: { label: 'Watch post', icon: '🛡️', cost: { wood: 24, stone: 14 }, work: 480, radius: 3, max: 2, desc: 'Strong bonus when defending against wild animals.' },
   well:     { label: 'Well', icon: '⛲', cost: { stone: 30, wood: 12 }, work: 600, radius: 3, max: 2, branch: 'urban', desc: 'Urban development: clean water every day.' },
   field:    { label: 'Farm field', icon: '🚜', cost: { wood: 20, seeds: 24, stone: 6 }, work: 600, radius: 7, branch: 'agriculture', desc: 'Agriculture: large daily harvest.' },
   clinic:   { label: "Healer's house", icon: '⚕️', cost: { wood: 30, stone: 20, straw: 12, herbs: 6 }, work: 700, radius: 5, max: 1, branch: 'healthcare', desc: 'Healthcare: faster healing and less illness.' },
@@ -3552,7 +3552,7 @@ function join(s, v, host) {
 }
 
 // ---------- raiders ----------
-function startRaid(s, kind = 'raiders') {
+function startRaid(s, kind = 'wolves') {
   const pop = living(s).length;
   const strength = kind === 'wolves' ? 2.5 + rand(s) * 2.5 + pop * 0.25 : kind === 'bear' ? 3.5 + rand(s) * 2.5 + pop * 0.2
     : 3 + rand(s) * 3 + pop * 0.35 + Math.max(0, -(s.reputation || 0)) * 1.5;
@@ -3628,6 +3628,8 @@ function payOff(s) {
 function updateRaid(s) {
   const r = s.raid;
   if (!r) return;
+  // only animals attack: drop any band of raiders still in an older save
+  if (r.kind !== 'wolves' && r.kind !== 'bear') { s.raid = null; return; }
   const k = clamp((s.time - r.start) / (r.arrive - r.start), 0, 1);
   r.x = r.sx + (STORE_SPOT.x + 9 - r.sx) * k;
   r.z = r.sz + (STORE_SPOT.z + 9 - r.sz) * k;
@@ -3637,7 +3639,6 @@ function updateRaid(s) {
 // ---------- daily and hourly events ----------
 function hourlyEvents(s) {
   const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
-  if (!s.raid && day >= 1 && day - s.lastRaidDay >= 2 && h === 13 && rand(s) < 0.5) startRaid(s);
   if (!s.raid && day >= 1 && day - (s.lastBeastDay ?? -9) >= 2 && h === 19 && rand(s) < 0.5) startRaid(s, rand(s) < 0.6 ? 'wolves' : 'bear');
   // one traveller a day, at a random daytime hour; they only join if invited
   if (s.visitDay !== day) { s.visitDay = day; const from = Math.max(8, h); s.visitHour = from + Math.floor(rand(s) * Math.max(1, 21 - from)); }
@@ -3830,7 +3831,7 @@ Vents smoke so the fireplace is safe to use.=Deixa sair o fumo, para usar a lare
 Fenced enclosure for up to 5 captured goats.=Cercado para até 5 cabras capturadas.
 Daily harvest. Yield follows soil fertility.=Colheita diária. Depende da fertilidade do solo.
 Food spoils half as fast.=A comida estraga-se com metade da rapidez.
-Strong bonus when defending against raiders.=Grande ajuda na defesa contra saqueadores.
+Strong bonus when defending against wild animals.=Grande ajuda na defesa contra animais selvagens.
 Urban development: clean water every day.=Desenvolvimento urbano: água limpa todos os dias.
 Agriculture: large daily harvest.=Agricultura: grande colheita diária.
 Healthcare: faster healing and less illness.=Saúde: cura mais rápida e menos doenças.
