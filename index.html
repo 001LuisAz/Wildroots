@@ -2605,7 +2605,9 @@ function updateRaid(s) {
 function hourlyEvents(s) {
   const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
   if (!s.raid && day >= 5 && day - s.lastRaidDay >= 5 && h === 13 && rand(s) < 0.22) startRaid(s);
-  if (h === 10) spawnVisitor(s); // one traveller a day; they only join if invited
+  // one traveller a day, at a random daytime hour; they only join if invited
+  if (s.visitDay !== day) { s.visitDay = day; const from = Math.max(8, h); s.visitHour = from + Math.floor(rand(s) * Math.max(1, 21 - from)); }
+  if (h === s.visitHour) spawnVisitor(s);
   if (h === 12 && day >= 3 && rand(s) < 0.04) {
     const who = living(s).filter(p => p.stage !== 'baby');
     if (who.length) sicken(s, who[Math.floor(rand(s) * who.length)], 'fever', 30, 'a seasonal bug');
