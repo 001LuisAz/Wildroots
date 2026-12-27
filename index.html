@@ -76,7 +76,6 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #campad [data-cam=up], #campad [data-cam=down] { grid-column: 1 / -1; justify-self: center; } #campad.open .toggle { background: var(--accent); }
 .alert.arrival { background: var(--accent); border: 2px solid #fff; color: #2b2008; font-size: 14px; padding: 10px 14px; box-shadow: 0 0 18px #ffd66b; animation: arrive 1.1s ease-in-out infinite; }
 .alert.arrival button { color: var(--ink); }
-.alert.arrival.seen { animation: none; box-shadow: none; font-size: 13px; padding: 6px 10px; }
 @keyframes arrive { 50% { transform: scale(1.06); box-shadow: 0 0 32px #ffd66b; } }
 #toasts { right: 6px; bottom: 190px; width: 270px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; z-index: 6 !important; }
 .toast { background: var(--panel); border-left: 4px solid var(--soft); border-radius: 8px; padding: 6px 10px; animation: in .25s; }
@@ -4072,7 +4071,6 @@ const patterns = [
   [/^(.+) put out the campfire$/, m => `${m[1]} apagou a fogueira`],
   [/^(.+) is finished!$/, m => `Construção concluída: ${tr(m[1])}!`],
   [/^Goats gave (\d+) wool and (\d+) milk$/, m => `As cabras deram ${m[1]} de lã e ${m[2]} de leite`],
-  [/^👋 Visiting: (.+)$/, m => `👋 De visita: ${m[1]}`],
   [/^(?:👋 )?A traveller has arrived: (.+)$/, m => `👋 Chegou um viajante: ${m[1]}`],
   [/^(.+), a traveller from another community, was seen near the (\w+)$/, m => `${m[1]}, viajante de outra comunidade, apareceu perto de: ${tr(cap(m[2] === 'settlement' ? 'camp' : m[2]))}`],
   [/^(.+) moved on$/, m => `${m[1]} seguiu viagem`],
@@ -4861,7 +4859,7 @@ class HUD {
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
     if (built(s, 'campfire').some(f => f.lit) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
-    for (const v of s.visitors) out.push(`<div class="alert arrival${v.noticed ? ' seen' : ''}"><b>${v.noticed ? '👋 Visiting' : '👋 A traveller has arrived'}: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`);
+    for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`);
     if (this.placing) out.push(`<div class="alert soft">Placing: ${BUILDINGS[this.placing].label}<button data-a="cancelPlace">Cancel</button></div>`);
     return out.join('');
   }
