@@ -103,6 +103,7 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 .bubble { position: absolute; transform: translate(-50%, calc(-100% - 8px)); width: max-content; max-width: 170px; padding: 5px 9px; background: #fffdf5; color: #2b2416; border-radius: 12px; font-size: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); animation: pop .2s ease-out; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: #fffdf5; }
 @keyframes pop { from { opacity: 0; scale: .7; } }
+body.stargazing #hud > div:not(#top):not(#banner):not(#modal) { opacity: 0; pointer-events: none; }
 .fatal { margin: 20% auto; max-width: 420px; text-align: center; }
 @media (max-width: 800px) {
   #hud #top { justify-content: space-between; gap: 4px 6px; }
@@ -1127,6 +1128,7 @@ return { pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState,
 
 // ---- src/render/view.js
 const m_src_render_view_js = (() => {
+const { makeRng } = m_src_sim_world_js;
 const { navFor } = m_src_sim_nav_js;
 
 const { makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal } = m_src_render_scenery_js;
@@ -1358,14 +1360,62 @@ class View {
     });
   }
 
+  makeStars() {
+    const rng = makeRng(2024), layers = [];
+    for (const [count, size] of [[2200, 1.6], [220, 3.2]]) {
+      const pos = [];
+      for (let i = 0; i < count; i++) {
+        // spread from just above the horizon to overhead, denser low down where the camera looks
+        const az = rng() * Math.PI * 2, el = 0.03 + rng() ** 1.4 * 1.45, r = 280;
+        pos.push(Math.cos(el) * Math.cos(az) * r, Math.sin(el) * r, Math.cos(el) * Math.sin(az) * r);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff6dc', size: size * Math.min(2, devicePixelRatio || 1), sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+      stars.frustumCulled = false; this.scene.add(stars); layers.push(stars);
+    }
+    return layers;
+  }
+
+  // While the selected person watches the stars, the camera drops behind the couple and looks up.
+  stargaze(dt, selectedId, enabled) {
+    const p = byId(this.state, selectedId), t = p && !p.dead && p.task;
+    const q = t && t.id === 'social' && t.type === 'stars' && t.phase === 'work' && byId(this.state, t.targetId);
+    const key = enabled && q ? [p.id, q.id].sort().join(':') : null;
+    if (key !== this.gazeKey) {
+      this.gazeKey = key; this.gazeSkipped = false;
+      if (key) { this.gazeAt = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }; this.gazeStart = performance.now(); }
+    }
+    if (key && this.rig.userMoved > this.gazeStart) this.gazeSkipped = true; // moving or zooming leaves the view
+    const on = !!key && !this.gazeSkipped;
+    this.gaze = (this.gaze || 0) + ((on ? 1 : 0) - (this.gaze || 0)) * (1 - Math.exp(-dt * 2.5));
+    document.body.classList.toggle('stargazing', on);
+    if (this.gaze < 0.002) return;
+    const { x, z } = this.gazeAt, y = height(x, z);
+    const normal = this.camera.quaternion.clone();
+    const from = new THREE.Vector3(x, Math.max(y + 3, height(x, z - 13) + 2), z - 13);
+    this.camera.position.lerp(from, this.gaze);
+    const aim = new THREE.Object3D(); // a camera looks down its -z axis
+    const m = new THREE.Matrix4().lookAt(from, new THREE.Vector3(x, y + 8, z + 10), aim.up);
+    this.camera.quaternion.copy(normal).slerp(new THREE.Quaternion().setFromRotationMatrix(m), this.gaze);
+    if (on) this.ring.visible = this.marker.visible = false;
+  }
+
   sky() {
     const s = this.state, h = (s.time % DAY) / 60;
-    const day = Math.max(0, Math.min(1, Math.min((h - 4.5) / 2.5, (21.5 - h) / 2.5)));
-    const dusk = Math.max(0, 1 - Math.abs(h - 19.5) / 2, 1 - Math.abs(h - 6.2) / 1.6);
+    const gaze = this.gaze || 0; // stargazing brings on a clear night sky
+    const day = Math.max(0, Math.min(1, Math.min((h - 4.5) / 2.5, (21.5 - h) / 2.5))) * (1 - gaze);
+    const dusk = Math.max(0, 1 - Math.abs(h - 19.5) / 2, 1 - Math.abs(h - 6.2) / 1.6) * (1 - gaze);
     const c = new THREE.Color('#101a36').lerp(new THREE.Color('#9fd0ee'), day).lerp(new THREE.Color('#e8976a'), dusk * 0.55);
     if (s.env.rain) c.lerp(new THREE.Color('#6d7885'), 0.6 * day);
     if (s.trees.some(t => t.burn)) c.lerp(new THREE.Color('#a9613c'), 0.35);
     this.scene.background.copy(c); this.scene.fog.color.copy(c);
+    this.stars ||= this.makeStars();
+    const night = Math.max(gaze, Math.min(1, (1 - day) * 1.3 - 0.15)) * (s.env.rain ? 0.15 : 1);
+    this.stars.forEach((layer, i) => {
+      layer.position.copy(this.camera.position);
+      layer.material.opacity = Math.max(0, night) * (i ? 0.8 + Math.sin(performance.now() / 400) * 0.2 : 0.9);
+    });
     this.hemi.intensity = 0.45 + day * 0.9;
     this.sun.intensity = 0.25 + day * (s.env.rain ? 0.9 : 1.9);
     this.sun.color.set('#8fa8ff').lerp(new THREE.Color('#fff0d4'), day).lerp(new THREE.Color('#ff9d55'), dusk * 0.6);
@@ -1421,6 +1471,7 @@ class View {
     if (f) this.rig.focus(f.x, f.z);
     this.cinematic(selectedId, opts.cinematic);
     this.rig.update(dt);
+    this.stargaze(dt, selectedId, opts.cinematic);
     this.sky();
     this.renderer.render(this.scene, this.camera);
   }
@@ -2198,7 +2249,7 @@ function updateTask(s, p, dt) {
   if (t.id === 'social') {
     const q = byId(s, t.targetId);
     if (!q || q.dead || !q.task || q.task.id !== 'social' || q.task.targetId !== p.id) { p.task = null; return; }
-    p.face_dir = Math.atan2(q.x - p.x, q.z - p.z);
+    p.face_dir = t.type === 'stars' ? 0 : Math.atan2(q.x - p.x, q.z - p.z);
     if (q.task.phase !== 'work' || !t.lead) return;
     t.t += dt; q.task.t = t.t;
     if (t.t >= t.dur) { finishInteraction(s, p, q, t.type); p.task = q.task = null; }
@@ -3752,7 +3803,7 @@ function stop() {
   game.running = false;
   cancelAnimationFrame(game.raf);
   removeEventListener('keydown', game.keys);
-  game.hud?.dispose(); game.view?.dispose(); game.bubbles?.dispose();
+  game.hud?.dispose(); game.view?.dispose(); game.bubbles?.dispose(); document.body.classList.remove('stargazing');
   game = null;
 }
 
