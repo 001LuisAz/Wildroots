@@ -540,8 +540,32 @@ function makeStore(scene) {
   return res => { for (const k in piles) piles[k].forEach((m, i) => { m.visible = i < Math.ceil(res[k] / 3); }); };
 }
 
+function makePredator(g, type) {
+  const bear = type === 'bear', body = bear ? '#5b3b26' : '#8a8d93', dark = bear ? '#3f281a' : '#5f6268', muzzle = bear ? '#b08a62' : '#d9d9d9';
+  addBall(g, body, 0, 0.78, 0, bear ? 0.95 : 0.55, bear ? 0.85 : 0.55, bear ? 1.55 : 1.25);
+  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => { const l = group(g, x * (bear ? 0.3 : 0.18), 0.6, z * (bear ? 0.48 : 0.4)); addCyl(l, dark, 0, -0.3, 0, bear ? 0.3 : 0.14, 0.6); return l; });
+  const head = group(g, 0, bear ? 1.15 : 1.08, bear ? 0.82 : 0.66);
+  addBall(head, body, 0, 0, 0, bear ? 0.62 : 0.4);
+  addBall(head, muzzle, 0, -0.07, bear ? 0.3 : 0.24, bear ? 0.3 : 0.18, bear ? 0.22 : 0.15, bear ? 0.26 : 0.34);
+  addBall(head, '#15110f', 0, -0.03, bear ? 0.44 : 0.41, 0.09);
+  for (const x of [-1, 1]) {
+    addBall(head, bear ? '#15110f' : '#f2c230', x * (bear ? 0.14 : 0.1), 0.08, bear ? 0.27 : 0.18, 0.07);
+    if (bear) addBall(head, dark, x * 0.23, 0.27, 0, 0.2, 0.2, 0.1); else addCone(head, dark, x * 0.12, 0.24, -0.02, 0.14, 0.26);
+  }
+  if (bear) addBall(g, body, 0, 0.9, -0.8, 0.2); else addCyl(g, dark, 0, 0.75, -0.74, 0.16, 0.6).rotation.x = 0.9;
+  g.scale.setScalar(bear ? 1.6 : 1.15);
+  return {
+    g,
+    set(x, z, dir, moving, time) {
+      g.position.set(x, height(x, z) + (moving ? 0 : Math.abs(Math.sin(time * 7 + x)) * 0.25), z); g.rotation.y = dir;
+      legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(time * 9 + (i % 3 ? Math.PI : 0)) * 0.5 : 0; });
+    },
+  };
+}
+
 function makeAnimal(scene, type) {
   const g = group(scene), goat = type === 'goat';
+  if (type === 'wolf' || type === 'bear') return makePredator(g, type);
   const body = goat ? '#e8e2d4' : type === 'deer' ? '#a5713f' : '#5a4636';
   addBox(g, body, 0, 0.75, 0, 0.55, 0.55, 1.1);
   const legs = [[-0.18, 0.38], [0.18, 0.38], [-0.18, -0.38], [0.18, -0.38]].map(([x, z]) => { const l = group(g, x, 0.55, z); addCyl(l, '#6b5a48', 0, -0.28, 0, 0.13, 0.56); return l; });
@@ -1377,7 +1401,15 @@ class View {
     }
     for (const [id, f] of this.figures) if (!seen.has(id) && f.kind !== 'raider') { this.scene.remove(f.root); this.figures.delete(id); }
 
-    const raid = s.raid;
+    const attack = s.raid, kind = attack && attack.kind !== 'raiders' ? attack.kind : null;
+    this.beasts ||= [];
+    while (this.beasts.length && (!kind || this.beasts.length > attack.count || this.beasts[0].kind !== kind)) this.scene.remove(this.beasts.pop().g);
+    while (kind && this.beasts.length < attack.count) this.beasts.push(Object.assign(makeAnimal(this.scene, kind === 'bear' ? 'bear' : 'wolf'), { kind }));
+    this.beasts.forEach((a, i) => {
+      const spot = navFor(s).nearest(attack.x + (i % 3) * 2.4, attack.z + Math.floor(i / 3) * 2.4);
+      a.set(spot.x, spot.z, Math.atan2(SETTLEMENT.x - spot.x, SETTLEMENT.z - spot.z), s.time < attack.arrive - 15, time);
+    });
+    const raid = kind ? null : attack;
     while (this.raiders.length > (raid ? raid.count : 0)) this.scene.remove(this.raiders.pop().f.root);
     while (raid && this.raiders.length < raid.count) {
       const i = this.raiders.length;
@@ -2670,12 +2702,17 @@ function join(s, v, host) {
 }
 
 // ---------- raiders ----------
-function startRaid(s) {
-  const strength = 3 + rand(s) * 3 + living(s).length * 0.35 + Math.max(0, -(s.reputation || 0)) * 1.5;
+function startRaid(s, kind = 'raiders') {
+  const pop = living(s).length;
+  const strength = kind === 'wolves' ? 2.5 + rand(s) * 2.5 + pop * 0.25 : kind === 'bear' ? 3.5 + rand(s) * 2.5 + pop * 0.2
+    : 3 + rand(s) * 3 + pop * 0.35 + Math.max(0, -(s.reputation || 0)) * 1.5;
   const side = rand(s) < 0.5 ? [-95, 70] : [10, 98];
-  s.raid = { strength: +strength.toFixed(1), x: side[0], z: side[1], sx: side[0], sz: side[1], start: s.time, arrive: s.time + 200, count: 2 + Math.floor(strength / 3) };
-  s.lastRaidDay = Math.floor(s.time / DAY);
-  log(s, `⚔️ Hostile hunters spotted! Strength ${s.raid.strength}. They arrive in about 3 hours. Send adults to defend, or offer food.`, 'bad');
+  const count = kind === 'bear' ? 1 : kind === 'wolves' ? 3 + Math.floor(rand(s) * 3) : 2 + Math.floor(strength / 3);
+  s.raid = { kind, strength: +strength.toFixed(1), x: side[0], z: side[1], sx: side[0], sz: side[1], start: s.time, arrive: s.time + (kind === 'raiders' ? 200 : 150), count };
+  if (kind === 'raiders') s.lastRaidDay = Math.floor(s.time / DAY); else s.lastBeastDay = Math.floor(s.time / DAY);
+  log(s, kind === 'wolves' ? `🐺 A pack of wolves is closing in! Strength ${s.raid.strength}. Send adults to defend; a lit campfire helps.`
+    : kind === 'bear' ? `🐻 A bear is heading for the camp! Strength ${s.raid.strength}. Send adults to defend; a lit campfire helps.`
+    : `⚔️ Hostile hunters spotted! Strength ${s.raid.strength}. They arrive in about 3 hours. Send adults to defend, or offer food.`, 'bad');
 }
 
 function defencePower(s) {
@@ -2689,22 +2726,33 @@ function defencePower(s) {
     power += v * (0.4 + p.health / 170);
   }
   if (fighters.length) power += built(s, 'palisade').length * 2.5;
+  if (fighters.length && s.raid && s.raid.kind && s.raid.kind !== 'raiders' && built(s, 'campfire').some(f => f.lit)) power += 2.5;
   return { power: +power.toFixed(1), fighters, usedStones, usedArrows };
 }
 
 function resolveRaid(s) {
-  const r = s.raid, d = defencePower(s);
+  const r = s.raid, d = defencePower(s), beast = r.kind === 'wolves' || r.kind === 'bear';
   s.res.stone -= d.usedStones; s.res.arrows -= d.usedArrows;
   s.stats.raids++;
   const win = d.power >= r.strength;
   const hurt = d.fighters.length ? d.fighters : living(s).filter(p => p.stage === 'adult');
   if (hurt.length && rand(s) < (win ? 0.35 : 0.8)) {
     const v = hurt[Math.floor(rand(s) * hurt.length)];
-    v.health = clamp(v.health - (win ? 10 : 28));
+    v.health = clamp(v.health - (win ? 10 : r.kind === 'bear' ? 34 : 28));
     log(s, `${v.name} was injured in the clash`, 'bad');
-    if (v.health <= 0) die(s, v, 'wounds from the raid');
+    if (v.health <= 0) die(s, v, beast ? 'wounds from the attack' : 'wounds from the raid');
   }
-  if (win) {
+  if (beast && win) {
+    log(s, r.kind === 'bear' ? `🐻 The bear was driven off! Your defence ${d.power} beat its strength ${r.strength}.` : `🐺 The wolves were driven off! Your defence ${d.power} beat their strength ${r.strength}.`, 'good');
+    for (const p of living(s)) p.happiness = clamp(p.happiness + 5);
+  } else if (beast) {
+    let eaten = 0;
+    for (const k of r.kind === 'bear' ? ['meals', 'meat', 'fish', 'fruit', 'berries', 'milk'] : ['meat', 'fish']) { const n = Math.ceil(s.res[k] * (r.kind === 'bear' ? 0.4 : 0.6)); s.res[k] -= n; eaten += n; }
+    const goat = r.kind === 'wolves' && s.goats.length ? s.goats.pop() : null;
+    for (const p of living(s)) p.happiness = clamp(p.happiness - 10);
+    log(s, r.kind === 'bear' ? `🐻 The bear ate ${eaten} food. More defenders, bows, a watch post or a lit campfire would help.`
+      : `🐺 The wolves ate ${eaten} food${goat ? ' and took a goat' : ''}. More defenders, bows, a watch post or a lit campfire would help.`, 'bad');
+  } else if (win) {
     log(s, `🛡️ Raiders driven off! Your defence ${d.power} beat their strength ${r.strength}.`, 'good');
     for (const p of living(s)) p.happiness = clamp(p.happiness + 5);
   } else {
@@ -2722,7 +2770,7 @@ function payOff(s) {
   if (foodCount(s) < need) return `They demand ${need} food`;
   let left = need;
   for (const k of ['meat', 'fish', 'berries', 'fruit', 'milk', 'meals']) { const n = Math.min(left, s.res[k]); s.res[k] -= n; left -= n; }
-  log(s, `You gave the strangers ${need} food and they left peacefully`, 'warn');
+  log(s, s.raid.kind && s.raid.kind !== 'raiders' ? `You threw ${need} food and the animals left` : `You gave the strangers ${need} food and they left peacefully`, 'warn');
   s.raid = null;
   return null;
 }
@@ -2739,7 +2787,8 @@ function updateRaid(s) {
 // ---------- daily and hourly events ----------
 function hourlyEvents(s) {
   const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
-  if (!s.raid && day >= 5 && day - s.lastRaidDay >= 5 && h === 13 && rand(s) < 0.22) startRaid(s);
+  if (!s.raid && day >= 1 && day - s.lastRaidDay >= 2 && h === 13 && rand(s) < 0.5) startRaid(s);
+  if (!s.raid && day >= 1 && day - (s.lastBeastDay ?? -9) >= 2 && h === 19 && rand(s) < 0.5) startRaid(s, rand(s) < 0.6 ? 'wolves' : 'bear');
   // one traveller a day, at a random daytime hour; they only join if invited
   if (s.visitDay !== day) { s.visitDay = day; const from = Math.max(8, h); s.visitHour = from + Math.floor(rand(s) * Math.max(1, 21 - from)); }
   if (h === s.visitHour) spawnVisitor(s);
@@ -3113,7 +3162,16 @@ const patterns = [
   [/^Walk (.+) to them$/, m => `Levar ${m[1]} até lá`],
   [/^Control (.+)$/, m => `Controlar ${m[1]}`],
   [/^(.+) is a baby\. Select someone else and choose Camp → Care for baby\.$/, m => `${m[1]} é um bebé. Selecione outra pessoa e escolha Acampamento → Cuidar do bebé.`],
-  [/^Raiders in (\d+) min$/, m => `Saqueadores daqui a ${m[1]} min`],
+  [/^(?:⚔️ )?Raiders in (\d+) min$/, m => `⚔️ Saqueadores daqui a ${m[1]} min`],
+  [/^(?:🐺 )?Wolves in (\d+) min$/, m => `🐺 Lobos daqui a ${m[1]} min`],
+  [/^(?:🐻 )?Bear in (\d+) min$/, m => `🐻 Urso daqui a ${m[1]} min`],
+  [/^(?:🐺 )?A pack of wolves is closing in! Strength ([\d.]+)\. .*$/, m => `🐺 Uma alcateia aproxima-se! Força ${m[1]}. Mande adultos defender; uma fogueira acesa ajuda.`],
+  [/^(?:🐻 )?A bear is heading for the camp! Strength ([\d.]+)\. .*$/, m => `🐻 Um urso vem em direção ao acampamento! Força ${m[1]}. Mande adultos defender; uma fogueira acesa ajuda.`],
+  [/^(?:🐻 )?The bear was driven off! Your defence ([\d.]+) beat its strength ([\d.]+)\.$/, m => `🐻 O urso fugiu! A sua defesa (${m[1]}) venceu a força dele (${m[2]}).`],
+  [/^(?:🐺 )?The wolves were driven off! Your defence ([\d.]+) beat their strength ([\d.]+)\.$/, m => `🐺 Os lobos fugiram! A sua defesa (${m[1]}) venceu a força deles (${m[2]}).`],
+  [/^(?:🐻 )?The bear ate (\d+) food\. .*$/, m => `🐻 O urso comeu ${m[1]} de comida. Mais defensores, arcos, um posto de vigia ou uma fogueira acesa ajudariam.`],
+  [/^(?:🐺 )?The wolves ate (\d+) food( and took a goat)?\. .*$/, m => `🐺 Os lobos comeram ${m[1]} de comida${m[2] ? ' e levaram uma cabra' : ''}. Mais defensores, arcos, um posto de vigia ou uma fogueira acesa ajudariam.`],
+  [/^You threw (\d+) food and the animals left$/, m => `Atirou ${m[1]} de comida e os animais foram-se embora`],
   [/^strength ([\d.]+)$/, m => `força ${m[1]}`], [/^your defence ([\d.]+)$/, m => `a sua defesa ${m[1]}`],
   [/^Give (\d+) food$/, m => `Dar ${m[1]} de comida`],
   [/^(\d+) trees? burning$/, m => `Árvores a arder: ${m[1]}`],
@@ -3503,6 +3561,16 @@ function compose() {
 function update(state, listener, selectedId, running) {
   if (!ctx || ctx.state !== 'running') return;
   if (prefs.music && !own) compose();
+  const raid = state.raid, id = raid ? 'raid' + raid.start : null;
+  if (id && !greeted.has(id)) {
+    greeted.add(id);
+    const at = ctx.currentTime + 0.05;
+    if (prefs.effects) {
+      if (raid.kind === 'wolves') for (let i = 0; i < 2; i++) tone(sfx, at + i * 0.9, 320, 1.3, 0.35, 'sine', 620, 0.35);
+      else if (raid.kind === 'bear') for (let i = 0; i < 3; i++) tone(sfx, at + i * 0.45, 130, 0.5, 0.5, 'sawtooth', 65, 0.08);
+      else for (let i = 0; i < 3; i++) tone(sfx, at + i * 0.4, 196, 0.35, 0.3, 'square', 196, 0.03);
+    }
+  }
   for (const v of state.visitors) {
     if (v.noticed || greeted.has(v.id)) continue;
     greeted.add(v.id);
@@ -3880,7 +3948,8 @@ class HUD {
     const s = this.s, out = [];
     if (s.raid) {
       const d = defencePower(s), mins = Math.max(0, Math.round(s.raid.arrive - s.time));
-      out.push(`<div class="alert">⚔️ Raiders in ${mins} min · strength ${s.raid.strength} · your defence ${d.power}<button data-a="defendAll">🛡️ All adults defend</button><button data-a="payoff">🍲 Give ${Math.ceil(s.raid.strength * 2)} food</button></div>`);
+      const foe = s.raid.kind === 'wolves' ? '🐺 Wolves' : s.raid.kind === 'bear' ? '🐻 Bear' : '⚔️ Raiders';
+      out.push(`<div class="alert">${foe} in ${mins} min · strength ${s.raid.strength} · your defence ${d.power}<button data-a="defendAll">🛡️ All adults defend</button><button data-a="payoff">🍲 Give ${Math.ceil(s.raid.strength * 2)} food</button></div>`);
     }
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
