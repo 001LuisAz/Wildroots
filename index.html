@@ -4285,7 +4285,7 @@ addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); } else unlock();
+  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); theme?.pause(); } else unlock();
 });
 
 function tone(out, at, freq, len, vol, type = 'sine', to = freq, attack = 0.005) {
@@ -4353,10 +4353,23 @@ function compose() {
   }
 }
 
+// Game music: "The Pilgrimage" by Viktor Kraus, CC BY 3.0. The made-up tune only plays if the file cannot.
+let theme = null, themeFailed = false;
+function gameMusic() {
+  const wanted = prefs.music && !own;
+  if (!wanted) { theme?.pause(); return; }
+  if (themeFailed) return compose();
+  if (!theme) {
+    theme = new Audio('music/the-pilgrimage.mp3'); theme.loop = true; theme.volume = .35;
+    theme.onerror = () => { themeFailed = true; };
+  }
+  if (theme.paused && !theme.pending) { theme.pending = true; theme.play().catch(() => {}).finally(() => { theme.pending = false; }); }
+}
+
 // called every frame by the game loop
 function update(state, listener, selectedId, running) {
   if (!ctx || ctx.state !== 'running') return;
-  if (prefs.music && !own) compose();
+  gameMusic();
   daytime(state);
   const raid = state.raid, id = raid ? 'raid' + raid.start : null;
   if (id && !greeted.has(id)) {
@@ -4436,7 +4449,7 @@ function pick(done) {
   input.click();
 }
 function chooseMusic() {
-  pick(file => { prefs.music = true; savePrefs(); useFile(file); store('readwrite', files => files.put(file, 'music')).catch(() => {}); });
+  pick(file => { prefs.music = true; savePrefs(); theme?.pause(); useFile(file); store('readwrite', files => files.put(file, 'music')).catch(() => {}); });
 }
 function chooseNature() {
   pick(file => { prefs.effects = true; savePrefs(); useNature(file); store('readwrite', files => files.put(file, 'nature')).catch(() => {}); });
@@ -4447,7 +4460,7 @@ function toggle(kind) {
   prefs[kind] = !prefs[kind]; savePrefs(); unlock();
   if (kind === 'effects' && !prefs.effects) amb?.pause();
   if (kind === 'music') {
-    if (!prefs.music) own?.pause(); else own?.play().catch(() => {});
+    if (!prefs.music) { own?.pause(); theme?.pause(); } else own?.play().catch(() => {});
     if (music) music.gain.value = prefs.music ? 0.16 : 0;
   }
 }
@@ -4827,6 +4840,7 @@ class HUD {
         <p><button data-a="music" class="${audio.prefs.music ? 'on' : ''}">🎵 Music</button><button data-a="effects" class="${audio.prefs.effects ? 'on' : ''}">🔊 Sounds</button></p>
         <p><button data-a="mymusic">📁 My own music</button>${audio.hasOwnMusic() ? ' <button data-a="tune">Game music</button>' : ''}</p>
         <p><button data-a="mynature">🌿 My nature sounds (daytime)</button>${audio.hasNature() ? ' <button data-a="nonature">Remove nature sounds</button>' : ''}</p>
+        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></p>
         <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';

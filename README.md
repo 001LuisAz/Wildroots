@@ -3,3 +3,7 @@
 A 3D survival life simulator that runs in the browser (Three.js).
 
 Play as a guest (progress stays in your browser), or create an account to save progress online and continue on any device.
+
+## Credits / Créditos
+
+- Music: "The Pilgrimage", composed and performed by [Viktor Kraus](https://opengameart.org/content/the-pilgrimage-0), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Unchanged.
