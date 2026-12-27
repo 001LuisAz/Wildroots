@@ -1933,7 +1933,10 @@ function gatherAll(s, p) {
 }
 
 const paths = new WeakMap();
+const EDGE = 105;
+const onMap = v => Math.max(-EDGE, Math.min(EDGE, v));
 function move(s, p, x, z, dt) {
+  x = onMap(x); z = onMap(z);
   const urgent = p.task && (p.task.id === 'fightFire' || p.task.id === 'defend');
   const speed = (p.stage === 'child' ? 1.5 : 1.9) * (urgent ? 1.6 : 1) * (p.energy < 10 ? 0.65 : 1);
   p.running = urgent;
@@ -2126,7 +2129,11 @@ function updateTask(s, p, dt) {
   if (p.leading && t.phase !== 'return') t.phase = 'return';
 
   if (t.phase === 'walk') {
-    if (t.id === 'care' || t.id === 'treat') { const q = byId(s, t.targetId); if (q) { t.x = q.x + 0.9; t.z = q.z; } }
+    if (t.id === 'care' || t.id === 'treat') {
+      const q = byId(s, t.targetId);
+      if (!q || q.dead) { p.task = null; return; }
+      t.x = q === p ? p.x : q.x + 0.9; t.z = q.z;
+    }
     if (move(s, p, t.x, t.z, dt)) {
       t.phase = 'work';
       if (t.id === 'campfire') {
@@ -2536,6 +2543,7 @@ function updateHuts(s, dt) {
   }
 }
 
+const onMap = v => Math.max(-105, Math.min(105, v));
 function step(s, dt) {
   const hourBefore = Math.floor(s.time / 60), dayBefore = Math.floor((s.time - 360) / DAY);
   s.time += dt;
@@ -2544,6 +2552,7 @@ function step(s, dt) {
     autonomy(s, p);
     updateTask(s, p, dt);
     updateNeeds(s, p, dt);
+    p.x = onMap(p.x); p.z = onMap(p.z); // also rescues anyone in an old save who already wandered off
     if (!p.task || p.task.phase === 'work' && p.task.id !== 'swim') Object.assign(p, navFor(s).nearest(p.x, p.z));
     if (p.dead) endTask(s, p);
   }
