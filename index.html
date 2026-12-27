@@ -99,6 +99,10 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #account p:empty { display: none; }
 #update { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); z-index: 12; display: flex; gap: 10px; align-items: center; width: max-content; max-width: calc(100% - 24px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; }
 #update[hidden] { display: none; }
+#bubbles { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.bubble { position: absolute; transform: translate(-50%, calc(-100% - 8px)); width: max-content; max-width: 170px; padding: 5px 9px; background: #fffdf5; color: #2b2416; border-radius: 12px; font-size: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); animation: pop .2s ease-out; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: #fffdf5; }
+@keyframes pop { from { opacity: 0; scale: .7; } }
 .fatal { margin: 20% auto; max-width: 420px; text-align: center; }
 @media (max-width: 800px) {
   #hud #top { justify-content: space-between; gap: 4px 6px; }
@@ -2963,7 +2967,131 @@ function translate(root) {
   return root;
 }
 
-return { tr, translate, toggleLang, langButton };
+return { tr, translate, toggleLang, langButton, isPortuguese: () => lang === 'pt' };
+})();
+
+// ---- src/ui/bubbles.js
+// Little speech bubbles: what people say depends on what they are doing and how they feel.
+const m_src_ui_bubbles_js = (() => {
+const { isPortuguese } = m_src_ui_i18n_js;
+// Each line is "Portuguese|English"
+const SAY = {
+  wood: ['Esta árvore é rija!|This tree is tough!', 'Mais lenha para nós.|More wood for us.'],
+  gather: ['Que bagas tão boas!|Such nice berries!', 'Uma para o cesto, outra para mim.|One for the basket, one for me.'],
+  straw: ['Esta palha está ótima.|Lovely straw.', 'Atchim! Tanto pó...|Achoo! So dusty...'],
+  seeds: ['Cada semente conta.|Every seed counts.'],
+  plant: ['Cresce bem, pequenina.|Grow well, little one.'],
+  hunt: ['Chiu... ouvi qualquer coisa.|Shh... I heard something.', 'Desta vez não escapa.|Not getting away this time.'],
+  explore: ['O que haverá ali?|What is over there?', 'Nunca tinha vindo aqui.|Never been here before.'],
+  water: ['Este balde pesa!|This bucket is heavy!', 'Água fresquinha.|Fresh water.'],
+  fish: ['Vá lá, peixinho...|Come on, little fish...', 'Paciência, paciência.|Patience, patience.'],
+  swim: ['A água está ótima!|The water is great!'],
+  bathe: ['Que bem que sabe!|That feels good!'],
+  stone: ['Pedras, pedras, pedras...|Rocks, rocks, rocks...', 'As minhas costas!|My poor back!'],
+  herbs: ['Esta deve curar.|This one should help.'],
+  huntGoat: ['Anda cá, cabrinha.|Here, goaty.'],
+  capture: ['Calma, não te faço mal.|Easy, I will not hurt you.'],
+  sleep: ['Zzz...|Zzz...'],
+  eat: ['Hum, que bom!|Mmm, so good!', 'Já tinha fome.|I needed that.'],
+  drink: ['Ahh, que alívio.|Ahh, much better.'],
+  build: ['Vai ficar bonito!|This will look great!', 'Segura aí!|Hold that!'],
+  cook: ['Cheira tão bem!|Smells so good!'],
+  boil: ['Água segura para todos.|Safe water for everyone.'],
+  relax: ['Que paz...|So peaceful...'],
+  campfire: ['Que quentinho.|So warm.', 'Boa noite para conversar.|A good night for talking.'],
+  dance: ['Olhem para mim!|Look at me!'],
+  stories: ['Era uma vez...|Once upon a time...'],
+  douse: ['Fogo apagado!|Fire is out!'],
+  fightFire: ['Depressa, mais água!|Quick, more water!'],
+  clothes: ['Ponto a ponto.|Stitch by stitch.'],
+  bow: ['Este arco vai ser forte.|A strong bow, this one.'],
+  arrows: ['Bem afiadas.|Nice and sharp.'],
+  care: ['Pronto, pronto...|There, there...'],
+  treat: ['Vais ficar bem.|You will be fine.'],
+  tend: ['Tomem lá a palha, meninas.|Here is your straw, girls.'],
+  defend: ['Daqui não passam!|You shall not pass!'],
+  chat: ['Então, novidades?|So, any news?', 'Nem vais acreditar!|You will never believe it!'],
+  argue: ['Não foi isso que eu disse!|That is not what I said!'],
+  love: ['Gosto de estar contigo.|I like being with you.', 'Olha que céu lindo.|Look at that sky.'],
+  carry: ['Já vou a caminho!|On my way!'],
+  walk: ['Vamos lá!|Off I go!', 'Já lá vou.|Be right there.'],
+  idle: ['Que faço agora?|What now?', 'Lindo dia.|Nice day.'],
+  sick: ['Não me sinto bem...|I feel unwell...'],
+  thirsty: ['Que sede!|So thirsty!'],
+  hungry: ['A barriga está a dar horas...|My tummy is rumbling...'],
+  tired: ['Que sono...|So sleepy...'],
+  cold: ['Brr, que frio!|Brr, it is cold!'],
+  dirty: ['Preciso de um banho.|I need a bath.'],
+  lonely: ['Sinto falta de companhia.|I miss some company.'],
+  bored: ['Que tédio...|So bored...'],
+  happy: ['Que dia tão bom!|What a good day!'],
+  baby: ['Buááá!|Waaah!'],
+};
+
+function topic(state, p) {
+  const t = p.task;
+  if (p.stage === 'baby') return p.attention < 35 ? 'baby' : null;
+  if (t?.id === 'sleep' && t.phase === 'work') return 'sleep';
+  const feelings = [
+    p.illness && 'sick', p.hydration < 35 && 'thirsty', p.food < 35 && 'hungry', p.energy < 25 && 'tired',
+    state.env.temp < 12 && !p.clothes && 'cold', p.hygiene < 25 && 'dirty', p.social < 25 && 'lonely', p.fun < 25 && 'bored',
+  ].filter(Boolean);
+  if (feelings.length && Math.random() < 0.4) return feelings[Math.floor(Math.random() * feelings.length)];
+  if (!t) return p.happiness > 80 ? 'happy' : 'idle';
+  if (t.phase === 'return') return 'carry';
+  if (t.phase === 'walk') return 'walk';
+  if (t.id === 'social') return t.type === 'chat' || t.type === 'argue' ? t.type : 'love';
+  return t.id;
+}
+
+const SHOWN = 3200, MAX = 3;
+
+class Bubbles {
+  constructor() {
+    this.layer = document.createElement('div');
+    this.layer.id = 'bubbles';
+    this.layer.setAttribute('translate', 'no');
+    this.people = new Map();
+    this.point = new THREE.Vector3();
+    document.body.appendChild(this.layer);
+  }
+
+  update(state, view, now, paused) {
+    const alive = new Set();
+    let showing = [...this.people.values()].filter(b => b.el).length;
+    for (const p of state.people) {
+      if (p.dead) continue;
+      alive.add(p.id);
+      let b = this.people.get(p.id);
+      if (!b) { b = { next: now + 1500 + Math.random() * 7000, el: null, until: 0 }; this.people.set(p.id, b); }
+      if (b.el && now > b.until) { b.el.remove(); b.el = null; showing--; b.next = now + 7000 + Math.random() * 11000; }
+      if (!b.el && !paused && now >= b.next) {
+        const lines = SAY[topic(state, p)];
+        if (lines && showing < MAX) {
+          b.el = document.createElement('div'); b.el.className = 'bubble';
+          b.line = lines[Math.floor(Math.random() * lines.length)];
+          this.layer.appendChild(b.el); b.until = now + SHOWN; showing++;
+        } else b.next = now + 2000;
+      }
+      if (!b.el) continue;
+      const figure = view.figures.get(p.id);
+      if (!figure) { b.el.style.display = 'none'; continue; }
+      const text = b.line.split('|')[isPortuguese() ? 0 : 1];
+      if (b.el.textContent !== text) b.el.textContent = text;
+      this.point.copy(figure.root.position); this.point.y += figure.baby ? 2.6 : p.stage === 'child' ? 3.2 : 4.4;
+      this.point.project(view.camera);
+      const visible = this.point.z < 1 && Math.abs(this.point.x) < 1 && Math.abs(this.point.y) < 1;
+      b.el.style.display = visible ? '' : 'none';
+      b.el.style.left = `${(this.point.x + 1) / 2 * innerWidth}px`;
+      b.el.style.top = `${(1 - this.point.y) / 2 * innerHeight}px`;
+    }
+    for (const [id, b] of this.people) if (!alive.has(id)) { b.el?.remove(); this.people.delete(id); }
+  }
+
+  dispose() { this.layer.remove(); }
+}
+
+return { Bubbles };
 })();
 
 // ---- src/ui/portrait.js
@@ -3400,6 +3528,7 @@ return { showCreator };
 
 // ---- src/main.js
 const m_src_main_js = (() => {
+const { Bubbles } = m_src_ui_bubbles_js;
 const { tr, translate } = m_src_ui_i18n_js;
 const { View } = m_src_render_view_js;
 const { HUD } = m_src_ui_hud_js;
@@ -3586,6 +3715,7 @@ function start(state) {
     return;
   }
   g.hud = new HUD($('hud'), g);
+  g.bubbles = new Bubbles();
   g.view.rig.focus(-2, 14, 34);
   g.hud.toast('Start with water and food, then build a campfire and a hut. ❓ has the controls.');
   let last = performance.now(), ui = 0;
@@ -3597,6 +3727,7 @@ function start(state) {
     if (state.newDay) { state.newDay = false; g.save(false); }
     if (byId(state, g.selected)?.dead) g.selected = living(state)[0]?.id;
     g.view.render(dt, now / 1000, g.selected, { cinematic: g.cinematic });
+    g.bubbles.update(state, g.view, now, !g.speed || !!blocked);
     if ((ui += dt) > 0.25 && !g.hud.holding) {
       ui = 0;
       const had = state.justReached;
@@ -3621,7 +3752,7 @@ function stop() {
   game.running = false;
   cancelAnimationFrame(game.raf);
   removeEventListener('keydown', game.keys);
-  game.hud?.dispose(); game.view?.dispose();
+  game.hud?.dispose(); game.view?.dispose(); game.bubbles?.dispose();
   game = null;
 }
 
