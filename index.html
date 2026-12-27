@@ -455,6 +455,27 @@ function makeForest(scene, trees) {
   };
 }
 
+// One tuft of straw: thin upright stalks with a seed head, fanning out only slightly.
+function strawTuft() {
+  const rng = makeRng(31), pos = [], nor = [], col = [], d = new THREE.Object3D();
+  const add = (geo, color) => {
+    const g = geo.toNonIndexed(); g.applyMatrix4(d.matrix);
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+    const c = new THREE.Color(color);
+    for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+  };
+  for (let i = 0; i < 16; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 0.3, h = 0.75 + rng() * 0.45;
+    d.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    d.rotation.set(Math.sin(a) * r * 0.55, 0, -Math.cos(a) * r * 0.55); d.updateMatrix();
+    add(new THREE.CylinderGeometry(0.012, 0.022, h, 3, 1, true).translate(0, h / 2, 0), i % 3 ? '#d9bd62' : '#c4a44c');
+    add(new THREE.ConeGeometry(0.038, 0.22, 4).translate(0, h + 0.09, 0), '#ecd58a');
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const [name, data] of [['position', pos], ['normal', nor], ['color', col]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, 3));
+  return geo;
+}
+
 function scatter(scene) {
   const rng = makeRng(99), d = new THREE.Object3D();
   resetSolids();
@@ -476,7 +497,12 @@ function scatter(scene) {
   many(new THREE.DodecahedronGeometry(0.5, 0), '#a5a196', 70, () => [riverX(0) + rng() * 40 - 20, rng() * 160 - 60, 0.4 + rng()], 0.48);
   many(new THREE.IcosahedronGeometry(0.9, 0), '#3f7030', 90, () => [-32 - rng() * 70, rng() * 100 - 35, 0.6 + rng() * 0.6], 0.85);
   many(new THREE.IcosahedronGeometry(0.16, 0), '#5b3fa0', 220, () => [-32 - rng() * 40, rng() * 60 - 15, 0.8 + rng() * 0.5]);
-  many(new THREE.ConeGeometry(0.22, 1.1, 5), '#d6b755', 260, () => [-30 + rng() * 14 - 5, 30 + rng() * 16, 0.7 + rng() * 0.6]);
+  const straw = new THREE.InstancedMesh(strawTuft(), new THREE.MeshLambertMaterial({ vertexColors: true }), 260);
+  straw.frustumCulled = false; straw.receiveShadow = true; scene.add(straw);
+  for (let i = 0; i < 260; i++) {
+    const x = -35 + rng() * 14, z = 30 + rng() * 16, s = 0.75 + rng() * 0.45;
+    d.position.set(x, height(x, z), z); d.scale.set(s, s, s); d.rotation.set(0, rng() * 6, 0); d.updateMatrix(); straw.setMatrixAt(i, d.matrix);
+  }
 }
 
 // The camp store: piles grow with what has really been collected.
