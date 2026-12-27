@@ -4285,7 +4285,7 @@ addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); theme?.pause(); } else unlock();
+  if (document.hidden) { ctx.suspend(); own?.pause(); amb?.pause(); dusk.pause(); theme?.pause(); } else unlock();
 });
 
 function tone(out, at, freq, len, vol, type = 'sine', to = freq, attack = 0.005) {
@@ -4371,6 +4371,7 @@ function update(state, listener, selectedId, running) {
   if (!ctx || ctx.state !== 'running') return;
   gameMusic();
   daytime(state);
+  nighttime(state);
   const raid = state.raid, id = raid ? 'raid' + raid.start : null;
   if (id && !greeted.has(id)) {
     greeted.add(id);
@@ -4430,6 +4431,15 @@ store('readonly', files => files.get('music')).then(blob => blob && !own && useF
 // Birdsong (Sound Effect by @BurghRecords, recorded by Sonny Fascia) or the player's own recording,
 // from dawn to dusk, fading in and out.
 let ownNature = false;
+// Crickets and campfire from dusk to dawn: "Sounds of the forest night" by Kingcornz (Freesound, CC0).
+const dusk = new Audio('sounds/forest-night.mp3'); dusk.loop = true; dusk.volume = 0; dusk.preload = 'none';
+function nighttime(state) {
+  const hour = (state.time % 1440) / 60, night = prefs.effects && (hour >= 20 || hour < 6);
+  const volume = Math.max(0, Math.min(.18, dusk.volume + (night ? .001 : -.001)));
+  dusk.volume = volume;
+  if (night && dusk.paused && !dusk.pending) { dusk.pending = true; dusk.play().catch(() => {}).finally(() => { dusk.pending = false; }); }
+  else if (!night && (!volume || !prefs.effects) && !dusk.paused) dusk.pause();
+}
 function daytime(state) {
   if (!amb) return;
   const hour = (state.time % 1440) / 60, day = prefs.effects && hour >= 6 && hour < 20;
@@ -4461,7 +4471,7 @@ function removeNature() { useNature(null); store('readwrite', files => files.del
 function defaultMusic() { useFile(null); store('readwrite', files => files.delete('music')).catch(() => {}); }
 function toggle(kind) {
   prefs[kind] = !prefs[kind]; savePrefs(); unlock();
-  if (kind === 'effects' && !prefs.effects) amb?.pause();
+  if (kind === 'effects' && !prefs.effects) { amb?.pause(); dusk.pause(); }
   if (kind === 'music') {
     if (!prefs.music) { own?.pause(); theme?.pause(); } else own?.play().catch(() => {});
     if (music) music.gain.value = prefs.music ? 0.16 : 0;
@@ -4843,7 +4853,7 @@ class HUD {
         <p><button data-a="music" class="${audio.prefs.music ? 'on' : ''}">🎵 Music</button><button data-a="effects" class="${audio.prefs.effects ? 'on' : ''}">🔊 Sounds</button></p>
         <p><button data-a="mymusic">📁 My own music</button>${audio.hasOwnMusic() ? ' <button data-a="tune">Game music</button>' : ''}</p>
         <p><button data-a="mynature">🌿 My nature sounds (daytime)</button>${audio.hasNature() ? ' <button data-a="nonature">Remove nature sounds</button>' : ''}</p>
-        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>🐦 Sound Effect by @BurghRecords (Sonny Fascia) · <a href="https://youtu.be/rw612SarGFQ" target="_blank" rel="noopener">YouTube</a></p>
+        <p class="hint" translate="no">♪ "The Pilgrimage" · Viktor Kraus · <a href="https://opengameart.org/content/the-pilgrimage-0" target="_blank" rel="noopener">OpenGameArt</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>🐦 Sound Effect by @BurghRecords (Sonny Fascia) · <a href="https://youtu.be/rw612SarGFQ" target="_blank" rel="noopener">YouTube</a><br>🦗 <a href="https://freesound.org/people/Kingcornz/sounds/342369/" target="_blank" rel="noopener">Forest night · Kingcornz · CC0</a></p>
         <p><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? ' <button data-a="logout">🚪 Log out</button>' : ''}</p>`);
       case 'confirmNew': return wrap('Start a new game?', '<p>This replaces the current camp once the new one autosaves.</p><button data-a="newYes" class="primary">Yes, start again</button><button data-a="close">Keep playing</button>');
       default: return '';
