@@ -298,7 +298,7 @@ function makeTrees(seed, count = 300) {
 const turn = (x, z, rot = 0) => [x * Math.cos(rot) + z * Math.sin(rot), z * Math.cos(rot) - x * Math.sin(rot)];
 const spotAt = (b, x, z) => { const [dx, dz] = turn(x, z, b.rot || 0); return { x: b.x + dx, z: b.z + dz }; };
 // half width and half depth of the ground each building takes
-const FOOT = { campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
+const FOOT = { church: [5.6, 8.2], campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
 
 return { BRIDGE, MANSION, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
 })();
@@ -1163,6 +1163,8 @@ const PARTS = {
   rack: [[0, 0, 1.75, 0.2]],
   palisade: [[0, 0, 1.45, 1.45], [0, 2.2, 1.9, 0.3]],
   well: [[0, 0, 1.5]],
+  // the door in the front wall stays open; pews can be walked between
+  church: [[0, -7.5, 5.1, 0.2], [-5, -0.25, 0.2, 7.25], [5, -0.25, 0.2, 7.25], [-3.25, 7, 1.75, 0.2], [3.25, 7, 1.75, 0.2], [0, -6.3, 1, 0.6]],
   clinic: [[0, 0, 3.05, 2.35]],
 };
 
@@ -1615,6 +1617,46 @@ const makers = {
     addCyl(roof, thatch, 0, 7.15, 0, 0.65, 17.4).rotation.z = Math.PI / 2;
     out.roof = thatch;
   },
+  church(g, out) {
+    const soft = color => new THREE.MeshStandardMaterial({ color, roughness: 0.85, transparent: true });
+    const white = soft('#f2efe6'), trim = soft('#8b8274'), slate = soft('#3f4654');
+    const wood = '#8a6438', dark = '#4d3320';
+    const glass = new THREE.MeshStandardMaterial({ color: '#e9c877', roughness: 0.25, emissive: '#c98f35', emissiveIntensity: 0.35, transparent: true });
+    addBox(g, '#8d857a', 0, 0.08, 0, 10.6, 0.16, 15.4);
+    addBox(g, '#8f2f2a', 0, 0.18, 0.6, 1.5, 0.04, 12.4);
+    // white walls with tall plain arched windows
+    addBox(g, white, 0, 2.3, -7.5, 10.2, 4.6, 0.25);
+    for (const x of [-5, 5]) {
+      addBox(g, white, x, 2.3, -0.25, 0.25, 4.6, 14.5);
+      for (const z of [-5.2, -2, 1.2, 4.4]) { const o = x * 1.028; addBox(g, glass, o, 2.3, z, 0.08, 2.3, 1.1); addCyl(g, glass, o, 3.45, z, 1.1, 0.08).rotation.z = Math.PI / 2; addBox(g, trim, x * 1.04, 1.08, z, 0.14, 0.14, 1.4); addBox(g, trim, x * 1.042, 2.5, z, 0.04, 2.9, 0.07); }
+    }
+    for (const x of [-3.3, 3.3]) { addBox(g, white, x, 2.3, 7, 3.6, 4.6, 0.25); addBox(g, glass, x, 2.3, 7.16, 1, 2.2, 0.08); addCyl(g, glass, x, 3.4, 7.16, 1, 0.08).rotation.x = Math.PI / 2; }
+    for (const x of [-5, -1.55, 1.55, 5]) addBox(g, trim, x, 2.3, 7.05, 0.35, 4.6, 0.4);
+    for (const k of [-1, 1]) addBox(g, dark, k * 1.9, 1.6, 7.65, 0.14, 3, 1.35).rotation.y = k * 0.5;
+    for (const [y, d] of [[0.12, 8.5], [0.05, 9.1]]) addBox(g, '#b7ae9e', 0, y, d, 4, 0.16, 0.7);
+    // gables and the steep slate roof
+    const tri = new THREE.Shape(); tri.moveTo(-5.1, 0); tri.lineTo(5.1, 0); tri.lineTo(0, 2.85); tri.lineTo(-5.1, 0);
+    for (const z of [-7.62, 6.88]) { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.24, bevelEnabled: false }), white); m.position.set(0, 4.6, z); m.castShadow = true; g.add(m); }
+    for (const k of [-1, 1]) addBox(g, slate, k * 2.75, 6.05, -0.25, 6.4, 0.22, 15.3).rotation.z = -k * 0.51;
+    // bell tower and spire over the door, topped with a plain cross
+    addBox(g, white, 0, 6.6, 5.9, 3, 5, 2.6);
+    addBox(g, trim, 0, 9.2, 5.9, 3.4, 0.24, 3);
+    for (const z of [7.22, 4.58]) { addBox(g, dark, 0, 8.15, z, 1.1, 1.3, 0.06); addBall(g, '#d9b25a', 0, 8.1, z + (z > 6 ? 0.08 : -0.08), 0.62, 0.7, 0.1); }
+    addCyl(g, trim, 0, 6, 7.23, 1.1, 0.06).rotation.x = Math.PI / 2; addCyl(g, glass, 0, 6, 7.27, 0.85, 0.06).rotation.x = Math.PI / 2;
+    addCone(g, slate, 0, 11.3, 5.9, 3.5, 4);
+    addBox(g, '#d9b25a', 0, 13.95, 5.9, 0.18, 1.5, 0.18); addBox(g, '#d9b25a', 0, 14.15, 5.9, 0.85, 0.18, 0.18);
+    // inside: rows of pews facing the pulpit, the open Bible and a plain wooden cross
+    for (let row = 0; row < 5; row++) for (const x of [-2.75, 2.75]) {
+      const z = -3 + row * 2;
+      addBox(g, wood, x, 0.45, z, 3.4, 0.12, 0.6); addBox(g, wood, x, 0.95, z + 0.33, 3.4, 0.6, 0.1);
+      for (const e of [-1.65, 1.65]) addBox(g, dark, x + e, 0.55, z + 0.1, 0.12, 1.05, 0.75);
+    }
+    addBox(g, '#7a5432', 0, 0.3, -6.4, 5, 0.3, 1.8);
+    addBox(g, dark, 0, 1.15, -6.2, 1.5, 1.4, 0.8); addBox(g, wood, 0, 1.9, -6.2, 1.7, 0.14, 1);
+    addBox(g, '#f7f1df', 0, 2.02, -6.15, 0.8, 0.08, 0.55).rotation.x = 0.25;
+    addBox(g, dark, 0, 3.3, -7.3, 0.24, 2.2, 0.12); addBox(g, dark, 0, 3.75, -7.3, 1.3, 0.24, 0.12);
+    out.roof = slate; out.fade = [white, trim, glass];
+  },
   wheat(g, out) {
     addBox(g, '#7a5a34', 0, 0.08, 0, 7, 0.14, 5.4);
     out.crops = group(g);
@@ -2006,6 +2048,8 @@ class Figure {
       case 'sleep': this.body.rotation.x = -Math.PI / 2; this.body.position.set(0, 0.55, 1.3); this.torso.rotation.x = s(t * 1.5) * 0.015; break;
       case 'eat': case 'drink': this.sit(); ra.rotation.x = -1.6 + s(t * 4) * 0.5; la.rotation.x = -0.6; this.head.rotation.x = pose === 'drink' ? -0.25 : 0.1; break;
       case 'sit': this.sit(); la.rotation.x = -0.7; ra.rotation.x = -0.7 + Math.max(0, s(t * 1.7)) * -0.6; this.head.rotation.y = s(t * 0.7) * 0.4; break;
+      case 'pew': this.body.position.y = -0.22; ll.rotation.x = rl.rotation.x = -1.45; la.rotation.x = ra.rotation.x = -0.6; this.head.rotation.x = s(t * 0.5) * 0.08; break;
+      case 'kneel': this.body.position.y = -0.5; ll.rotation.x = rl.rotation.x = 1.45; la.rotation.x = ra.rotation.x = -1.15; la.rotation.z = 0.4; ra.rotation.z = -0.4; this.head.rotation.x = 0.35 + s(t * 0.8) * 0.04; break;
       case 'talk': ra.rotation.x = -0.5 - Math.max(0, s(t * 3)) * 0.8; ra.rotation.z = 0.3; la.rotation.x = -Math.max(0, s(t * 2 + 2)) * 0.6; this.head.rotation.x = s(t * 4) * 0.08; break;
       case 'argue': ra.rotation.x = -1.6 + s(t * 9) * 0.5; la.rotation.x = -1.6 - s(t * 9) * 0.5; this.head.rotation.y = s(t * 10) * 0.2; break;
       case 'couple': this.body.position.y = Math.abs(s(t * 4)) * 0.14; la.rotation.x = -1.35; ra.rotation.x = -1.35; la.rotation.z = -0.15; ra.rotation.z = 0.15; ll.rotation.x = s(t * 4) * 0.35; rl.rotation.x = -s(t * 4) * 0.35; this.head.rotation.z = s(t * 2) * 0.12; break;
@@ -2187,6 +2231,7 @@ const SPOIL_PER_DAY = { meat: 0.25, fish: 0.3, berries: 0.12, fruit: 0.1, milk: 
 const BUILDINGS = {
   campfire: { label: 'Campfire', icon: '🔥', cost: { wood: 4, stone: 4 }, work: 60, radius: 3, desc: 'Cook, boil water and gather around it. Put it out afterwards.' },
   hall:     { label: 'Community hall', icon: '🏛️', cost: { wood: 40, stone: 24, straw: 16 }, work: 900, radius: 7, max: 1, desc: 'A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.' },
+  church:   { label: 'Church', icon: '⛪', cost: { wood: 50, stone: 60, straw: 10 }, work: 1100, radius: 9, max: 1, desc: 'A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.' },
   hut:      { label: 'Straw hut', icon: '🛖', cost: { wood: 16, straw: 10, stone: 2 }, work: 420, radius: 5, beds: 3, desc: 'Sleeping area for 3, a roof, and a place to eat and gather.' },
   stonehut: { label: 'Stone house', icon: '🏠', cost: { stone: 30, wood: 10, straw: 4 }, work: 600, radius: 6.5, beds: 6, from: 'hut', desc: 'Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.' },
   saloon:   { label: 'Feast saloon', icon: '🍗', cost: { wood: 50, stone: 30, straw: 20 }, work: 900, radius: 10, from: 'hall', desc: 'Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.' },
@@ -2236,6 +2281,8 @@ const ACTIVITIES = {
   dance:    { zone: 'settlement', icon: '💃', label: 'Dance', dur: 50, energy: 8 },
   feast:    { zone: 'settlement', icon: '🍗', label: 'Feast', dur: 120, energy: 2 },
   stories:  { zone: 'settlement', icon: '📖', label: 'Tell stories', dur: 50, energy: 2 },
+  pew:      { zone: 'settlement', icon: '⛪', label: 'Sit in church', dur: 50, energy: -4 },
+  pray:     { zone: 'settlement', icon: '🙏', label: 'Pray', dur: 40, energy: 1 },
   douse:    { zone: 'settlement', icon: '🧯', label: 'Put out campfire', dur: 10, energy: 1 },
   fightFire:{ zone: 'forest', icon: '🚒', label: 'Fight forest fire', dur: 60, energy: 18, adult: true },
   clothes:  { zone: 'settlement', icon: '🧥', label: 'Make wool clothing', dur: 150, energy: 8, adult: true },
@@ -2293,7 +2340,7 @@ function randomCharacterDef(rng = Math.random, used = []) {
 function makeCharacter(state, def, x, z) {
   return {
     ...JSON.parse(JSON.stringify(def)), id: state.nextId++, x, z, face_dir: 0, stage: 'adult', age: 0,
-    health: 90, energy: 85, food: 75, hydration: 75, comfort: 55, happiness: 65, hygiene: 75, social: 60, fun: 60,
+    health: 90, energy: 85, food: 75, hydration: 75, comfort: 55, happiness: 65, hygiene: 75, social: 60, fun: 60, faith: 10,
     illness: null, clothes: 0, task: null, carry: null, repeat: null, auto: true, parents: [], emote: null, dead: false,
   };
 }
@@ -2374,7 +2421,7 @@ const { height, riverX, SETTLEMENT } = m_src_sim_world_js;
 const { living, byId } = m_src_sim_state_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const TOOL = { wood: 'axe', build: 'hammer', fish: 'rod', hunt: 'bow', huntGoat: 'bow', gather: 'basket', seeds: 'basket', herbs: 'basket', water: 'bucket', fightFire: 'bucket', explore: 'staff', tend: 'basket' };
-const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
+const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', pew: 'pew', pray: 'kneel', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
 
 function poseFor(p) {
   const t = p.task;
@@ -2559,7 +2606,7 @@ class View {
       if (v && v.key !== key) { this.scene.remove(v.root); v = null; }
       if (!v) {
         v = makeBuilding(this.scene, b); v.key = key; this.buildings.set(b.id, v);
-        const wide = { hall: 6.6, saloon: 10, hut: 4, stonehut: 5.5, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, wheat: 4.2, campfire: 2.2 }[b.type];
+        const wide = { church: 10, hall: 6.6, saloon: 10, hut: 4, stonehut: 5.5, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, wheat: 4.2, campfire: 2.2 }[b.type];
         if (wide) { this.grass.clear(b.x, b.z, wide); this.straw.clear(b.x, b.z, wide); }
       }
       v.site.visible = !b.done || !!b.up;
@@ -2582,10 +2629,11 @@ class View {
         v.vent.children.forEach((c, i) => { c.position.y = (time * 0.8 + i * 0.7) % 2.8; });
       }
       if (v.roof) {
-        const [reach, far] = { saloon: [9.5, 48], hall: [6.5, 34], stonehut: [5.5, 30] }[b.type] || [4.5, 24];
+        const [reach, far] = { church: [9, 46], saloon: [9.5, 48], hall: [6.5, 34], stonehut: [5.5, 30] }[b.type] || [4.5, 24];
         const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < reach || this.rig.now.dist < far && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < Math.max(9, reach);
         const goal = b.done && inside ? 0.18 : 1;
         v.roof.opacity += (goal - v.roof.opacity) * 0.1; v.roof.depthWrite = v.roof.opacity > 0.9;
+        for (const m of v.fade || []) { m.opacity = v.roof.opacity; m.depthWrite = v.roof.depthWrite; }
       }
       if (v.crops) v.crops.scale.y = b.done ? 0.3 + 0.7 * ((s.time / DAY) % 1) * (s.env.soil / 100) + 0.2 : 0;
     }
@@ -2795,6 +2843,7 @@ function sicken(state, p, type, severity, why) {
   if (p.dead) return;
   if (built(state, 'clinic').length) severity *= 0.6;
   if (p.illness) { p.illness.severity = clamp(p.illness.severity + severity * 0.5); return; }
+  if ((p.faith || 0) > 0 && rand(state) < p.faith / 160) return; // strong faith shrugs most illness off
   p.illness = { type, severity: clamp(severity) };
   log(state, `🤒 ${p.name} is ill (${{ stomach: 'stomach sickness', fever: 'fever', smoke: 'smoke poisoning' }[type]}): ${why}. Herbs and rest help.`, 'bad');
 }
@@ -2828,6 +2877,7 @@ function updateNeeds(state, p, dt) {
   const hut = hutOf(state, p), sheltered = hut && asleep;
   const slow = asleep ? 0.45 : 1;
   const baby = p.stage === 'baby';
+  p.faith = clamp((p.faith ?? 10) - 0.12 * h); // fades slowly without prayer
 
   p.food = clamp(p.food - 2.8 * h * slow);
   p.hydration = clamp(p.hydration - 3.6 * h * slow * (state.env.temp > 24 || state.env.drought > 0 ? 1.3 : 1));
@@ -3220,6 +3270,7 @@ function blocker(s, p, id) {
     case 'build': return pendingSite(s) ? null : 'Place a building first (Build panel)';
     case 'cook': return !cookSpot(s) ? 'Needs a campfire' : !rawCount(s) ? 'No raw meat or fish' : R.wood < 1 ? 'Needs 1 wood' : null;
     case 'boil': return !cookSpot(s) ? 'Needs a campfire' : !R.water ? 'No river water stored' : R.wood < 1 ? 'Needs 1 wood' : null;
+    case 'pew': case 'pray': return built(s, 'church').length ? null : 'Build a church first';
     case 'campfire': return !litFire(s) ? 'Build a campfire first' : !litFire(s).lit && R.wood < 2 ? 'Needs 2 wood' : null;
     case 'douse': return built(s, 'campfire').some(f => f.lit) ? null : 'No fire is burning';
     case 'fightFire': return burning(s).length ? null : 'No forest fire';
@@ -3280,6 +3331,13 @@ function targetFor(s, p, t) {
     case 'cook': case 'boil': { const f = cookSpot(s); return { x: f.x + 1.6, z: f.z + 0.4 }; }
     case 'douse': { const f = built(s, 'campfire').find(f => f.lit); return { x: f.x - 1.4, z: f.z }; }
     case 'campfire': case 'stories': return atFire();
+    case 'pew': case 'pray': {
+      const f = built(s, 'church')[0], taken = living(s).filter(q => q !== p && q.task && (q.task.id === 'pew' || q.task.id === 'pray')).map(q => q.task.seat);
+      const seat = [...Array(20).keys()].find(i => !taken.includes(i)) ?? p.id % 20;
+      const x = [-1.8, 1.8, -3.6, 3.6][seat % 4], z = -3 + Math.floor(seat / 4) * 2, look = spotAt(f, x, z - 4);
+      t.seat = seat; t.fx = look.x; t.fz = look.z; t.spaced = true;
+      return spotAt(f, x, t.id === 'pray' ? z - 0.8 : z);
+    }
     case 'feast': {
       const f = built(s, 'saloon')[0], taken = living(s).filter(q => q !== p && q.task && q.task.id === 'feast').map(q => q.task.seat);
       const seat = [...Array(40).keys()].find(i => !taken.includes(i));
@@ -3523,7 +3581,7 @@ function complete(s, p, t) {
     }
     case 'treat': {
       const q = byId(s, t.targetId);
-      if (q && q.illness && R.herbs >= 2) { R.herbs -= 2; q.illness.severity -= 45; q.health = clamp(q.health + 8); if (q !== p) changeRel(s, p, q, 6); if (q.illness.severity <= 0) q.illness = null; log(s, `💊 ${p.name} treated ${q.name}`, 'good'); }
+      if (q && q.illness && R.herbs >= 2) { R.herbs -= 2; q.illness.severity -= 45 * (1 + (p.faith || 0) / 150); q.health = clamp(q.health + 8); if (q !== p) changeRel(s, p, q, 6); if (q.illness.severity <= 0) q.illness = null; log(s, `💊 ${p.name} treated ${q.name}`, 'good'); }
       return null;
     }
     case 'tend': {
@@ -3558,6 +3616,10 @@ function work(s, p, t, dt) {
   const a = ACTIVITIES[t.id];
   if (a && a.energy) p.energy = clamp(p.energy - a.energy * (dt / a.dur) * (1.25 - p.attrs.endurance * 0.08));
   t.t += dt;
+  if (t.id === 'pew' || t.id === 'pray') {
+    p.faith = clamp((p.faith || 0) + dt * (t.id === 'pray' ? 0.3 : 0.14));
+    p.happiness = clamp(p.happiness + dt * 0.04); p.comfort = clamp(p.comfort + dt * 0.08);
+  }
   if (GATHERINGS.includes(t.id)) {
     p.fun = clamp(p.fun + dt * 0.45); p.social = clamp(p.social + dt * 0.4);
     p.comfort = clamp(p.comfort + dt * 0.1); p.happiness = clamp(p.happiness + dt * 0.06);
@@ -3608,7 +3670,7 @@ function updateTask(s, p, dt) {
         if (t.role === 'eat') eatUnit(s, p);
       }
       const faceFire = ['campfire', 'stories', 'cook', 'boil', 'douse'].includes(t.id) && litFire(s);
-      if (t.id === 'feast') p.face_dir = Math.atan2(t.fx - p.x, t.fz - p.z);
+      if (t.id === 'feast' || t.id === 'pew' || t.id === 'pray') p.face_dir = Math.atan2(t.fx - p.x, t.fz - p.z);
       else
       if (faceFire) p.face_dir = Math.atan2(faceFire.x - p.x, faceFire.z - p.z);
       else if (['water', 'fish', 'bathe'].includes(t.id)) p.face_dir = Math.PI / 2;
@@ -3681,6 +3743,7 @@ function updateTask(s, p, dt) {
   work(s, p, t, dt);
   if (t.t < t.dur) return;
   const carry = complete(s, p, t);
+  if (carry && ACTIVITIES[t.id]?.haul) for (const k in carry) if (typeof carry[k] === 'number' && carry[k] > 0) { const more = carry[k] * (p.faith || 0) / 500; carry[k] += Math.floor(more) + (rand(s) < more % 1 ? 1 : 0); } // blessed harvest: up to 20% more
   if (carry || p.leading || ACTIVITIES[t.id].haul) { p.carry = carry; t.phase = 'return'; }
   else p.task = null;
 }
@@ -3734,6 +3797,8 @@ function autonomy(s, p) {
     if (others.length && !socialise(s, p, others[Math.floor(rand(s) * others.length)], 'chat')) return;
   }
   if (p.fun < 25 && tryDo(rand(s) < 0.5 ? 'swim' : 'relax')) return;
+
+  if (h >= 8 && h < 20 && (p.faith || 0) < 45 && built(s, 'church').length && rand(s) < 0.2 && tryDo(rand(s) < 0.5 ? 'pray' : 'pew')) return;
 
   // camp chores, most pressing first
   if (waterCount(s) < pop * 4 && nobody('water') && tryDo('water')) return;
@@ -4225,7 +4290,7 @@ Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
 short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
-Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Church=Igreja|A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.=Uma capela branca com torre sineira. Senta-te nos bancos ou ajoelha-te a rezar: a fé afasta doenças, ajuda a curar e abençoa as colheitas.|Sit in church=Sentar na igreja|Pray=Rezar|Faith=Fé|Build a church first=Constrói primeiro uma igreja|Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
 Sleeping area for 3 behind stone walls: warmer, drier and more restful.=Lugar para 3 dormirem entre paredes de pedra: mais quente, seco e repousante.|Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
 Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
@@ -4573,6 +4638,8 @@ const SAY = {
   dance: ['Olhem para mim!|Look at me!'],
   feast: ['Que banquete!|What a feast!', 'À nossa!|Cheers to us!', 'Mais uma canção!|One more song!'],
   stories: ['Era uma vez...|Once upon a time...'],
+  pray: ['Ámen.|Amen.', 'Obrigado por este dia.|Thank you for this day.'],
+  pew: ['Que paz...|So peaceful...'],
   douse: ['Fogo apagado!|Fire is out!'],
   fightFire: ['Depressa, mais água!|Quick, more water!'],
   clothes: ['Ponto a ponto.|Stitch by stitch.'],
@@ -4976,7 +5043,7 @@ const { place, placementError, moveError, relocate, upgrade, upgradeError, demol
 const { portrait } = m_src_ui_portrait_js;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ZONES = { forest: ['🌲', 'Forest', [-52, 16]], river: ['🏞️', 'River', [30, 20]], mountain: ['⛰️', 'Mountain', [-4, -52]], settlement: ['🏕️', 'Camp', [-2, 14]] };
-const NEEDS = [['health', '❤️', 'Health'], ['energy', '⚡', 'Energy'], ['food', '🍖', 'Food'], ['hydration', '💧', 'Water'], ['comfort', '🛋️', 'Comfort'], ['happiness', '😊', 'Happiness'], ['hygiene', '🧼', 'Hygiene']];
+const NEEDS = [['health', '❤️', 'Health'], ['energy', '⚡', 'Energy'], ['food', '🍖', 'Food'], ['hydration', '💧', 'Water'], ['comfort', '🛋️', 'Comfort'], ['happiness', '😊', 'Happiness'], ['hygiene', '🧼', 'Hygiene'], ['faith', '🙏', 'Faith']];
 
 const bar = (v, label, goal) => `<div class="bar" role="meter" aria-label="${label}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;background:${v > 60 ? '#62b54a' : v > 30 ? '#e2a62f' : '#d8503f'}"></i>${goal ? `<u style="left:${goal}%"></u>` : ''}</div>`;
 
@@ -5280,7 +5347,7 @@ class HUD {
         <div>${p.traits.map(t => `<span class="tag" title="${TRAITS[t].hint}">${TRAITS[t].label}</span>`).join('')}</div></div><button class="x" data-a="close" aria-label="Close">✕</button></header>
       ${p.stage !== 'baby' ? `<button data-a="lookAt" data-v="${p.id}">✂️ Change look</button>` : ''}
       <p class="doing">${esc(this.label(p))}${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</p>
-      ${NEEDS.map(([k, i, l]) => `<div class="need"><span>${i} ${l}</span>${bar(p[k], l)}<b>${Math.round(p[k])}</b></div>`).join('')}
+      ${NEEDS.map(([k, i, l]) => `<div class="need"><span>${i} ${l}</span>${bar(p[k] || 0, l)}<b>${Math.round(p[k] || 0)}</b></div>`).join('')}
       ${problems.length ? `<ul class="why">${problems.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       <div class="toggles">
         <button data-a="auto" class="${p.auto ? 'on' : ''}">🧠 Acts on their own</button>
