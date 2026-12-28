@@ -5953,19 +5953,21 @@ function startGod() {
     user = session?.user || null;
     if (!user) {
       list.innerHTML = `<form style="display:grid;gap:8px"><span>Game master log in</span>
-        <input type="email" name="email" placeholder="Email" autocomplete="username" required>
+        <input type="text" name="email" placeholder="Account name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
         <button>Log in</button><span data-err style="color:#ffb3a0"></span><button type="button" data-a="close">Close</button></form>`;
       list.querySelector('form').onsubmit = async ev => {
         ev.preventDefault();
-        const f = ev.target, { error } = await db.auth.signInWithPassword({ email: f.elements.email.value.trim(), password: f.elements.password.value });
+        const f = ev.target, name = f.elements.email.value.trim().toLowerCase();
+        // a plain account name such as "godmode" stands for its internal address
+        const { error } = await db.auth.signInWithPassword({ email: name.includes('@') ? name : `${name}@wildroots.invalid`, password: f.elements.password.value });
         if (error) f.querySelector('[data-err]').textContent = error.message; else worlds();
       };
       return;
     }
     const me = await db.from('wildroots_admins').select('user_id').eq('user_id', user.id).maybeSingle();
     if (!me.data) {
-      message(me.error ? 'Could not reach the server.' : `${user.email} is not set up as the game master.`);
+      message(me.error ? 'Could not reach the server.' : `${user.email.replace('@wildroots.invalid', '')} is not set up as the game master.`);
       list.insertAdjacentHTML('beforeend', ' <button type="button" data-a="logout">Log out</button>');
       return;
     }
