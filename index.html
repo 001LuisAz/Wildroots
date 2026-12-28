@@ -2526,7 +2526,9 @@ class View {
       this.plate = new THREE.Mesh(new THREE.BoxGeometry(2, 0.12, 2), new THREE.MeshBasicMaterial({ color: '#4dff88', transparent: true, opacity: 0.45 }));
       this.scene.add(this.plate);
     }
-    if (this.preview && this.preview.type !== type) { this.scene.remove(this.preview.root); this.preview = null; }
+    const extras = type ? this.state.buildings.filter(b => this.moving && b.hutId === this.moving) : [];
+    const shape = `${type}|${this.moving || ''}`;
+    if (this.preview && this.preview.shape !== shape) { this.scene.remove(this.preview.root); this.preview = null; }
     this.plate.visible = !!type && !!point;
     if (!this.plate.visible) { if (this.preview) { this.scene.remove(this.preview.root); this.preview = null; } return; }
     if (!this.preview) {
@@ -2534,7 +2536,17 @@ class View {
       if (v.light) v.light.removeFromParent();
       if (v.fire) v.fire.visible = false;
       v.site.visible = false;
-      this.preview = { type, root: v.root };
+      // the attachments share the house's centre and turn, so they can ride on its preview
+      for (const b of extras) {
+        const a = makeBuilding(this.scene, { id: -1, type: b.type, x: point.x, z: point.z, rot });
+        if (a.light) a.light.removeFromParent();
+        if (a.fire) a.fire.visible = false;
+        if (a.smoke) a.smoke.visible = false;
+        a.site.visible = false;
+        const [dx, dz] = type === 'stonehut' ? [-1.2, -0.75] : [0, 0];
+        a.root.position.set(dx, 0, dz); a.root.rotation.y = 0; v.root.add(a.root);
+      }
+      this.preview = { shape, root: v.root };
     }
     const y = height(point.x, point.z), [w, d] = m_src_sim_world_js.FOOT[type];
     this.preview.root.position.set(point.x, y + 0.05, point.z); this.preview.root.rotation.y = rot;
@@ -2615,7 +2627,12 @@ class View {
         if (wide) { this.grass.clear(b.x, b.z, wide); this.straw.clear(b.x, b.z, wide); }
       }
       v.site.visible = !b.done || !!b.up;
-      v.root.visible = b.id !== this.moving;
+      v.root.visible = b.id !== this.moving && !(b.hutId && b.hutId === this.moving);
+      // the bigger stone house has its walls further out: keep the hearth against them
+      if (b.hutId) {
+        const hut = s.buildings.find(h => h.id === b.hutId), [dx, dz] = m_src_sim_world_js.turn(...(hut?.type === 'stonehut' ? [-1.2, -0.75] : [0, 0]), b.rot || 0);
+        v.root.position.x = b.x + dx; v.root.position.z = b.z + dz;
+      }
       v.solid.scale.y = b.done ? 1 : 0.08 + b.progress * 0.9;
       const flick = 1 + Math.sin(time * 13 + b.id) * 0.12 + Math.sin(time * 29) * 0.06;
       if (b.type === 'campfire' || b.type === 'hall' || b.type === 'saloon') {
