@@ -73,7 +73,7 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #hud .res .popc { font: inherit; font-weight: 700; color: inherit; padding: 0 8px; border-radius: 10px; border: 1px solid #ffffff44; background: #ffffff14; }
 #hud .res .popc.full { color: #ff9d8a; border-color: #ff9d8a88; }
 #hud #visitors { right: 6px; bottom: 220px; z-index: 5; }
-#hud #babies { right: 6px; bottom: 220px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#hud #babies { right: 62px; bottom: 220px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 #babies .crib { width: 56px; height: 56px; padding: 3px; border-radius: 50%; position: relative; background: var(--panel); border: 2px solid var(--accent); }
 #babies .crib img { width: 100%; height: 100%; border-radius: 50%; } #babies .crib i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 20px; }
 #babies .crib.cry { border-color: #e3806e; } #babies .visrow .bar { width: 46px; }
@@ -5606,11 +5606,17 @@ class HUD {
     list.style.bottom = `${actionsHeight + 12}px`;
     document.getElementById('toasts').style.bottom = s.visitors.length ? `${actionsHeight + list.offsetHeight + 20}px` : '';
 
-    // the baby button sits in the lower right corner, above the actions
+    // the baby button sits just left of the camera button, so neither covers the other
     this.set('babies', this.placing ? '' : this.babyMenu());
     const crib = document.getElementById('babies');
-    crib.style.bottom = `${actionsHeight + 12}px`;
-    if (s.visitors.length) list.style.bottom = `${actionsHeight + 18 + crib.offsetHeight}px`;
+    const camera = document.getElementById('campad').getBoundingClientRect();
+    // and where the villager's card reaches that spot, it moves to the left edge, under the camp bars
+    const card = document.querySelector('#side > *')?.getBoundingClientRect();
+    const covered = !!card && card.left < camera.left - 8 && card.right > camera.left - 64 && card.top < camera.top + 51 && card.bottom > camera.top - 5;
+    const bars = document.getElementById('env').getBoundingClientRect();
+    Object.assign(crib.style, covered
+      ? { left: '8px', right: 'auto', alignItems: 'flex-start', bottom: `${Math.max(actionsHeight + 12, innerHeight - bars.bottom - 64)}px` }
+      : { left: 'auto', right: '62px', alignItems: 'flex-end', bottom: `${innerHeight - camera.top - 51}px` }); // its list opens upwards
 
     for (const a of s.alerts.splice(0)) this.toast(a.text, a.kind);
   }
