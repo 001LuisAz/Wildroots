@@ -238,11 +238,20 @@ const SIZE = 110; // half extent of the map
 
 const riverX = z => 36 + Math.sin(z * 0.045) * 9 + Math.sin(z * 0.11) * 3;
 const RIVER_HALF = 6;
+// a Roman bridge, square to the river, leads to a mansion on the far bank
+const BRIDGE = { x: 43.3, z: 34, rot: -0.2506, len: 22, half: 1.7 };
+const MANSION = { x: 69.5, z: 40.7, rot: -1.8214 };
+function deckY(x, z) {
+  const c = Math.cos(BRIDGE.rot), n = Math.sin(BRIDGE.rot), dx = x - BRIDGE.x, dz = z - BRIDGE.z, along = dx * c - dz * n, across = dx * n + dz * c;
+  if (Math.abs(along) > BRIDGE.len / 2 || Math.abs(across) > BRIDGE.half) return null;
+  return 0.12 + 1.6 * Math.sin((along / BRIDGE.len + 0.5) * Math.PI);
+}
 
 function height(x, z) {
   let h = Math.sin(x * 0.07) * Math.cos(z * 0.06) * 0.7;
   const d = Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z);
   h *= Math.min(1, Math.max(0, (d - 18) / 30));
+  h *= Math.min(1, Math.max(0, (Math.hypot(x - MANSION.x, z - MANSION.z) - 16) / 10)); // level ground for the mansion
   // mountain range in the north
   const m = Math.max(0, (-z - 45) / 55);
   h += m * m * 38 + m * (Math.sin(x * 0.13) * 3 + Math.cos(z * 0.17 + x * 0.05) * 3);
@@ -291,7 +300,7 @@ const spotAt = (b, x, z) => { const [dx, dz] = turn(x, z, b.rot || 0); return { 
 // half width and half depth of the ground each building takes
 const FOOT = { campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
 
-return { turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
+return { BRIDGE, MANSION, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
 })();
 
 // ---- src/render/realism.js
@@ -1132,7 +1141,7 @@ return { surface, skin, material, terrain, river, boulder, rockMaterial, foliage
 // ---- src/sim/nav.js
 // Collisions and path finding. Everything solid is stamped on a grid; walkers route around it.
 const m_src_sim_nav_js = (() => {
-const { SIZE, STORE_SPOT, turn, FOOT } = m_src_sim_world_js;
+const { SIZE, STORE_SPOT, turn, FOOT, riverX, RIVER_HALF, BRIDGE, MANSION } = m_src_sim_world_js;
 const CELL = 0.5, N = Math.ceil(SIZE * 2 / CELL), BODY = 0.35;
 // Rocks and bushes, registered by the scenery so what you see is exactly what blocks.
 const SOLIDS = [];
@@ -1157,7 +1166,7 @@ const PARTS = {
   clinic: [[0, 0, 3.05, 2.35]],
 };
 
-function build(s) {
+function build(s, god) {
   const grid = new Uint8Array(N * N);
   const cell = v => Math.floor((v + SIZE) / CELL);
   const stamp = (x, z, hw, hd, round) => {
@@ -1171,7 +1180,8 @@ function build(s) {
   };
   const circle = (x, z, r) => stamp(x, z, r, r, true);
   const under = o => s.buildings.some(b => { if (!FOOT[b.type]) return false; const [x, z] = turn(o.x - b.x, o.z - b.z, -(b.rot || 0)); return Math.abs(x) < FOOT[b.type][0] + o.r * 0.5 && Math.abs(z) < FOOT[b.type][1] + o.r * 0.5; });
-  for (const o of SOLIDS) if (!under(o)) circle(o.x, o.z, o.r);
+  const onLandmark = o => Math.hypot(o.x - MANSION.x, o.z - MANSION.z) < 17 || Math.hypot(o.x - BRIDGE.x, o.z - BRIDGE.z) < 13;
+  for (const o of SOLIDS) if (!under(o) && !onLandmark(o)) circle(o.x, o.z, o.r);
   for (const t of s.trees) { const r = treeRadius(t); if (r) circle(t.x, t.z, r); }
   // a wall of a building that has been turned
   const turned = (x, z, hw, hd, rot) => {
@@ -1187,6 +1197,20 @@ function build(s) {
     for (const [x, z, a, d] of PARTS[b.type] || []) { const [ox, oz] = turn(x, z, rot); d === undefined ? circle(b.x + ox, b.z + oz, a) : turned(b.x + ox, b.z + oz, a, d, rot); }
   }
   stamp(STORE_SPOT.x, STORE_SPOT.z, 2.3, 1.5, false);
+  // the mansion: its house, the porch columns, the fountain and the hedges
+  for (const [x, z, a, d] of [[0, -2.5, 9.2, 4.2], ...[-8.6, -5.2, -2, 2, 5.2, 8.6].map(x => [x, 5.6, 0.4]), [0, 11.5, 2.3], [-6.5, 10.5, 3, 0.5], [6.5, 10.5, 3, 0.5]]) {
+    const [ox, oz] = turn(x, z, MANSION.rot);
+    d === undefined ? circle(MANSION.x + ox, MANSION.z + oz, a) : turned(MANSION.x + ox, MANSION.z + oz, a, d, MANSION.rot);
+  }
+  const bc = Math.cos(BRIDGE.rot), bs = Math.sin(BRIDGE.rot), east = s.buildings.some(b => b.x > riverX(b.z));
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) * CELL - SIZE, z = (j + 0.5) * CELL - SIZE, dx = x - BRIDGE.x, dz = z - BRIDGE.z;
+    const along = Math.abs(dx * bc - dz * bs), across = Math.abs(dx * bs + dz * bc), water = Math.abs(x - riverX(z)) < RIVER_HALF - 0.6 && z > -45;
+    // in god mode water stops you and the bridge carries you; villagers have no use for the bridge or the far bank
+    const shut = god ? (along < BRIDGE.len / 2 - 0.5 && across > 1.25 && across < 2.2) || (water && !(along < BRIDGE.len / 2 && across <= 1.25))
+      : (along < BRIDGE.len / 2 + 0.3 && across < 2.4) || (!east && x > riverX(z) + 3 && z > -45);
+    if (shut) grid[j * N + i] = 1;
+  }
 
   const inside = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const free = (i, j) => inside(i, j) && !grid[j * N + i];
@@ -1281,7 +1305,7 @@ function navFor(s) {
   return c;
 }
 
-return { navFor, resetSolids, addSolid, treeRadius };
+return { navFor, resetSolids, addSolid, treeRadius, godNav: s => build(s, true) };
 })();
 
 // ---- src/render/scenery.js
@@ -1661,14 +1685,75 @@ function makeBuilding(scene, b) {
   return out;
 }
 
-return { flames, makeBuilding };
+// the Roman bridge and the mansion are part of everyone's world
+function makeLandmarks(scene) {
+  const { BRIDGE, MANSION, deckY } = m_src_sim_world_js;
+  const stones = ['#b8b0a0', '#a59d8e', '#c4bdae'];
+  // ----- bridge -----
+  const bridge = group(scene, BRIDGE.x, 0, BRIDGE.z); bridge.rotation.y = BRIDGE.rot;
+  const L = BRIDGE.len, W = BRIDGE.half * 2, top = x => 0.12 + 1.6 * Math.sin((x / L + 0.5) * Math.PI);
+  const side = new THREE.Shape();
+  side.moveTo(-L / 2, -1.8);
+  for (let i = 0; i <= 30; i++) { const x = -L / 2 + L * i / 30; side.lineTo(x, top(x) - 0.06); }
+  side.lineTo(L / 2, -1.8);
+  const arches = [[-5.4, 1.9, 1.5], [0, 2.3, 2.05], [5.4, 1.9, 1.5]]; // centre, half span, rise
+  for (let k = arches.length - 1; k >= 0; k--) { const [c, r, h] = arches[k]; side.lineTo(c + r, -1.8); side.lineTo(c + r, -0.75); for (let i = 1; i <= 16; i++) { const a = i / 16 * Math.PI; side.lineTo(c + Math.cos(a) * r, -0.75 + Math.sin(a) * h); } side.lineTo(c - r, -1.8); }
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: W, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: '#9e9686', roughness: 0.95 }));
+  wall.position.z = -W / 2; wall.castShadow = wall.receiveShadow = true; bridge.add(wall);
+  for (const z of [-W / 2 - 0.04, W / 2 + 0.04]) for (const [c, r, h] of arches) for (let i = 0; i <= 14; i++) {
+    const a = i / 14 * Math.PI, v = addBox(bridge, stones[i % 3], c + Math.cos(a) * (r + 0.2), -0.75 + Math.sin(a) * (h + 0.2), z, 0.34, 0.5, 0.14);
+    v.rotation.z = Math.atan2(Math.sin(a) * r, Math.cos(a) * h) - Math.PI / 2;
+  }
+  for (let i = 0; i < 22; i++) {
+    const x = -L / 2 + (i + 0.5) * L / 22, slope = Math.atan((top(x + 0.1) - top(x - 0.1)) / 0.2);
+    for (let k = 0; k < 3; k++) addBox(bridge, stones[(i + k) % 3], x, top(x) - 0.07, (k - 1) * 1.04, L / 22 - 0.04, 0.14, 1).rotation.z = slope;
+    for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) addBox(bridge, stones[i % 3], x, top(x) + 0.62, z, L / 22 + 0.02, 0.18, 0.34).rotation.z = slope;
+    if (i % 3 === 0 || i === 21) for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) addBox(bridge, '#8d8577', x, top(x) + 0.3, z, 0.34, 0.66, 0.3);
+  }
+  for (const x of [-L / 2 + 0.3, L / 2 - 0.3]) for (const z of [-W / 2, W / 2]) { addBox(bridge, '#cfc8b8', x, top(x) + 0.55, z, 0.55, 1.1, 0.55); addBall(bridge, '#e3c15a', x, top(x) + 1.3, z, 0.4); }
+  for (const c of [-2.75, 2.75]) for (const z of [-W / 2, W / 2]) addCone(bridge, '#9e9686', c, -0.5, z, 1, 1.6);
+
+  // ----- mansion -----
+  const home = group(scene, MANSION.x, height(MANSION.x, MANSION.z), MANSION.z); home.rotation.y = MANSION.rot;
+  const marble = '#f1ece0', trim = '#d9b25a', tile = '#a9472f';
+  addBox(home, '#cfc7b6', 0, 0.06, 0.2, 20, 0.12, 14.4);
+  addBox(home, marble, 0, 3.6, -2.5, 18, 7, 8);
+  addBox(home, trim, 0, 3.75, -2.5, 18.3, 0.22, 8.3); addBox(home, trim, 0, 7.15, -2.5, 18.6, 0.3, 8.6);
+  const glass = new THREE.MeshStandardMaterial({ color: '#27445e', roughness: 0.15, metalness: 0.4, emissive: '#ffcf73', emissiveIntensity: 0 });
+  for (const x of [-7.4, -4.8, -2.4, 2.4, 4.8, 7.4]) for (const y of [2.1, 5.5]) { addBox(home, trim, x, y, 1.53, 1.5, 2.2, 0.08); addBox(home, glass, x, y, 1.58, 1.24, 1.94, 0.06); addBox(home, trim, x, y, 1.63, 0.08, 1.94, 0.04); addBox(home, trim, x, y, 1.63, 1.24, 0.08, 0.04); }
+  for (const x of [-9.03, 9.03]) for (const z of [-4.6, -0.8]) for (const y of [2.1, 5.5]) { addBox(home, trim, x, y, z, 0.08, 2.2, 1.5); addBox(home, glass, x * 1.006, y, z, 0.06, 1.94, 1.24); }
+  addBox(home, trim, 0, 1.75, 1.54, 2.9, 3.4, 0.1); for (const x of [-0.66, 0.66]) { addBox(home, '#4a2c17', x, 1.65, 1.62, 1.26, 3.1, 0.08); addBall(home, '#e3c15a', x * 0.18, 1.6, 1.72, 0.18); }
+  addBox(home, glass, 0, 5.4, 1.6, 2.4, 2.4, 0.06);
+  // balcony over the door
+  addBox(home, marble, 0, 4, 2.3, 5, 0.2, 1.8); addBox(home, trim, 0, 4.85, 3.15, 5, 0.1, 0.12); for (let i = 0; i <= 10; i++) addCyl(home, marble, -2.4 + i * 0.48, 4.45, 3.15, 0.14, 0.75);
+  // portico: six columns and a pediment
+  for (const x of [-8.6, -5.2, -2, 2, 5.2, 8.6]) { addBox(home, marble, x, 0.3, 5.6, 0.95, 0.4, 0.95); addCyl(home, marble, x, 3.6, 5.6, 0.62, 6.4); addBox(home, trim, x, 6.9, 5.6, 0.92, 0.28, 0.92); }
+  addBox(home, marble, 0, 7.25, 3.6, 18.6, 0.45, 4.8);
+  const gable = new THREE.Shape(); gable.moveTo(-6, 0); gable.lineTo(6, 0); gable.lineTo(0, 2.3); gable.lineTo(-6, 0);
+  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(gable, { depth: 0.4, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: marble })); front.position.set(0, 7.47, 5.55); front.castShadow = true; home.add(front);
+  addBall(home, trim, 0, 8.3, 6, 1.1, 1.1, 0.2);
+  for (const k of [-1, 1]) { const r = addBox(home, tile, 0, 8.55, -2.5 + k * 2.2, 19, 0.3, 5); r.rotation.x = k * 0.5; }
+  addCyl(home, tile, 0, 9.75, -2.5, 0.55, 19).rotation.z = Math.PI / 2;
+  for (const x of [-9, 9]) { addBox(home, marble, x, 7.9, -2.5, 0.3, 1.4, 7); addBox(home, marble, x * 0.7, 9.6, -3.4, 0.9, 1.8, 0.9); }
+  // lamps, urns, hedges and a fountain
+  const lamp = new THREE.MeshStandardMaterial({ color: '#fff0c2', emissive: '#ffb84a', emissiveIntensity: 0.4 });
+  for (const x of [-3.4, 3.4]) { addCyl(home, '#33302c', x, 1, 7.6, 0.16, 2); addBall(home, lamp, x, 2.15, 7.6, 0.45); }
+  for (const x of [-9.3, -1.3, 1.3, 9.3]) { addCyl(home, '#b5694a', x, 0.45, 6.6, 0.7, 0.8); addBall(home, '#3f7a34', x, 1.15, 6.6, 0.85); }
+  for (const x of [-6.5, 6.5]) { addBox(home, '#3f6b2e', x, 0.55, 10.5, 6, 1, 0.9); for (let i = 0; i < 7; i++) addBall(home, ['#e8627a', '#f7f3ea'][i % 2], x - 2.6 + i * 0.87, 1.12, 10.5, 0.26); }
+  addCyl(home, marble, 0, 0.45, 11.5, 4.4, 0.7); addCyl(home, '#4aa3d6', 0, 0.83, 11.5, 3.9, 0.08); addCyl(home, marble, 0, 1.4, 11.5, 0.5, 1.4); addCyl(home, marble, 0, 2.15, 11.5, 1.7, 0.18); addBall(home, '#bfe6f7', 0, 2.55, 11.5, 0.5, 0.8, 0.5);
+  // stone path down to the bridge
+  for (let i = 0; i < 14; i++) addBox(home, stones[i % 3], (i % 2 - 0.5) * 0.9, 0.1, 13.8 + (i % 2) * 0.1 + Math.floor(i / 2) * 0.55, 0.85, 0.08, 0.5);
+  return { bridge, night(dark) { glass.emissiveIntensity = dark * 0.9; lamp.emissiveIntensity = 0.4 + dark * 1.4; } };
+}
+
+return { flames, makeBuilding, makeLandmarks };
 })();
 
 // ---- src/render/people.js
 const m_src_render_people_js = (() => {
 
 const { mat, addSoft: addBox, addHead, addCyl, addCone, addBall, group, emojiSprite } = m_src_render_kit_js;
-const { height, riverX } = m_src_sim_world_js;
+const { height, riverX, deckY } = m_src_sim_world_js;
 // A character built from simple shapes, with jointed limbs for animation.
 class Figure {
   constructor(p, kind = 'member') {
@@ -1776,8 +1861,41 @@ class Figure {
     addBox(this.load, '#9a7446', 0, 0, 0, 0.55, 0.5, 0.35);
     this.load.visible = false;
     if (raider) addCyl(this.head, '#8b1e1e', 0, 0.17, 0, fw, 0.09).scale.z = 0.53;
-    const s = p.stage === 'child' ? 0.66 : 1;
+    if (this.kind === 'god') this.godGear();
+    const s = p.stage === 'child' ? 0.66 : this.kind === 'god' ? 1.13 : 1;
     this.body.scale.set(s, s, s);
+  }
+
+  // long leather coat, aviators and a great sword on the back
+  godGear() {
+    const leather = new THREE.MeshStandardMaterial({ color: '#2a1d17', roughness: 0.42, metalness: 0.15 });
+    const edge = new THREE.MeshStandardMaterial({ color: '#5b4030', roughness: 0.5 });
+    const steel = new THREE.MeshStandardMaterial({ color: '#dfe7f0', roughness: 0.2, metalness: 0.85 });
+    const gold = new THREE.MeshStandardMaterial({ color: '#e0b354', roughness: 0.3, metalness: 0.8 });
+    const glow = new THREE.MeshBasicMaterial({ color: '#63e6ff' });
+    const lens = new THREE.MeshStandardMaterial({ color: '#2b3a4a', roughness: 0.05, metalness: 0.95 });
+    const t = this.torso;
+    addBox(t, leather, 0, 0.48, -0.08, 0.74, 0.86, 0.38);
+    for (const x of [-0.25, 0.25]) { addBox(t, leather, x, 0.48, 0.17, 0.27, 0.86, 0.14); addBox(t, edge, x * 0.62, 0.68, 0.255, 0.11, 0.44, 0.04).rotation.z = x * 1.2; addBox(t, edge, x * 1.25, 0.95, 0.02, 0.2, 0.22, 0.34).rotation.z = -x * 1.4; addBox(t, edge, x * 1.55, 0.87, 0, 0.3, 0.14, 0.4); }
+    for (const y of [0.32, 0.46, 0.6]) addBall(t, steel, 0.16, y, 0.25, 0.055);
+    addBox(t, edge, 0, 0.13, 0.02, 0.78, 0.11, 0.55); addBox(t, gold, 0, 0.13, 0.3, 0.16, 0.13, 0.05);
+    addBox(t, leather, 0, -0.34, -0.26, 0.72, 0.86, 0.1).rotation.x = 0.1;
+    addBox(t, glow, 0, 0.11, -0.3, 0.6, 0.025, 0.02);
+    this.legs.forEach((leg, i) => { const k = i ? 1 : -1; addBox(leg, leather, k * 0.12, -0.34, 0, 0.12, 0.78, 0.34); addBox(leg, leather, k * 0.04, -0.34, 0.14, 0.2, 0.78, 0.07); addBox(leg, '#17120f', 0, -0.76, 0.02, 0.27, 0.3, 0.3); });
+    for (const a of this.arms) { addCyl(a, leather, 0, -0.2, 0, 0.22, 0.42); addCyl(a, leather, 0, -0.55, 0, 0.18, 0.44); addCyl(a, edge, 0, -0.73, 0, 0.22, 0.11); }
+    // aviators
+    const h = this.head;
+    for (const x of [-0.13, 0.13]) { addBall(h, gold, x, 0.03, 0.305, 0.23, 0.175, 0.05); addBall(h, lens, x, 0.028, 0.318, 0.2, 0.15, 0.05); addBall(h, '#cfefff', x - 0.04, 0.06, 0.348, 0.035, 0.02, 0.01); addBox(h, gold, x * 1.95, 0.06, 0.16, 0.022, 0.022, 0.3); }
+    addBox(h, gold, 0, 0.085, 0.32, 0.09, 0.02, 0.02);
+    // the sword, slung from right shoulder to left hip
+    const sword = group(t, 0.02, 0.42, -0.47); sword.rotation.z = -0.62;
+    addBox(sword, steel, 0, -0.28, 0, 0.21, 1.5, 0.06); addBox(sword, glow, 0, -0.2, -0.035, 0.04, 1.25, 0.012);
+    addCone(sword, steel, 0, -1.17, 0, 0.21, 0.3).rotation.x = Math.PI;
+    addBox(sword, gold, 0, 0.53, 0, 0.62, 0.11, 0.12); for (const x of [-0.35, 0.35]) addCone(sword, gold, x, 0.62, 0, 0.13, 0.26).rotation.z = -x * 1.6;
+    addBall(sword, glow, 0, 0.53, -0.07, 0.1);
+    addCyl(sword, edge, 0, 0.8, 0, 0.1, 0.45); addBall(sword, gold, 0, 1.07, 0, 0.18);
+    addBox(t, edge, 0.02, 0.45, -0.31, 0.1, 1.05, 0.04).rotation.z = 0.75;
+    this.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
 
   hair(p) {
@@ -1816,6 +1934,7 @@ class Figure {
       for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.05, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.24 + (i % 3) * 0.07, Math.min(z, 0.1), 0.23); }
       for (let k = 0; k < 9; k++) { const a = -0.15 + k / 8 * (Math.PI + 0.3), x = Math.cos(a) * 0.34, z = -0.07 - Math.sin(a) * 0.3;
         for (let i = 0; i < 6; i++) addBall(h, c, x * (1 + i * 0.03) + Math.cos(i * 2.1 + k) * 0.045, 0.12 - i * 0.14 - (k % 2) * 0.05, z + Math.sin(i * 2.1 + k) * 0.045, 0.19 - i * 0.008); } }
+    if (style === 'short curls') { for (let i = 0; i < 38; i++) { const a = i * 2.4, u = i / 38, y = 0.4 - u * 0.36, r = 0.12 + u * 0.24, z = Math.sin(a) * r - 0.07; addBall(h, c, Math.cos(a) * r, y + (z > 0.08 ? 0.05 : 0), Math.min(z, 0.2), 0.17); } }
     if (style === 'curly') for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.3 - (i % 3) * 0.04, z = Math.sin(a) * r - 0.09; addBall(h, c, Math.cos(a) * r, 0.2 + (i % 4) * 0.07 - (z < -0.2 ? 0.14 : 0), Math.min(z, 0.12), 0.24); }
     if (style === 'spiky') for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.19, z = (Math.floor(i / 3) - 1) * 0.18 - 0.05; const k = addCone(h, c, x * 1.1, 0.4 - Math.abs(x) * 0.3, z, 0.18, 0.26); k.rotation.set(z * 1.2, 0, -x * 1.8); }
   }
@@ -1857,6 +1976,7 @@ class Figure {
   animate(p, pose, time, tool) {
     const t = time * 1 + this.phase;
     let y = height(p.x, p.z);
+    if (this.kind === 'god') y = Math.max(y, deckY(p.x, p.z) ?? y);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.position.set(p.x, y, p.z);
     let d = (p.face_dir || 0) - this.root.rotation.y;
@@ -2293,6 +2413,8 @@ class View {
     this.footShade = m_src_render_real_js.shadowSet(scene, 80);
     this.river = makeRiver(); scene.add(this.river.mesh);
     this.straw = scatter(scene);
+    this.landmarks = m_src_render_buildings_js.makeLandmarks(scene);
+    { const { BRIDGE, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[MANSION.x, MANSION.z, 16], [58, 38, 7], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
     this.updateForest = makeForest(scene, state.trees);
     this.updateStore = makeStore(scene);
     this.figures = new Map();
@@ -2640,7 +2762,11 @@ class View {
     this.rig.update(dt);
     this.stargaze(dt, selectedId, opts.cinematic);
     this.sky();
+    const hour = (s.time % 1440) / 60;
+    this.landmarks.night(hour >= 20 || hour < 6 ? 1 : hour >= 18 ? (hour - 18) / 2 : 0);
+    if (this.avatar) this.avatar.figure.animate(this.avatar.p, this.avatar.pose, time);
     let k = 0;
+    if (this.avatar) this.footShade.put(k++, this.avatar.figure.root.position.x, this.avatar.figure.root.position.z, 0.7);
     for (const fig of this.figures.values()) if (k < 80) this.footShade.put(k++, fig.root.position.x, fig.root.position.z, fig.baby ? 0.4 : 0.6);
     this.footShade.mesh.count = k;
     this.atmo.update(dt, time, s);
@@ -2648,7 +2774,7 @@ class View {
   }
 }
 
-return { poseFor, View };
+return { poseFor, View, Figure };
 })();
 
 // ---- src/sim/needs.js
@@ -3881,7 +4007,7 @@ const m_src_sim_index_js = (() => {
 const { navFor } = m_src_sim_nav_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const { rand, log, living, built, rel } = m_src_sim_state_js;
-const { SETTLEMENT, STORE_SPOT, riverX, RIVER_HALF, FOOT, turn } = m_src_sim_world_js;
+const { SETTLEMENT, STORE_SPOT, riverX, RIVER_HALF, FOOT, turn, BRIDGE } = m_src_sim_world_js;
 const { updateEnvironment, dailyEnvironment } = m_src_sim_environment_js;
 const { updateNeeds, sicken, isNight } = m_src_sim_needs_js;
 const { updateTask, autonomy, endTask } = m_src_sim_tasks_js;
@@ -3955,6 +4081,8 @@ function roomError(s, type, x, z, rot, skip) {
   if (Math.abs(x) > 100 || Math.abs(z) > 100) return 'Too close to the edge of the map';
   if (z < -40) return 'Too steep: the mountain starts here';
   if (Math.abs(x - riverX(z)) < RIVER_HALF + Math.min(box.w, box.d) + 1) return 'Too close to the river';
+  if (x > riverX(z)) return 'You cannot build across the river';
+  if (crosses(box, { x: BRIDGE.x, z: BRIDGE.z, w: BRIDGE.len / 2, d: 2.4, rot: BRIDGE.rot })) return 'That would block the bridge';
   if (inBox(box, STORE_SPOT.x, STORE_SPOT.z, 1.8)) return 'That is the storage area';
   for (const b of s.buildings) if (b !== skip && FOOT[b.type] && crosses(box, boxOf(b.type, b.x, b.z, b.rot))) return 'Overlaps another structure';
   return null;
@@ -4179,7 +4307,7 @@ Not enough materials yet=Ainda não há materiais suficientes
 Requires that development branch=Requer esse ramo de desenvolvimento
 You already have the maximum=Já tem o máximo
 Too far from the camp=Demasiado longe do acampamento
-Too close to the river=Demasiado perto do rio
+You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|👑 A new visitor is at your gate. Let them in?=👑 Um novo visitante está ao portão. Deixas entrar?|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
 That is the storage area=Essa é a zona do armazém
 Rocks or trees are in the way=Há rochas ou árvores no caminho
 Overlaps another structure=Fica em cima de outra construção
@@ -5516,6 +5644,7 @@ async function changeUser(next) {
 async function logOut() {
   await game?.save(false);
   await queue;
+  await closeCamp();
   if (db) await db.auth.signOut({ scope: 'local' });
   else { try { localStorage.removeItem(LAST_USER); } catch {} user = null; stop(); menu(); }
 }
@@ -5585,6 +5714,7 @@ function start(state) {
     if (g.speed && !blocked) tick(state, dt / REAL_SECONDS_PER_MINUTE * g.speed);
     if (state.newDay) { state.newDay = false; g.save(false); }
     if (byId(state, g.selected)?.dead) g.selected = living(state)[0]?.id;
+    hostFrame(g, dt);
     g.view.render(dt, now / 1000, g.selected, { cinematic: g.cinematic });
     m_src_ui_audio_js.update(state, g.view.rig.target, g.selected, !!g.speed && !blocked);
     g.bubbles.update(state, g.view, now, !g.speed || !!blocked);
@@ -5611,6 +5741,8 @@ function start(state) {
 
 function stop() {
   if (!game) return;
+  if (host.guest) send(host.ch, 'end', { sid: host.guest.sid });
+  dropGuest(); hideAsk();
   game.running = false;
   cancelAnimationFrame(game.raf);
   removeEventListener('keydown', game.keys);
@@ -5629,6 +5761,311 @@ setInterval(() => game?.save(false), 30000);
 addEventListener('visibilitychange', () => { if (document.hidden) game?.save(false); });
 addEventListener('pagehide', () => game?.save(false));
 window.wildroots = { get game() { return game; } };
+
+// ---- visits: the game master may knock on an open camp, and the player decides whether to let them in
+const topicFor = uid => `wildroots:camp:${uid}`;
+async function openChannel(uid, handlers) {
+  await db.realtime.setAuth();
+  const ch = db.channel(topicFor(uid), { config: { private: true, broadcast: { self: false } } });
+  for (const [event, fn] of Object.entries(handlers)) ch.on('broadcast', { event }, m => fn(m.payload || {}));
+  await new Promise((done, fail) => ch.subscribe(status => {
+    if (status === 'SUBSCRIBED') done();
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { db.removeChannel(ch); fail(new Error(status)); }
+  }));
+  return ch;
+}
+const send = (ch, event, payload) => ch?.send({ type: 'broadcast', event, payload });
+const finite = (v, limit = 110) => Number.isFinite(v) ? Math.max(-limit, Math.min(limit, v)) : 0;
+const worldOf = s => JSON.parse(JSON.stringify({ ...s, alerts: [], log: [] }));
+const movingParts = s => ({ time: s.time, env: s.env, res: s.res, wildGoats: s.wildGoats, people: s.people, visitors: s.visitors, goats: s.goats });
+
+function godPerson() {
+  const { MANSION, turn } = m_src_sim_world_js, [dx, dz] = turn(0, 8, MANSION.rot);
+  return { id: -1, name: 'Game Master', gender: 'male', stage: 'adult', skin: '#f0c3a0', hair: '#3a2416', hairStyle: 'short curls', beard: 'full', face: 'square', cloth: '#2a1d17', outfit: 'shirt', clothes: false, happiness: 70, face_dir: MANSION.rot, x: MANSION.x + dx, z: MANSION.z + dz };
+}
+
+function panel(id, place) {
+  let el = $(id);
+  if (!el) {
+    el = document.createElement('div'); el.id = id;
+    el.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);z-index:60;box-sizing:border-box;width:max-content;max-width:92vw;background:rgba(30,26,20,.95);color:#f3ead7;border:1px solid #c9a45a;border-radius:14px;padding:10px 14px;font:600 14px system-ui;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);${place}`;
+    document.body.append(el);
+  }
+  return el;
+}
+
+// --- the player's side
+const host = { uid: null, ch: null, busy: false, beat: 0, guest: null, asking: null, n: 0 };
+
+const hideAsk = () => { clearTimeout(host.asking?.timer); host.asking = null; $('visit-ask')?.remove(); };
+function dropGuest(told) {
+  if (host.guest && told) game?.hud.toast('Your visitor has left', 'good');
+  if (game?.view?.avatar) { game.view.scene.remove(game.view.avatar.figure.root); game.view.avatar = null; }
+  host.guest = null;
+  $('visit-bar')?.remove();
+}
+function answer(sid, ok) {
+  hideAsk();
+  send(host.ch, 'answer', { sid, ok });
+  if (!ok || !game) return;
+  host.guest = { sid, p: godPerson(), seen: Date.now() };
+  Object.assign(host.guest, { tx: host.guest.p.x, tz: host.guest.p.z, walking: false });
+  send(host.ch, 'world', { sid, state: worldOf(game.state) });
+  const bar = panel('visit-bar', 'top:calc(env(safe-area-inset-top) + 64px)');
+  bar.innerHTML = '👑 A visitor is in your camp <button type="button">Ask to leave</button>';
+  translate(bar);
+  bar.querySelector('button').onclick = () => { send(host.ch, 'end', { sid }); dropGuest(); };
+}
+const fromGuest = m => host.guest && m.sid === host.guest.sid;
+const hostEvents = {
+  knock({ sid }) {
+    if (!sid) return;
+    if (!game || (host.guest && Date.now() - host.guest.seen < 15000)) { send(host.ch, 'answer', { sid, ok: false }); return; }
+    dropGuest(); hideAsk();
+    const box = panel('visit-ask', 'top:30%');
+    box.innerHTML = '<p style="margin:4px 0 10px">👑 A new visitor is at your gate. Let them in?</p><p style="margin:0 0 10px;font-weight:400;font-size:12px;opacity:.8">They will see your camp while they are here.</p><button type="button" data-yes>Let them in</button> <button type="button" data-no>Not now</button>';
+    translate(box);
+    box.querySelector('[data-yes]').onclick = () => answer(sid, true);
+    box.querySelector('[data-no]').onclick = () => answer(sid, false);
+    host.asking = { sid, timer: setTimeout(() => answer(sid, false), 60000) };
+  },
+  pos(m) { if (!fromGuest(m)) return; Object.assign(host.guest, { tx: finite(m.x), tz: finite(m.z), walking: !!m.w, seen: Date.now() }); host.guest.p.face_dir = finite(m.f, 7); },
+  bye(m) { if (host.asking?.sid === m.sid) hideAsk(); if (fromGuest(m)) dropGuest(true); },
+};
+
+async function closeCamp() {
+  const { uid, ch } = host;
+  if (!uid) return;
+  if (host.guest) send(ch, 'end', { sid: host.guest.sid });
+  dropGuest(); hideAsk();
+  host.uid = host.ch = null; host.beat = 0;
+  try { await db.from('wildroots_online').delete().eq('user_id', uid); await db.removeChannel(ch); } catch {}
+}
+
+// a signed-in player with a camp open is listed as online
+async function hostTick() {
+  if (!db || GOD || host.busy) return;
+  host.busy = true;
+  try {
+    const want = user && game ? user.id : null;
+    if (host.uid && host.uid !== want) await closeCamp();
+    if (!want) return;
+    if (!host.ch) { host.ch = await openChannel(want, hostEvents); host.uid = want; }
+    if (Date.now() - host.beat > 20000) {
+      const first = living(game.state)[0];
+      const { error } = await db.from('wildroots_online').upsert({ user_id: want, camp: `${first?.name || 'Someone'}'s camp`.slice(0, 80) });
+      if (!error) host.beat = Date.now();
+    }
+  } catch (err) { console.warn('visits unavailable', err); }
+  finally { host.busy = false; }
+}
+function hostSend() {
+  if (!host.guest) return;
+  if (!game) return;
+  if (Date.now() - host.guest.seen > 45000) { dropGuest(true); return; }
+  if (++host.n % 8 === 0) send(host.ch, 'world', { sid: host.guest.sid, state: worldOf(game.state) });
+  else send(host.ch, 'tick', { sid: host.guest.sid, ...movingParts(game.state) });
+}
+function hostFrame(g, dt) {
+  const v = host.guest;
+  if (!v) return;
+  if (!g.view.avatar) { g.view.avatar = { p: v.p, pose: 'idle', figure: new m_src_render_people_js.Figure(v.p, 'god') }; g.view.scene.add(g.view.avatar.figure.root); }
+  const k = Math.min(1, dt * 10);
+  if (Math.hypot(v.tx - v.p.x, v.tz - v.p.z) > 6) { v.p.x = v.tx; v.p.z = v.tz; }
+  v.p.x += (v.tx - v.p.x) * k; v.p.z += (v.tz - v.p.z) * k;
+  g.view.avatar.pose = v.walking ? 'walk' : 'idle';
+}
+setInterval(hostTick, 3000);
+setInterval(hostSend, 500);
+addEventListener('pagehide', () => { if (host.guest) send(host.ch, 'end', { sid: host.guest.sid }); });
+
+// ---- god mode (?god): one character roaming the map. Saved camps are never touched.
+const GOD = new URLSearchParams(location.search).has('god');
+function startGod() {
+  const { MANSION, deckY, height } = m_src_sim_world_js;
+  const emptyWorld = () => {
+    const s = newState([m_src_sim_state_js.randomCharacterDef()], 4242);
+    Object.assign(s, { people: [], rels: {}, goats: [], visitors: [], time: 10 * 60 });
+    for (const k in s.res) s.res[k] = 0;
+    return s;
+  };
+  $('menu').hidden = true; $('account').hidden = true;
+  const p = godPerson();
+  let state, view, walking, flag, path = [], goal = null, shape = '';
+  let visit = null; // { sid, uid, camp, ch, live, seen }
+
+  const walkTo = point => { path = walking.route(p.x, p.z, point.x, point.z); goal = path[path.length - 1] || null; view.rig.follow = 'god'; };
+  const shapeOf = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done]), s.trees.length]);
+
+  function show(next) {
+    view?.dispose();
+    state = next; path = []; goal = null; shape = shapeOf(state);
+    Object.assign(p, godPerson());
+    view = new View($('view'), state, e => {
+      view.hit(e);
+      const hit = view.ray.intersectObjects([view.terrain, view.landmarks.bridge], true)[0];
+      if (hit) walkTo(hit.point);
+    }, () => {});
+    walking = m_src_sim_nav_js.godNav(state);
+    view.avatar = { p, pose: 'idle', figure: new m_src_render_people_js.Figure(p, 'god') };
+    view.scene.add(view.avatar.figure.root);
+    flag = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), new THREE.MeshBasicMaterial({ color: '#63e6ff', side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    flag.rotation.x = -Math.PI / 2; view.scene.add(flag);
+    Object.assign(view.rig.now, { x: p.x, z: p.z, yaw: -1.2, pitch: 0.42, dist: 20 }); Object.assign(view.rig.goal, { x: p.x, z: p.z, yaw: -1.2, pitch: 0.42, dist: 20 });
+    view.rig.target.set(p.x, 1.5, p.z); view.rig.follow = 'god';
+  }
+
+  // --- the little menu
+  $('hud').innerHTML = '';
+  const bar = panel('god-bar', 'top:calc(env(safe-area-inset-top) + 10px);white-space:nowrap;pointer-events:auto');
+  const list = panel('god-worlds', 'top:calc(env(safe-area-inset-top) + 72px);min-width:260px;max-height:60vh;overflow:auto');
+  list.hidden = true;
+  let note = '';
+  const drawBar = () => {
+    bar.innerHTML = '<span></span> <button type="button" data-a="find">📍 Find me</button> <button type="button" data-a="worlds"></button>';
+    bar.querySelector('span').textContent = visit?.live ? `👑 ${visit.camp}` : '👑 God mode';
+    bar.querySelector('[data-a=worlds]').textContent = visit ? '🚪 Leave' : '🌍 Worlds';
+  };
+  bar.onclick = e => {
+    const a = e.target.dataset.a;
+    if (a === 'find') { view.rig.follow = 'god'; view.rig.goal.dist = Math.min(view.rig.goal.dist, 20); }
+    if (a === 'worlds') {
+      if (visit) { leave('You left the camp.'); return; }
+      list.hidden = !list.hidden; note = '';
+      if (!list.hidden) worlds();
+    }
+  };
+  function message(text) {
+    list.innerHTML = '<p style="margin:2px 0 8px"></p><button type="button" data-a="close">Close</button>';
+    list.querySelector('p').textContent = text;
+    list.hidden = false;
+  }
+  list.onclick = e => {
+    const a = e.target.dataset.a;
+    if (a === 'close') list.hidden = true;
+    if (a === 'refresh') worlds();
+    if (a === 'logout') db.auth.signOut({ scope: 'local' }).then(worlds);
+  };
+  async function worlds() {
+    if (visit) return;
+    if (!db) { message('Online worlds are unavailable right now.'); return; }
+    const { data: { session } } = await db.auth.getSession();
+    user = session?.user || null;
+    if (!user) {
+      list.innerHTML = `<form style="display:grid;gap:8px"><span>Game master log in</span>
+        <input type="email" name="email" placeholder="Email" autocomplete="username" required>
+        <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+        <button>Log in</button><span data-err style="color:#ffb3a0"></span><button type="button" data-a="close">Close</button></form>`;
+      list.querySelector('form').onsubmit = async ev => {
+        ev.preventDefault();
+        const f = ev.target, { error } = await db.auth.signInWithPassword({ email: f.elements.email.value.trim(), password: f.elements.password.value });
+        if (error) f.querySelector('[data-err]').textContent = error.message; else worlds();
+      };
+      return;
+    }
+    const me = await db.from('wildroots_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+    if (!me.data) {
+      message(me.error ? 'Could not reach the server.' : `${user.email} is not set up as the game master.`);
+      list.insertAdjacentHTML('beforeend', ' <button type="button" data-a="logout">Log out</button>');
+      return;
+    }
+    const { data, error } = await db.rpc('wildroots_open_camps');
+    if (visit || list.hidden) return;
+    if (error) { message('Could not load the worlds.'); return; }
+    list.innerHTML = '<div style="margin-bottom:8px">Online worlds</div><p data-note style="margin:0 0 8px;font-weight:400"></p><div data-rows style="display:grid;gap:6px"></div><p><button type="button" data-a="refresh">Refresh</button> <button type="button" data-a="close">Close</button></p>';
+    list.querySelector('[data-note]').textContent = note;
+    const rows = list.querySelector('[data-rows]');
+    if (!data.length) rows.textContent = 'Nobody is online right now.';
+    for (const camp of data) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = `Visit ${camp.camp}${camp.user_id === user.id ? ' (yours)' : ''}`;
+      b.onclick = () => knock(camp);
+      rows.append(b);
+    }
+  }
+  setInterval(() => { if (!list.hidden && !visit && list.querySelector('[data-rows]')) worlds(); }, 8000);
+
+  // --- visiting
+  async function knock(camp) {
+    if (visit) return;
+    const v = visit = { sid: Math.random().toString(36).slice(2), uid: camp.user_id, camp: camp.camp, ch: null, live: false, seen: Date.now() };
+    drawBar(); message(`Asking to be let into ${camp.camp}…`);
+    const mine = m => visit === v && m.sid === v.sid;
+    try {
+      v.ch = await openChannel(camp.user_id, {
+        answer(m) { if (!mine(m)) return; v.seen = Date.now(); if (!m.ok) leave('They said not now.'); else message('They are letting you in…'); },
+        world(m) {
+          if (!mine(m) || !m.state?.people) return;
+          v.seen = Date.now();
+          if (!v.live) { v.live = true; list.hidden = true; show(prepare(m.state)); drawBar(); }
+          else merge(m.state, true);
+        },
+        tick(m) { if (mine(m) && v.live) { v.seen = Date.now(); merge(m, false); } },
+        end(m) { if (mine(m)) leave('The visit ended.'); },
+      });
+      if (visit !== v) { db.removeChannel(v.ch); return; }
+      send(v.ch, 'knock', { sid: v.sid });
+    } catch (err) { console.warn(err); if (visit === v) leave('Could not reach that world.'); }
+  }
+  function leave(why) {
+    const v = visit;
+    if (!v) return;
+    visit = null;
+    if (v.ch) Promise.resolve(send(v.ch, 'bye', { sid: v.sid })).finally(() => db.removeChannel(v.ch));
+    if (v.live) show(emptyWorld());
+    drawBar(); note = why; message(why);
+  }
+  const moving = s => [...s.people, ...s.visitors, ...s.goats];
+  const prepare = s => { for (const o of moving(s)) { o.tx = o.x; o.tz = o.z; } return s; };
+  function merge(next, whole) {
+    for (const key of ['people', 'visitors', 'goats']) {
+      if (!Array.isArray(next[key])) continue;
+      const old = new Map(state[key].map(o => [o.id, o]));
+      state[key] = next[key].map(n => { const o = old.get(n.id); return o ? Object.assign(o, n, { x: o.x, z: o.z, tx: n.x, tz: n.z }) : { ...n, tx: n.x, tz: n.z }; });
+    }
+    for (const key of whole ? ['time', 'env', 'res', 'wildGoats', 'buildings', 'trees', 'raid'] : ['time', 'env', 'res', 'wildGoats']) if (next[key] !== undefined) state[key] = next[key];
+    if (whole && shapeOf(state) !== shape) { shape = shapeOf(state); walking = m_src_sim_nav_js.godNav(state); }
+  }
+
+  show(emptyWorld());
+  drawBar();
+  import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(({ createClient }) => { db = createClient(SUPABASE_URL, SUPABASE_KEY); if (!list.hidden) worlds(); }).catch(() => {});
+
+  let last = performance.now(), told = 0;
+  const frame = now => {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    if (!visit?.live) state.time += dt / REAL_SECONDS_PER_MINUTE;
+    let step = (path.length > 2 ? 7 : 4.5) * dt;
+    const walk = path.length > 0;
+    while (path.length && step > 0) {
+      const to = path[0], dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.001) p.face_dir = Math.atan2(dx, dz);
+      if (d <= step) { p.x = to.x; p.z = to.z; step -= d; path.shift(); }
+      else { p.x += dx / d * step; p.z += dz / d * step; step = 0; }
+    }
+    if (visit?.live) for (const o of moving(state)) {
+      if (Math.hypot(o.tx - o.x, o.tz - o.z) > 6) { o.x = o.tx; o.z = o.tz; }
+      o.x += (o.tx - o.x) * Math.min(1, dt * 6); o.z += (o.tz - o.z) * Math.min(1, dt * 6);
+    }
+    view.avatar.pose = walk ? 'walk' : 'idle';
+    flag.visible = !!goal && path.length > 0;
+    if (flag.visible) flag.position.set(goal.x, Math.max(height(goal.x, goal.z), deckY(goal.x, goal.z) ?? -9) + 0.2, goal.z);
+    if (view.rig.follow === 'god') view.rig.focus(p.x, p.z);
+    view.render(dt, now / 1000, undefined, { cinematic: false });
+    view.ring.visible = view.marker.visible = false;
+    requestAnimationFrame(frame);
+  };
+  // told apart from the drawing loop so the host hears from us even if this tab is in the background
+  setInterval(() => {
+    const v = visit;
+    if (!v?.ch) return;
+    const now = Date.now();
+    if (now - v.seen > (v.live ? 20000 : 75000)) { leave(v.live ? 'They went away.' : 'Nobody answered.'); return; }
+    if (v.live && (path.length || now - told > 900)) { told = now; send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0 }); }
+  }, 150);
+  requestAnimationFrame(frame);
+  window.wildroots.god = { p, walkTo, knock, get state() { return state; }, get view() { return view; }, get path() { return path; }, get visit() { return visit; } };
+}
 // ---- new version notice: GitHub Pages stamps every deploy with a new Last-Modified date
 const RESUME = 'wildroots-resume';
 const loadedStamp = Date.parse(document.lastModified);
@@ -5659,6 +6096,7 @@ setInterval(checkForUpdate, 120000);
 addEventListener('visibilitychange', checkForUpdate);
 setTimeout(checkForUpdate, 5000);
 
+if (GOD) startGod(); else {
 let resume = false;
 try { resume = !!sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); } catch {}
 let returning = false;
@@ -5666,6 +6104,7 @@ try { returning = !!localStorage.getItem(LAST_USER) || !!localStorage.getItem('s
 // don't flash the new-game screen while a returning player is being signed in
 if (returning) loading(); else if (resume && local.get(null)) start(local.get(null)); else menu();
 connect();
+}
 
 return {  };
 })();
