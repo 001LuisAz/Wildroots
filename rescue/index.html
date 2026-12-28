@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wildroots · Recover a save</title>
+<style>
+ body{margin:0;background:#1f2a1c;color:#f3ead6;font:16px/1.45 system-ui,sans-serif;padding:20px 16px 48px}
+ main{max-width:520px;margin:auto} h1{font-size:22px} h2{font-size:17px;margin:28px 0 8px}
+ .card{background:#2c3826;border:1px solid #6d6440;border-radius:12px;padding:12px 14px;margin:10px 0}
+ .card b{display:block} .card small{display:block;opacity:.75;margin:2px 0 8px}
+ input,button{font:inherit;border-radius:8px;padding:10px 12px;border:1px solid #8a7c4a}
+ input{width:100%;box-sizing:border-box;margin:4px 0;background:#f3ead6;color:#222}
+ button{background:#e0b84a;color:#2a2008;font-weight:600;cursor:pointer} a{color:#f0cf6d}
+</style></head><body><main>
+<h1 id="title"></h1><p id="intro"></p><div id="account"></div><p id="msg" role="status"></p>
+<h2 id="h-acc"></h2><div id="cloud"></div><h2 id="h-dev"></h2><div id="device"></div><h2 id="h-old"></h2><div id="history"></div>
+<p><a href="../" id="open"></a></p>
+</main><script type="module">
+const pt = /^pt/i.test(navigator.language);
+const T = pt ? {
+  title: 'Recuperar um jogo guardado', intro: 'Abrir esta página não muda nada. Só muda se escolher uma cópia. Antes disso, feche o jogo em todos os telemóveis e computadores.',
+  acc: 'Na sua conta agora', dev: 'Cópias neste dispositivo', old: 'Cópias antigas no servidor', open: 'Abrir o jogo',
+  day: 'Dia', people: 'habitantes', builds: 'construções', saved: 'guardado', none: 'Nenhuma.', use: 'Usar esta cópia', login: 'Entrar', email: 'Email', pass: 'Palavra-passe', in: 'Sessão iniciada como ',
+  signin: 'Entre na sua conta para ver e recuperar as cópias.', sure: 'Substituir o jogo da sua conta por esta cópia?', done: 'Feito. Essa cópia é agora o jogo da sua conta. Toque em "Abrir o jogo".', fail: 'Não foi possível. Verifique a ligação e tente outra vez.',
+  guest: 'Sem conta (convidado)', mine: 'Cópia da conta', spare: 'Cópia de reserva' }
+: { title: 'Recover a saved game', intro: 'Opening this page changes nothing. It only changes when you pick a copy. Before that, close the game on every phone and computer.',
+  acc: 'In your account now', dev: 'Copies on this device', old: 'Older copies on the server', open: 'Open the game',
+  day: 'Day', people: 'villagers', builds: 'buildings', saved: 'saved', none: 'None.', use: 'Use this copy', login: 'Log in', email: 'Email', pass: 'Password', in: 'Signed in as ',
+  signin: 'Log in to see and restore copies.', sure: 'Replace the game in your account with this copy?', done: 'Done. That copy is now your account\'s game. Tap "Open the game".', fail: 'That did not work. Check your connection and try again.',
+  guest: 'Without an account (guest)', mine: 'Account copy', spare: 'Spare copy' };
+document.documentElement.lang = pt ? 'pt' : 'en';
+const $ = id => document.getElementById(id), el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+for (const [id, k] of [['title', 'title'], ['intro', 'intro'], ['h-acc', 'acc'], ['h-dev', 'dev'], ['h-old', 'old'], ['open', 'open']]) $(id).textContent = T[k];
+const KEY = 'wildroots-save-v1', valid = s => s?.version === 1 ? s : null;
+const read = k => { try { return valid(JSON.parse(localStorage.getItem(k))); } catch { return null; } };
+let db, user = null, current = null;
+
+function card(box, label, camp) {
+  const c = el('div'); c.className = 'card';
+  const alive = (camp.people || []).filter(p => !p.dead);
+  c.append(el('b', `${T.day} ${Math.floor((camp.time || 0) / 1440) + 1} · ${alive.length} ${T.people} · ${(camp.buildings || []).length} ${T.builds}`));
+  c.append(el('small', `${label} · ${T.saved} ${camp.savedAt ? new Date(camp.savedAt).toLocaleString() : '?'}`));
+  c.append(el('small', alive.slice(0, 8).map(p => p.name).join(', ')));
+  if (user && box.id !== 'cloud') { const b = el('button', T.use); b.onclick = () => restore(camp); c.append(b); }
+  box.append(c);
+}
+function fill(id, list) { const box = $(id); box.replaceChildren(); list.forEach(([label, camp]) => card(box, label, camp)); if (!list.length) box.append(el('p', T.none)); }
+
+function deviceCopies() {
+  const list = [];
+  for (const k of Object.keys(localStorage)) {
+    if (k !== KEY && !k.startsWith(KEY + ':')) continue;
+    const camp = read(k);
+    if (!camp) continue;
+    const [, uid, old] = k.split(':');
+    // another account's copies on a shared device are not offered
+    if (uid && user && uid !== user.id) continue;
+    if (uid && !user) continue;
+    list.push([!uid ? T.guest : old ? T.spare : T.mine, camp]);
+  }
+  return list.sort((a, b) => (b[1].time || 0) - (a[1].time || 0));
+}
+
+async function draw() {
+  fill('device', deviceCopies());
+  fill('cloud', []); fill('history', []);
+  if (!user) return;
+  const now = await db.from('wildroots_saves').select('data').eq('user_id', user.id).maybeSingle();
+  const past = await db.from('wildroots_save_history').select('data, saved_at').eq('user_id', user.id).order('id', { ascending: false }).limit(60);
+  if (now.error || past.error) $('msg').textContent = T.fail;
+  current = valid(now.data?.data);
+  fill('cloud', current ? [[T.acc, current]] : []);
+  fill('history', (past.data || []).filter(r => valid(r.data)).map(r => [T.old, r.data]));
+}
+
+async function restore(camp) {
+  if (!confirm(T.sure)) return;
+  const key = `${KEY}:${user.id}`;
+  try { if (current) localStorage.setItem(`${key}:old:${current.savedAt || 0}`, JSON.stringify(current)); } catch {}
+  const { base, ...data } = camp; data.savedAt = Date.now();
+  const { data: done, error } = await db.from('wildroots_saves').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() }).select('updated_at');
+  if (error || !done?.length) { $('msg').textContent = T.fail; return; }
+  try { localStorage.setItem(key, JSON.stringify({ ...data, base: done[0].updated_at })); } catch {}
+  await draw();
+  $('msg').textContent = T.done; scrollTo(0, 0);
+}
+
+function account() {
+  const box = $('account'); box.replaceChildren();
+  if (user) { box.append(el('p', T.in + user.email)); return; }
+  const f = el('form'), email = el('input'), pass = el('input'), go = el('button', T.login);
+  email.type = 'email'; email.placeholder = T.email; email.autocomplete = 'username'; email.required = true;
+  pass.type = 'password'; pass.placeholder = T.pass; pass.autocomplete = 'current-password'; pass.required = true;
+  f.append(el('p', T.signin), email, pass, go);
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const { error } = await db.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+    $('msg').textContent = error ? error.message : '';
+  };
+  box.append(f);
+}
+
+fill('device', deviceCopies());
+try {
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  db = createClient('https://tkywyckpvovdvsciectv.supabase.co', 'sb_publishable_jjvpJgNrAsph2iIYK0uT4A_hwoUUasr');
+  db.auth.onAuthStateChange((_e, session) => setTimeout(() => { user = session?.user || null; account(); draw().catch(() => { $('msg').textContent = T.fail; }); }, 0));
+} catch { $('msg').textContent = T.fail; }
+</script></body></html>

@@ -4776,7 +4776,7 @@ Invalid login credentials=Email ou palavra-passe incorretos|User already registe
 Loading your camp…=A carregar o acampamento…
 Could not load your cloud save. Showing the copy on this device, if any.=Não foi possível carregar o jogo da conta. A mostrar a cópia deste dispositivo, se existir.
 3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.=Não foi possível iniciar os gráficos 3D (WebGL). Experimente o Chrome, Edge ou Firefox com aceleração de hardware ligada.
-Game saved to your account=Jogo guardado na sua conta|Saved on this device only: could not reach your account=Guardado só neste dispositivo: não foi possível chegar à conta|Could not save=Não foi possível guardar|Game saved in this browser=Jogo guardado neste navegador|This browser did not allow saving=Este navegador não deixou guardar|Could not reach your account, using this device=Sem acesso à conta, a usar este dispositivo|No saved game found=Não há jogo guardado
+Game saved to your account=Jogo guardado na sua conta|This camp was saved on another device. Loaded the latest one=Este acampamento foi guardado noutro dispositivo. Carregado o mais recente|Saved on this device only: could not reach your account=Guardado só neste dispositivo: não foi possível chegar à conta|Could not save=Não foi possível guardar|Game saved in this browser=Jogo guardado neste navegador|This browser did not allow saving=Este navegador não deixou guardar|Could not reach your account, using this device=Sem acesso à conta, a usar este dispositivo|No saved game found=Não há jogo guardado
 Start with water and food, then build a campfire and a hut. ❓ has the controls.=Comece pela água e comida, depois faça uma fogueira e uma cabana. Em ❓ estão os controlos.
 ⚠️ No chimney: smoke will poison anyone sleeping inside.=⚠️ Sem chaminé: o fumo vai intoxicar quem dormir lá dentro.
 Site marked. Press "Send everyone to build" in the Build panel, or assign Construct.=Local marcado. Carregue em "Mandar todos construir" no menu Construir, ou dê a tarefa Construir.
@@ -5996,34 +5996,84 @@ const $ = id => document.getElementById(id);
 // ---- accounts and cloud saves (Supabase). The publishable key is public by design: row level security limits each player to their own save.
 const SUPABASE_URL = 'https://tkywyckpvovdvsciectv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_jjvpJgNrAsph2iIYK0uT4A_hwoUUasr';
-let db = null, user = null, cloud = null, note = '';
+let db = null, user = null, cloud = null, note = '', seen; // seen: when the cloud row we last read was written
 
 const keyFor = uid => uid ? `${SAVE_KEY}:${uid}` : SAVE_KEY;
 const valid = s => s?.version === 1 ? s : null;
 const local = {
   get(uid) { try { return valid(JSON.parse(localStorage.getItem(keyFor(uid)))); } catch { return null; } },
   set(uid, v) { try { localStorage.setItem(keyFor(uid), JSON.stringify(v)); return true; } catch { return false; } },
+  // set a copy aside before anything replaces it: the three latest and the furthest one are kept
+  stash(uid, v) {
+    try {
+      const head = `${keyFor(uid)}:old:`;
+      localStorage.setItem(head + (v.savedAt || 0), JSON.stringify(v));
+      const all = Object.keys(localStorage).filter(k => k.startsWith(head)).map(k => ({ k, at: +k.slice(head.length), time: valid(JSON.parse(localStorage.getItem(k)))?.time || 0 }));
+      const far = all.reduce((a, b) => b.time > a.time ? b : a);
+      all.sort((a, b) => b.at - a.at).slice(3).forEach(o => { if (o.k !== far.k) localStorage.removeItem(o.k); });
+    } catch {}
+  },
 };
 const newest = (a, b) => !a ? b : !b ? a : (b.savedAt || 0) > (a.savedAt || 0) ? b : a;
 
 // Newest of the cloud copy and this device's copy. A guest camp is offered to an account that has none yet.
-const savedCamp = () => user ? newest(cloud, local.get(user.id)) || local.get(null) : local.get(null);
+const savedCamp = () => {
+  if (!user) return local.get(null);
+  const mine = local.get(user.id);
+  if (!cloud) return mine || local.get(null);
+  // the account moved on since this device's copy was made (played elsewhere, or restored): the account wins
+  if (mine?.base && mine.base !== cloud.base) return cloud;
+  return newest(cloud, mine);
+};
+
+async function fetchRow() {
+  const { data, error } = await db.from('wildroots_saves').select('data, updated_at').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  return data && valid(data.data) ? data : null;
+}
 
 async function fetchCloud() {
-  const { data, error } = await db.from('wildroots_saves').select('data').eq('user_id', user.id).maybeSingle();
-  if (error) throw error;
-  return valid(data?.data);
+  const row = await fetchRow();
+  seen = row?.updated_at ?? null;
+  return row ? { ...row.data, base: row.updated_at } : null;
+}
+
+// Writes only over the copy this session started from. 'stale' means another device saved in the meantime.
+async function push(uid, snapshot, session) {
+  const { base, ...data } = snapshot;
+  if (session.stamp === undefined) {
+    const now = await fetchRow();
+    if (now && (now.data.savedAt || 0) > (session.from || 0)) return 'stale';
+    session.stamp = now ? now.updated_at : null;
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const row = { user_id: uid, data, updated_at: new Date().toISOString() };
+    session.sent.add(data.savedAt);
+    const table = db.from('wildroots_saves');
+    const { data: done, error } = session.stamp === null
+      ? await table.insert(row).select('updated_at')
+      : await table.update(row).eq('user_id', uid).eq('updated_at', session.stamp).select('updated_at');
+    if (error && error.code !== '23505') return false;
+    if (done?.length) { session.stamp = done[0].updated_at; return true; }
+    const now = await fetchRow();
+    // our own earlier upload whose answer got lost is not another device
+    if (now && !session.sent.has(now.data.savedAt)) return 'stale';
+    session.stamp = now ? now.updated_at : null;
+  }
+  return false;
 }
 
 // Uploads run one after another so an older save can never land on top of a newer one.
 let queue = Promise.resolve();
-function upload(uid, snapshot) {
+function upload(uid, snapshot, session) {
   const job = queue.then(async () => {
     if (user?.id !== uid) return false;
-    const { error } = await db.from('wildroots_saves').upsert({ user_id: uid, data: snapshot, updated_at: new Date().toISOString() });
-    if (error) return false;
-    cloud = snapshot;
-    return true;
+    const ok = await push(uid, snapshot, session);
+    if (ok === true) {
+      cloud = { ...snapshot, base: session.stamp }; seen = session.stamp;
+      if (local.get(uid)?.savedAt === snapshot.savedAt) local.set(uid, cloud);
+    }
+    return ok;
   }).catch(() => false);
   queue = job;
   return job;
@@ -6141,14 +6191,28 @@ function start(state) {
   const g = game = { state, speed: 1, selected: living(state)[0]?.id, repeat: true, cinematic: true, running: true };
   const uid = user?.id || null;
   let savedTime = null;
+  const session = { stamp: state.base ?? seen, from: state.savedAt, sent: new Set() };
+  const mine = local.get(uid);
+  if (uid && mine && mine.savedAt !== state.savedAt) local.stash(uid, mine);
+  // another device saved first: keep what was here as a spare copy and carry on from the latest
+  const takeLatest = async snapshot => {
+    local.stash(uid, snapshot);
+    const latest = await fetchCloud();
+    if (!latest || user?.id !== uid) return;
+    cloud = latest; local.set(uid, latest);
+    if (game !== g) return;
+    start(structuredClone(latest));
+    game?.hud?.toast('This camp was saved on another device. Loaded the latest one', 'warn');
+  };
   g.save = async manual => {
     // nothing new since the last save: don't overwrite progress made on another device
     if (!manual && state.time === savedTime) return;
     savedTime = state.time;
     state.savedAt = Date.now();
-    const snapshot = JSON.parse(JSON.stringify({ ...state, alerts: [] }));
+    const snapshot = JSON.parse(JSON.stringify({ ...state, alerts: [], base: session.stamp ?? undefined }));
     const ok = local.set(uid, snapshot);
-    const online = uid ? await upload(uid, snapshot) : null;
+    const online = uid ? await upload(uid, snapshot, session) : null;
+    if (online === 'stale') return takeLatest(snapshot).catch(() => {});
     if (!manual || game !== g) return;
     if (online) g.hud.toast('Game saved to your account', 'good');
     else if (uid) g.hud.toast(ok ? 'Saved on this device only: could not reach your account' : 'Could not save', 'warn');
