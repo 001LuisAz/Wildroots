@@ -78,6 +78,7 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #campad button { width: 46px; height: 46px; padding: 0; font-size: 18px; border-radius: 50%; background: var(--panel); touch-action: none; }
 #campad .keys { display: none; grid-template-columns: 46px 46px; gap: 4px; } #campad.open .keys { display: grid; }
 #campad [data-cam=up], #campad [data-cam=down] { grid-column: 1 / -1; justify-self: center; } #campad.open .toggle { background: var(--accent); }
+.dock.placing { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; } .dock.placing b, .dock.placing span { flex-basis: 100%; text-align: center; } .dock.placing button { padding: 10px 14px; } .dock.placing button.off, .choice.off { opacity: .55; }
 .alert.arrival { background: var(--accent); border: 2px solid #fff; color: #2b2008; font-size: 14px; padding: 10px 14px; box-shadow: 0 0 18px #ffd66b; animation: arrive 1.1s ease-in-out infinite; }
 .alert.arrival button { color: var(--ink); }
 @keyframes arrive { 50% { transform: scale(1.06); box-shadow: 0 0 32px #ffd66b; } }
@@ -284,7 +285,13 @@ function makeTrees(seed, count = 300) {
   return trees;
 }
 
-return { SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
+// a point given relative to a building, turned the way the building faces
+const turn = (x, z, rot = 0) => [x * Math.cos(rot) + z * Math.sin(rot), z * Math.cos(rot) - x * Math.sin(rot)];
+const spotAt = (b, x, z) => { const [dx, dz] = turn(x, z, b.rot || 0); return { x: b.x + dx, z: b.z + dz }; };
+// half width and half depth of the ground each building takes
+const FOOT = { campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
+
+return { turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
 })();
 
 // ---- src/render/realism.js
@@ -1125,7 +1132,7 @@ return { surface, skin, material, terrain, river, boulder, rockMaterial, foliage
 // ---- src/sim/nav.js
 // Collisions and path finding. Everything solid is stamped on a grid; walkers route around it.
 const m_src_sim_nav_js = (() => {
-const { SIZE, STORE_SPOT } = m_src_sim_world_js;
+const { SIZE, STORE_SPOT, turn, FOOT } = m_src_sim_world_js;
 const CELL = 0.5, N = Math.ceil(SIZE * 2 / CELL), BODY = 0.35;
 // Rocks and bushes, registered by the scenery so what you see is exactly what blocks.
 const SOLIDS = [];
@@ -1139,7 +1146,8 @@ const treeRadius = t => t.st === 'tree' ? 1.1 * t.s : t.st === 'sapling' ? 0.45 
 const PARTS = {
   campfire: [[0, 0, 1.1], [0, -4.4, 1.2, 0.3], [4.4, 0, 0.3, 1.2], [-4.4, 0, 0.3, 1.2]],
   hut: [[0, -2.35, 3.1, 0.15], [-3, -0.7, 0.15, 1.7], [3, -0.7, 0.15, 1.7], [-3, 2.3, 0.2], [3, 2.3, 0.2], [2.1, 1.3, 0.45]],
-  stonehut: [[0, -2.35, 3.1, 0.15], [-3, -0.7, 0.15, 1.7], [3, -0.7, 0.15, 1.7], [-3, 2.3, 0.2], [3, 2.3, 0.2], [2.1, 1.3, 0.45]],
+  stonehut: [[0, -3.1, 4.3, 0.17], [-4.2, -0.9, 0.17, 2.2], [4.2, -0.9, 0.17, 2.2], [-4.2, 3.1, 0.22], [4.2, 3.1, 0.22], [3.3, 2.3, 0.45]],
+  saloon: [[0, 0, 1], [0, -6, 8.1, 0.2], [-8, -2, 0.2, 4], [8, -2, 0.2, 4], [-8, 6, 0.3], [8, 6, 0.3], [0, -3.6, 4.2, 0.55]],
   fireplace: [[-2.3, -1.7, 0.65, 0.45]],
   hall: [[0, 0, 1], [0, -4, 5.1, 0.2], [-5, -1.25, 0.2, 2.75], [5, -1.25, 0.2, 2.75], [-5, 4, 0.3], [5, 4, 0.3]],
   pen: [[0, 0, 4.1, 4.1]],
@@ -1162,11 +1170,21 @@ function build(s) {
     }
   };
   const circle = (x, z, r) => stamp(x, z, r, r, true);
-  for (const o of SOLIDS) circle(o.x, o.z, o.r);
+  const under = o => s.buildings.some(b => { if (!FOOT[b.type]) return false; const [x, z] = turn(o.x - b.x, o.z - b.z, -(b.rot || 0)); return Math.abs(x) < FOOT[b.type][0] + o.r * 0.5 && Math.abs(z) < FOOT[b.type][1] + o.r * 0.5; });
+  for (const o of SOLIDS) if (!under(o)) circle(o.x, o.z, o.r);
   for (const t of s.trees) { const r = treeRadius(t); if (r) circle(t.x, t.z, r); }
+  // a wall of a building that has been turned
+  const turned = (x, z, hw, hd, rot) => {
+    const r = Math.hypot(hw, hd) + BODY, c = Math.cos(rot), sn = Math.sin(rot);
+    for (let j = Math.max(0, cell(z - r)); j <= Math.min(N - 1, cell(z + r)); j++) for (let i = Math.max(0, cell(x - r)); i <= Math.min(N - 1, cell(x + r)); i++) {
+      const dx = (i + 0.5) * CELL - SIZE - x, dz = (j + 0.5) * CELL - SIZE - z;
+      if (Math.hypot(Math.max(0, Math.abs(dx * c - dz * sn) - hw), Math.max(0, Math.abs(dx * sn + dz * c) - hd)) <= BODY) grid[j * N + i] = 1;
+    }
+  };
   for (const b of s.buildings) {
     if (!b.done) continue;
-    for (const [x, z, a, d] of PARTS[b.type] || []) d === undefined ? circle(b.x + x, b.z + z, a) : stamp(b.x + x, b.z + z, a, d, false);
+    const rot = b.rot || 0;
+    for (const [x, z, a, d] of PARTS[b.type] || []) { const [ox, oz] = turn(x, z, rot); d === undefined ? circle(b.x + ox, b.z + oz, a) : turned(b.x + ox, b.z + oz, a, d, rot); }
   }
   stamp(STORE_SPOT.x, STORE_SPOT.z, 2.3, 1.5, false);
 
@@ -1257,7 +1275,7 @@ function build(s) {
 
 const cache = new WeakMap();
 function navFor(s) {
-  const key = `${solidsVersion}|${s.treeVersion}|${s.buildings.filter(b => b.done).map(b => b.id).join()}`;
+  const key = `${solidsVersion}|${s.treeVersion}|${s.buildings.length}|${s.buildings.filter(b => b.done).map(b => [b.id, b.type, b.x, b.z, b.rot || 0]).join()}`;
   let c = cache.get(s);
   if (!c || c.key !== key) { c = { key, ...build(s) }; cache.set(s, c); }
   return c;
@@ -1294,6 +1312,7 @@ function makeForest(scene, trees) {
     const count = [0, 0]; let stumpCount = 0;
     const lost = (100 - state.env.forest) / 100;
     state.trees.forEach((t, i) => {
+      if (t.st === 'gone') { shade.put(i, t.x, t.z, 0); return; }
       const y = height(t.x, t.z);
       const grow = t.st === 'tree' ? 1 : t.st === 'sapling' ? 0.2 + t.g * 0.7 : 0;
       const s = t.s * grow;
@@ -1337,6 +1356,7 @@ function strawTuft() {
 function scatter(scene) {
   const rng = makeRng(99), d = new THREE.Object3D();
   resetSolids();
+  const laid = [], none = new THREE.Matrix4().makeScale(0, 0, 0);
   const many = (geo, color, count, place, solid = 0) => {
     const m = new THREE.InstancedMesh(geo, typeof color === 'string' ? mat(color) : color, count);
     m.frustumCulled = false; m.receiveShadow = true; m.castShadow = solid > 0; scene.add(m);
@@ -1347,6 +1367,7 @@ function scatter(scene) {
       d.position.set(x, height(x, z) + 0.15 * s, z); d.scale.set(s, s, s); d.rotation.set(rng(), rng() * 6, rng()); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
       if (shade) shade.put(i, x, z, solid * s * 1.6);
       if (solid * s >= 0.3) addSolid(x, z, solid * s);
+      laid.push({ x, z, m, i, shade });
     }
   };
   const any = () => [rng() * 220 - 110, rng() * 150 - 45, 0.6 + rng() * 0.9];
@@ -1364,6 +1385,8 @@ function scatter(scene) {
     const x = -35 + rng() * 14, z = 30 + rng() * 16, s = 0.75 + rng() * 0.45;
     d.position.set(x, height(x, z), z); d.scale.set(s, s, s); d.rotation.set(0, rng() * 6, 0); d.updateMatrix(); straw.setMatrixAt(i, d.matrix);
   }
+  const m = new THREE.Matrix4(), at = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  return { clear(x, z, r) { for (const o of laid) if (Math.hypot(o.x - x, o.z - z) < r) { o.m.setMatrixAt(o.i, none); o.m.instanceMatrix.needsUpdate = true; o.shade?.put(o.i, o.x, o.z, 0); } for (let i = 0; i < 260; i++) { straw.getMatrixAt(i, m); at.setFromMatrixPosition(m); if (Math.hypot(at.x - x, at.z - z) < r) straw.setMatrixAt(i, zero); } straw.instanceMatrix.needsUpdate = true; } };
 }
 
 // The camp store: piles grow with what has really been collected.
@@ -1454,7 +1477,7 @@ function makeAnimal(scene, type) {
 }
 
 const dressedAnimal = (scene, type) => m_src_render_kit_js.dress(null, () => makeAnimal(scene, type));
-return { makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal: dressedAnimal };
+return { strawTuft, makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal: dressedAnimal };
 })();
 
 // ---- src/render/buildings.js
@@ -1515,22 +1538,65 @@ const makers = {
     out.roof = thatch;
   },
   stonehut(g, out) {
-    addBox(g, '#77736c', 0, 0.08, 0, 6.4, 0.16, 5);
+    addBox(g, '#77736c', 0, 0.08, 0, 9, 0.16, 6.8);
     const greys = ['#a29d93', '#8f8a82', '#b0aaa0', '#837e76'];
     // walls laid stone by stone, each course offset from the one below
-    for (let row = 0; row < 6; row++) {
+    for (let row = 0; row < 7; row++) {
       const y = 0.38 + row * 0.42, shift = row % 2 * 0.4;
-      for (let i = 0; i < 8; i++) addBox(g, greys[(i + row) % 4], -2.8 + i * 0.8 + (i < 7 ? shift : 0), y, -2.35, 0.76, 0.4, 0.34);
-      for (const x of [-3, 3]) for (let i = 0; i < 4; i++) addBox(g, greys[(i + row + 1) % 4], x, y, -1.95 + i * 0.8 + (i < 3 ? shift : 0), 0.34, 0.4, 0.76);
+      for (let i = 0; i < 11; i++) addBox(g, greys[(i + row) % 4], -4 + i * 0.78 + (i < 10 ? shift : 0), y, -3.1, 0.74, 0.4, 0.36);
+      for (const x of [-4.2, 4.2]) for (let i = 0; i < 5; i++) addBox(g, greys[(i + row + 1) % 4], x, y, -2.7 + i * 0.82 + (i < 4 ? shift : 0), 0.36, 0.4, 0.78);
     }
-    for (const x of [-3, 3]) addBox(g, '#6f6a63', x, 1.35, 2.3, 0.42, 2.7, 0.42);
-    for (let i = 0; i < 3; i++) { const x = -1.7 + i * 1.7; addBox(g, '#8b5a45', x, 0.26, -0.5, 1.1, 0.2, 2.4); addBox(g, '#e8dcc0', x, 0.4, -1.5, 0.8, 0.16, 0.45); }
-    addBox(g, '#6b4a2d', 2.1, 0.6, 1.3, 1, 0.12, 0.8); addCyl(g, '#6b4a2d', 2.1, 0.3, 1.3, 0.2, 0.55);
+    for (const x of [-4.2, 4.2]) addBox(g, '#6f6a63', x, 1.55, 3.1, 0.46, 3.1, 0.46);
+    for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 2.4, z = i < 3 ? -1.5 : 1.2; addBox(g, '#8b5a45', x, 0.26, z, 1.1, 0.2, 2.2); addBox(g, '#e8dcc0', x, 0.4, z - 0.85, 0.8, 0.16, 0.45); }
+    addBox(g, '#6b4a2d', 3.3, 0.6, 2.3, 1, 0.12, 0.8); addCyl(g, '#6b4a2d', 3.3, 0.3, 2.3, 0.2, 0.55);
     const slate = m_src_render_real_js.surface('#7d8794', { transparent: true, side: THREE.DoubleSide }, 'wood');
     const roof = group(g);
-    for (const s of [-1, 1]) { const r = addBox(roof, slate, 0, 3.35, s * 1.45, 7, 0.22, 3.4); r.rotation.x = s * 0.53; }
-    addCyl(roof, slate, 0, 4.25, 0, 0.36, 7).rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) { const r = addBox(roof, slate, 0, 3.95, s * 1.95, 9.8, 0.24, 4.4); r.rotation.x = s * 0.48; }
+    addCyl(roof, slate, 0, 5.05, 0, 0.4, 9.8).rotation.z = Math.PI / 2;
     out.roof = slate;
+  },
+  saloon(g, out) {
+    const wood = '#7a5432', dark = '#5c3b22';
+    addBox(g, '#8d7248', 0, 0.07, 0, 16.2, 0.14, 12.2);
+    const log = (x, y, z, len, r, turn, c) => { const w = group(g, x, y, z); w.rotation.y = turn; addCyl(w, c || wood, 0, 0, 0, r, len).rotation.z = Math.PI / 2; };
+    for (let i = 0; i < 7; i++) { const y = 0.32 + i * 0.42; log(0, y, -6, 16.2, 0.44, 0); for (const x of [-8, 8]) log(x, y, -2, 8.2, 0.44, Math.PI / 2); }
+    for (const x of [-8, -4, 0, 4, 8]) addCyl(g, dark, x, 2.1, -6, 0.55, 4.2);
+    for (const x of [-8, 8]) for (const z of [2, 6]) addCyl(g, dark, x, 2.1, z, 0.55, 4.2);
+    for (const z of [-6, 6]) log(0, 4.15, z, 16.6, 0.4, 0, dark);
+    // the hearth in the middle
+    const stone = m_src_render_real_js.boulder(6, 0.25);
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(stone, m_src_render_real_js.rockMaterial()); m.position.set(Math.cos(i * 0.628) * 0.9, 0.2, Math.sin(i * 0.628) * 0.9); m.rotation.y = i * 2; m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (let i = 0; i < 3; i++) { const l = addCyl(g, dark, 0, 0.3, 0, 0.2, 1.1); l.rotation.order = 'YXZ'; l.rotation.set(Math.PI / 2, i * 1.05, 0); }
+    out.fire = flames(g, 0, 0.3, 0, 1.5);
+    out.light = new THREE.PointLight('#ff9a3c', 0, 28, 1); out.light.position.set(0, 2.4, 0); g.add(out.light);
+    // the long dining table, with a bench on each side
+    addBox(g, '#8a6438', 0, 0.95, -3.6, 8.4, 0.14, 1.2);
+    for (const x of [-3.8, 0, 3.8]) addBox(g, dark, x, 0.45, -3.6, 0.3, 0.9, 0.9);
+    for (const z of [-4.8, -2.4]) log(0, 0.28, z, 8.2, 0.34, 0, '#8a6438');
+    for (let i = 0; i < 8; i++) {
+      const x = -3.5 + i;
+      addCyl(g, '#e8dcc0', x, 1.05, -3.35, 0.46, 0.05); addCyl(g, '#e8dcc0', x, 1.05, -3.85, 0.46, 0.05);
+      addCyl(g, '#b57b3f', x + 0.35, 1.14, -3.6, 0.22, 0.24);
+      addBall(g, ['#d2452f', '#6a44a6', '#f0a63a', '#5f8f3e'][i % 4], x, 1.16, -3.35, 0.2);
+    }
+    addBall(g, '#a5502f', 0, 1.24, -3.6, 0.62); addBall(g, '#d9a04a', -2, 1.18, -3.6, 0.45); addBall(g, '#d9a04a', 2, 1.18, -3.6, 0.45);
+    // a drum and a lute by the fire, barrels in the corners
+    addCyl(g, '#a5502f', 3.6, 0.45, 1.2, 0.8, 0.9); addCyl(g, '#e8dcc0', 3.6, 0.93, 1.2, 0.84, 0.08);
+    addBall(g, '#b57b3f', -3.7, 0.5, 0.9, 0.75); addBox(g, dark, -3.7, 1.15, 0.9, 0.14, 1, 0.1);
+    for (const [x, z] of [[-7, -5], [7, -5], [7, -3.6]]) { addCyl(g, '#6b4a2d', x, 0.65, z, 1.1, 1.3); addCyl(g, '#3d3d40', x, 0.95, z, 1.15, 0.12); }
+    for (let i = 0; i <= 32; i++) addBall(g, ['#e8627a', '#f4d35e', '#f7f3ea', '#5f8f3e'][i % 4], -8 + i * 0.5, 3.95 - Math.sin((i % 8) / 8 * Math.PI) * 0.4, 6.05, 0.2);
+    const thatch = m_src_render_real_js.surface('#a9552f', { transparent: true, side: THREE.DoubleSide }, 'wood');
+    const roof = group(g);
+    for (const s of [-1, 1]) { const r = addBox(roof, thatch, 0, 5.6, s * 3.4, 17.4, 0.3, 7.6); r.rotation.x = s * 0.42; }
+    addCyl(roof, thatch, 0, 7.15, 0, 0.65, 17.4).rotation.z = Math.PI / 2;
+    out.roof = thatch;
+  },
+  wheat(g, out) {
+    addBox(g, '#7a5a34', 0, 0.08, 0, 7, 0.14, 5.4);
+    out.crops = group(g);
+    const tuft = m_src_render_scenery_js.strawTuft(), many = new THREE.InstancedMesh(tuft, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 80), d = new THREE.Object3D();
+    for (let i = 0; i < 80; i++) { d.position.set(-3 + (i % 10) * 0.66 + (i % 3) * 0.05, 0.1, -2.3 + Math.floor(i / 10) * 0.66); d.rotation.y = i * 1.7; d.updateMatrix(); many.setMatrixAt(i, d.matrix); }
+    many.castShadow = many.receiveShadow = true; many.frustumCulled = false; out.crops.add(many);
   },
   fireplace(g, out) {
     addBox(g, '#8f8a82', -2.3, 0.55, -1.7, 1.3, 1.1, 0.9);
@@ -1583,12 +1649,13 @@ const makers = {
 
 function makeBuilding(scene, b) {
   const root = group(scene, b.x, height(b.x, b.z), b.z);
+  root.rotation.y = b.rot || 0;
   const solid = group(root), out = { root, solid };
   makers[b.type](solid, out);
   const site = group(root);
-  const r = b.type === 'hall' ? 5 : b.type === 'hut' || b.type === 'stonehut' ? 3.3 : 1.8;
-  for (const x of [-r, r]) for (const z of [-r * 0.75, r * 0.75]) addCyl(site, '#e0b354', x, 0.6, z, 0.14, 1.2);
-  addBox(site, '#e0b354', 0, 1.1, r * 0.75, r * 2, 0.07, 0.07);
+  const [w, d] = m_src_sim_world_js.FOOT[b.up?.to || b.type] || [1.8, 1.4];
+  for (const x of [-w, w]) for (const z of [-d, d]) addCyl(site, '#e0b354', x, 0.6, z, 0.14, 1.2);
+  addBox(site, '#e0b354', 0, 1.1, d, w * 2, 0.07, 0.07);
   out.site = site;
   root.traverse(o => { o.userData.buildingId = b.id; });
   return out;
@@ -2001,7 +2068,9 @@ const BUILDINGS = {
   campfire: { label: 'Campfire', icon: '🔥', cost: { wood: 4, stone: 4 }, work: 60, radius: 3, desc: 'Cook, boil water and gather around it. Put it out afterwards.' },
   hall:     { label: 'Community hall', icon: '🏛️', cost: { wood: 40, stone: 24, straw: 16 }, work: 900, radius: 7, max: 1, desc: 'A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.' },
   hut:      { label: 'Straw hut', icon: '🛖', cost: { wood: 16, straw: 10, stone: 2 }, work: 420, radius: 5, beds: 3, desc: 'Sleeping area for 3, a roof, and a place to eat and gather.' },
-  stonehut: { label: 'Stone house', icon: '🏠', cost: { stone: 40, wood: 14, straw: 6 }, work: 720, radius: 5, beds: 3, desc: 'Sleeping area for 3 behind stone walls: warmer, drier and more restful.' },
+  stonehut: { label: 'Stone house', icon: '🏠', cost: { stone: 30, wood: 10, straw: 4 }, work: 600, radius: 6.5, beds: 6, from: 'hut', desc: 'Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.' },
+  saloon:   { label: 'Feast saloon', icon: '🍗', cost: { wood: 50, stone: 30, straw: 20 }, work: 900, radius: 10, from: 'hall', desc: 'Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.' },
+  wheat:    { label: 'Wheat field', icon: '🌾', cost: { wood: 4, seeds: 6 }, work: 160, radius: 4, desc: 'Daily harvest of straw and bread. You can plant as many as you like.' },
   fireplace:{ label: 'Fireplace', icon: '♨️', cost: { stone: 8 }, work: 120, upgrade: 'hut', desc: 'Indoor hearth. Without a chimney its smoke is poisonous.' },
   chimney:  { label: 'Chimney', icon: '🧱', cost: { stone: 8, wood: 2 }, work: 150, upgrade: 'hut', needs: 'fireplace', desc: 'Vents smoke so the fireplace is safe to use.' },
   pen:      { label: 'Goat pen', icon: '🐐', cost: { wood: 14, stone: 2 }, work: 240, radius: 6, capacity: 5, desc: 'Fenced enclosure for up to 5 captured goats.' },
@@ -2045,6 +2114,7 @@ const ACTIVITIES = {
   relax:    { zone: 'settlement', icon: '🌤️', label: 'Relax in nature', dur: 60, energy: -6 },
   campfire: { zone: 'settlement', icon: '🔥', label: 'Campfire gathering', dur: 100, energy: 2 },
   dance:    { zone: 'settlement', icon: '💃', label: 'Dance', dur: 50, energy: 8 },
+  feast:    { zone: 'settlement', icon: '🍗', label: 'Feast', dur: 120, energy: 2 },
   stories:  { zone: 'settlement', icon: '📖', label: 'Tell stories', dur: 50, energy: 2 },
   douse:    { zone: 'settlement', icon: '🧯', label: 'Put out campfire', dur: 10, energy: 1 },
   fightFire:{ zone: 'forest', icon: '🚒', label: 'Fight forest fire', dur: 60, energy: 18, adult: true },
@@ -2163,9 +2233,11 @@ const byId = (state, id) => state.people.find(p => p.id === id);
 const hasTrait = (p, t) => p.traits.includes(t);
 const traitProduct = (p, key) => p.traits.reduce((v, t) => v * TRAITS[t][key], 1);
 // a stone house counts as a house everywhere a straw hut does
-const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && b.type === 'stonehut' || type === 'campfire' && b.type === 'hall') && b.done);
+const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && b.type === 'stonehut' || type === 'campfire' && (b.type === 'hall' || b.type === 'saloon')) && b.done);
 
-return { pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
+const isHall = b => b.type === 'hall' || b.type === 'saloon';
+
+return { isHall, pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
 })();
 
 // ---- src/render/view.js
@@ -2182,7 +2254,7 @@ const { height, riverX, SETTLEMENT } = m_src_sim_world_js;
 const { living, byId } = m_src_sim_state_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const TOOL = { wood: 'axe', build: 'hammer', fish: 'rod', hunt: 'bow', huntGoat: 'bow', gather: 'basket', seeds: 'basket', herbs: 'basket', water: 'bucket', fightFire: 'bucket', explore: 'staff', tend: 'basket' };
-const POSE = { wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
+const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
 
 function poseFor(p) {
   const t = p.task;
@@ -2191,6 +2263,7 @@ function poseFor(p) {
   if (t.phase === 'return') return 'carry';
   if (t.id === 'social') return t.type === 'argue' ? 'argue' : t.type === 'couple' ? 'couple' : t.type === 'stars' ? 'stars' : t.type === 'walk' ? 'idle' : t.type === 'camping' || t.type === 'alone' ? 'sit' : 'talk';
   if (t.id === 'stories') return p.id % 3 === 0 ? 'talk' : 'sit';
+  if (t.id === 'feast') return t.role === 'eat' ? 'eat' : t.role === 'dance' ? 'dance' : 'sit';
   return POSE[t.id] || 'idle';
 }
 
@@ -2219,7 +2292,7 @@ class View {
     this.grass = m_src_render_real_js.meadow(scene);
     this.footShade = m_src_render_real_js.shadowSet(scene, 80);
     this.river = makeRiver(); scene.add(this.river.mesh);
-    scatter(scene);
+    this.straw = scatter(scene);
     this.updateForest = makeForest(scene, state.trees);
     this.updateStore = makeStore(scene);
     this.figures = new Map();
@@ -2233,9 +2306,6 @@ class View {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28), new THREE.MeshBasicMaterial({ color: '#ffe45c', side: THREE.DoubleSide, depthTest: false, transparent: true }));
     this.ring.rotation.x = -Math.PI / 2; scene.add(this.ring);
     this.marker = new THREE.Sprite(emojiSprite('🔻')); this.marker.scale.set(0.9, 0.9, 1); scene.add(this.marker);
-    this.ghost = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 32), new THREE.MeshBasicMaterial({ color: '#4dff88', transparent: true, opacity: 0.4 }));
-    this.ghost.visible = false; scene.add(this.ghost);
-
     this.ray = new THREE.Raycaster();
     this.treeClock = 9;
     this.treeVersion = -1;
@@ -2256,8 +2326,9 @@ class View {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.camera);
   }
-  pick(e) {
+  pick(e, groundOnly) {
     this.hit(e);
+    if (groundOnly) { const g = this.ray.intersectObject(this.terrain); return g.length ? { point: g[0].point } : null; }
     // generous screen-space test first, so small or distant people are easy to select
     const r = this.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
     let best = null, bd = 30;
@@ -2275,13 +2346,26 @@ class View {
     return g.length ? { point: g[0].point } : null;
   }
 
-  showGhost(type, point, ok) {
-    this.ghost.visible = !!type && !!point;
-    if (!this.ghost.visible) return;
-    const r = BUILDINGS[type].radius;
-    this.ghost.position.set(point.x, height(point.x, point.z) + 0.3, point.z);
-    this.ghost.scale.set(r, 1, r);
-    this.ghost.material.color.set(ok ? '#4dff88' : '#ff5a4d');
+  // the building itself, shown where it would go, on a green or red patch
+  showGhost(type, point, ok, rot = 0) {
+    if (!this.plate) {
+      this.plate = new THREE.Mesh(new THREE.BoxGeometry(2, 0.12, 2), new THREE.MeshBasicMaterial({ color: '#4dff88', transparent: true, opacity: 0.45 }));
+      this.scene.add(this.plate);
+    }
+    if (this.preview && this.preview.type !== type) { this.scene.remove(this.preview.root); this.preview = null; }
+    this.plate.visible = !!type && !!point;
+    if (!this.plate.visible) { if (this.preview) { this.scene.remove(this.preview.root); this.preview = null; } return; }
+    if (!this.preview) {
+      const v = makeBuilding(this.scene, { id: -1, type, x: point.x, z: point.z, rot });
+      if (v.light) v.light.removeFromParent();
+      if (v.fire) v.fire.visible = false;
+      v.site.visible = false;
+      this.preview = { type, root: v.root };
+    }
+    const y = height(point.x, point.z), [w, d] = m_src_sim_world_js.FOOT[type];
+    this.preview.root.position.set(point.x, y + 0.05, point.z); this.preview.root.rotation.y = rot;
+    this.plate.position.set(point.x, y + 0.25, point.z); this.plate.rotation.y = rot; this.plate.scale.set(w, 1, d);
+    this.plate.material.color.set(ok ? '#4dff88' : '#ff5a4d');
   }
 
   syncPeople(time, selectedId) {
@@ -2303,7 +2387,7 @@ class View {
         f.root.rotation.y = a + Math.PI;
       }
       // a person asleep in a hut lies along the bed
-      if (pose === 'sleep' && t.hutId) f.root.rotation.y = 0;
+      if (pose === 'sleep' && t.hutId) f.root.rotation.y = s.buildings.find(b => b.id === t.hutId)?.rot || 0;
       if (f.load) f.load.visible = !!(t && t.phase === 'return' && p.carry);
       f.setMood(p.happiness);
       let icon = p.emote?.icon || null;
@@ -2348,15 +2432,19 @@ class View {
     const sel = byId(s, selectedId);
     for (const b of s.buildings) {
       let v = this.buildings.get(b.id);
+      // rebuilt whenever it is moved, turned or upgraded
+      const key = `${b.type}|${b.x}|${b.z}|${b.rot || 0}|${b.up ? b.up.to : ''}`;
+      if (v && v.key !== key) { this.scene.remove(v.root); v = null; }
       if (!v) {
-        v = makeBuilding(this.scene, b); this.buildings.set(b.id, v);
-        const wide = { hall: 6.6, hut: 4, stonehut: 4, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, campfire: 2.2 }[b.type];
-        if (wide) this.grass.clear(b.x, b.z, wide);
+        v = makeBuilding(this.scene, b); v.key = key; this.buildings.set(b.id, v);
+        const wide = { hall: 6.6, saloon: 10, hut: 4, stonehut: 5.5, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, wheat: 4.2, campfire: 2.2 }[b.type];
+        if (wide) { this.grass.clear(b.x, b.z, wide); this.straw.clear(b.x, b.z, wide); }
       }
-      v.site.visible = !b.done;
+      v.site.visible = !b.done || !!b.up;
+      v.root.visible = b.id !== this.moving;
       v.solid.scale.y = b.done ? 1 : 0.08 + b.progress * 0.9;
       const flick = 1 + Math.sin(time * 13 + b.id) * 0.12 + Math.sin(time * 29) * 0.06;
-      if (b.type === 'campfire' || b.type === 'hall') {
+      if (b.type === 'campfire' || b.type === 'hall' || b.type === 'saloon') {
         const on = b.done && b.lit;
         v.fire.visible = on; v.fire.scale.set(1, flick, 1); v.light.intensity = on ? 9 * flick : 0;
       }
@@ -2372,13 +2460,14 @@ class View {
         v.vent.children.forEach((c, i) => { c.position.y = (time * 0.8 + i * 0.7) % 2.8; });
       }
       if (v.roof) {
-        const big = b.type === 'hall';
-        const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < (big ? 6.5 : 4.5) || this.rig.now.dist < (big ? 34 : 24) && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < 9;
+        const [reach, far] = { saloon: [9.5, 48], hall: [6.5, 34], stonehut: [5.5, 30] }[b.type] || [4.5, 24];
+        const inside = sel && Math.hypot(sel.x - b.x, sel.z - b.z) < reach || this.rig.now.dist < far && Math.hypot(this.rig.target.x - b.x, this.rig.target.z - b.z) < Math.max(9, reach);
         const goal = b.done && inside ? 0.18 : 1;
         v.roof.opacity += (goal - v.roof.opacity) * 0.1; v.roof.depthWrite = v.roof.opacity > 0.9;
       }
       if (v.crops) v.crops.scale.y = b.done ? 0.3 + 0.7 * ((s.time / DAY) % 1) * (s.env.soil / 100) + 0.2 : 0;
     }
+    for (const [id, v] of this.buildings) if (!s.buildings.some(b => b.id === id)) { this.scene.remove(v.root); this.buildings.delete(id); }
   }
 
   syncAnimals(time, dt) {
@@ -2511,7 +2600,7 @@ class View {
   // Move in close for conversations, romance and gatherings. Any manual input wins.
   cinematic(selectedId, enabled) {
     const p = byId(this.state, selectedId), t = p && !p.dead && p.task;
-    const social = t && t.phase === 'work' && ['social', 'campfire', 'stories', 'dance'].includes(t.id);
+    const social = t && t.phase === 'work' && ['social', 'campfire', 'stories', 'dance', 'feast'].includes(t.id);
     const key = enabled && social ? `${p.id}:${t.id}:${t.targetId || ''}` : null;
     if (key && key !== this.cineKey) {
       this.cine = this.cine || { ...this.rig.goal };
@@ -2569,7 +2658,7 @@ const { rand, log, clamp, built, living, rel } = m_src_sim_state_js;
 const isNight = state => { const h = (state.time % DAY) / 60; return h >= 21 || h < 6; };
 
 function hutOf(state, p) {
-  return built(state, 'hut').find(h => Math.hypot(p.x - h.x, p.z - h.z) < 4.5) || null;
+  return built(state, 'hut').find(h => Math.hypot(p.x - h.x, p.z - h.z) < (h.type === 'stonehut' ? 5.5 : 4.5)) || null;
 }
 
 function fireNear(state, p, r = 9) {
@@ -2635,7 +2724,7 @@ function updateNeeds(state, p, dt) {
   if (p.clothes) comfort += state.env.temp < 15 ? 20 : 10;
   if (state.env.temp < 15) comfort -= (15 - state.env.temp) * (p.clothes ? 0.8 : 2.2) * (hut ? hut.type === 'stonehut' ? 0.12 : 0.3 : 1);
   if (hut && hut.type === 'stonehut') comfort += 10;
-  if (built(state, 'campfire').some(f => f.type === 'hall' && Math.abs(p.x - f.x) < 5 && Math.abs(p.z - f.z) < 4)) comfort += 14;
+  if (built(state, 'campfire').some(f => (f.type === 'hall' && Math.hypot(p.x - f.x, p.z - f.z) < 5) || (f.type === 'saloon' && Math.hypot(p.x - f.x, p.z - f.z) < 7.5))) comfort += 14;
   if (built(state, 'hut').length * 3 >= living(state).length) comfort += 14;
   if (sheltered) comfort += 16; else if (asleep) comfort -= state.env.rain ? 30 : 12;
   if (state.env.rain && !hut) comfort -= 10;
@@ -2672,11 +2761,11 @@ return { isNight, hutOf, fireNear, sicken, die, complaints, updateNeeds };
 // ---- src/sim/environment.js
 const m_src_sim_environment_js = (() => {
 const { DAY, SPOIL_PER_DAY } = m_src_data_js;
-const { rand, log, clamp, built, living } = m_src_sim_state_js;
+const { rand, log, clamp, built, living, isHall } = m_src_sim_state_js;
 function forestHealth(state) {
   let v = 0;
   for (const t of state.trees) v += t.st === 'tree' ? 1 : t.st === 'sapling' ? 0.25 + t.g * 0.4 : 0;
-  return clamp(100 - (1 - v / state.trees.length) * 260);
+  return clamp(100 - (1 - v / (state.trees.filter(t => t.st !== 'gone').length || 1)) * 260);
 }
 
 function fellTree(state, t) {
@@ -2717,7 +2806,7 @@ function updateFire(state, dt) {
   for (const t of fires) {
     t.burn += dt * (state.env.rain ? 6 : 1);
     if (rand(state) < dt * (state.env.drought > 0 ? 0.0030 : 0.0017) * (state.env.rain ? 0 : 1)) {
-      const near = state.trees.filter(o => o !== t && !o.burn && o.st !== 'stump' && Math.hypot(o.x - t.x, o.z - t.z) < 9);
+      const near = state.trees.filter(o => o !== t && !o.burn && o.st !== 'stump' && o.st !== 'gone' && Math.hypot(o.x - t.x, o.z - t.z) < 9);
       if (near.length) startFire(state, near[Math.floor(rand(state) * near.length)], 'It is spreading');
     }
     if (t.burn > 150) {
@@ -2756,9 +2845,9 @@ function updateEnvironment(state, dt) {
     if (!f.lit) continue;
     f.fuel -= dt;
     const attended = living(state).some(p => p.stage === 'adult' && p.task && p.task.phase === 'work' && Math.hypot(p.x - f.x, p.z - f.z) < 9 && p.task.id !== 'sleep');
-    if (f.fuel <= 0 || env.rain && f.type !== 'hall') f.lit = false;
-    else if (f.type !== 'hall' && !attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
-      const trees = state.trees.filter(t => t.st !== 'stump' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
+    if (f.fuel <= 0 || env.rain && !isHall(f)) f.lit = false;
+    else if (!isHall(f) && !attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
+      const trees = state.trees.filter(t => t.st !== 'stump' && t.st !== 'gone' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
       startFire(state, trees[Math.floor(rand(state) * 6)], 'Sparks escaped from an unattended campfire');
       f.lit = false;
     }
@@ -2784,6 +2873,12 @@ function dailyEnvironment(state) {
     const got = Math.round(plots * env.soil / 100 * bonus * (env.drought > 0 ? 0.5 : 1));
     state.res.fruit += Math.ceil(got / 2); state.res.berries += Math.floor(got / 2);
     log(state, `🥕 Harvest: ${got} food (soil ${Math.round(env.soil)}%)`);
+  }
+  const sheaves = built(state, 'wheat').length;
+  if (sheaves) {
+    const k = env.soil / 100 * bonus * (env.drought > 0 ? 0.5 : 1), straw = Math.round(sheaves * 8 * k), bread = Math.round(sheaves * 4 * k);
+    state.res.straw += straw; state.res.meals += bread;
+    log(state, `🌾 Wheat harvest: ${straw} straw and ${bread} bread`);
   }
   const wells = built(state, 'well').length;
   if (wells) state.res.cleanWater += wells * 14;
@@ -2886,7 +2981,7 @@ function finishInteraction(state, a, b, id) {
 }
 
 function bedCount(state) {
-  return built(state, 'hut').length * 3;
+  return built(state, 'hut').reduce((n, b) => n + (b.type === 'stonehut' ? 6 : 3), 0);
 }
 
 // Returns null when the couple may try for a child, otherwise the reason they cannot.
@@ -2953,8 +3048,8 @@ return { stageName, related, trimRomance, canRomance, changeRel, finishInteracti
 const m_src_sim_tasks_js = (() => {
 const { navFor, treeRadius } = m_src_sim_nav_js;
 const { ACTIVITIES, INTERACTIONS, BUILDINGS, FOODS, DAY } = m_src_data_js;
-const { rand, log, clamp, built, living, byId, hasTrait, traitProduct, rel } = m_src_sim_state_js;
-const { FIRE_SPOT, STORE_SPOT, SETTLEMENT, riverX, RIVER_HALF } = m_src_sim_world_js;
+const { rand, log, clamp, built, living, byId, hasTrait, traitProduct, rel, isHall } = m_src_sim_state_js;
+const { FIRE_SPOT, STORE_SPOT, SETTLEMENT, riverX, RIVER_HALF, spotAt } = m_src_sim_world_js;
 const { nearestTree, fellTree, plantTree, burning, douseAround } = m_src_sim_environment_js;
 const { changeRel, finishInteraction, canRomance, haveChild } = m_src_sim_social_js;
 const { isNight, sicken, die } = m_src_sim_needs_js;
@@ -2973,9 +3068,9 @@ function productivity(p) {
 }
 
 const jitter = (state, x, z, r) => ({ x: x + (rand(state) - 0.5) * r, z: z + (rand(state) - 0.5) * r });
-const litFire = s => built(s, 'campfire').find(f => f.type === 'hall') || built(s, 'campfire')[0];
+const litFire = s => built(s, 'campfire').find(isHall) || built(s, 'campfire')[0];
 const cookSpot = s => litFire(s) || built(s, 'hut').find(h => built(s, 'fireplace').some(f => f.hutId === h.id) && built(s, 'chimney').some(c => c.hutId === h.id));
-const pendingSite = s => s.buildings.find(b => !b.done);
+const pendingSite = s => s.buildings.find(b => !b.done || b.up);
 const penWithRoom = s => built(s, 'pen').find(pen => s.goats.filter(g => g.pen === pen.id).length + living(s).filter(q => q.leading === pen.id).length < BUILDINGS.pen.capacity);
 const sickPerson = s => living(s).filter(q => q.illness).sort((a, b) => b.illness.severity - a.illness.severity)[0];
 const babies = s => living(s).filter(q => q.stage === 'baby');
@@ -2994,6 +3089,7 @@ function blocker(s, p, id) {
     case 'huntGoat': return s.wildGoats > 0 ? null : 'No wild goats right now';
     case 'capture': return !penWithRoom(s) ? 'Build a goat pen with free space' : s.wildGoats > 0 ? null : 'No wild goats right now';
     case 'eat': return foodCount(s) > 0 ? null : 'No food stored';
+    case 'feast': return !built(s, 'saloon').length ? 'Needs the Feast saloon' : foodCount(s) > 0 ? null : 'No food stored';
     case 'drink': return waterCount(s) > 0 ? null : 'No water stored';
     case 'build': return pendingSite(s) ? null : 'Place a building first (Build panel)';
     case 'cook': return !cookSpot(s) ? 'Needs a campfire' : !rawCount(s) ? 'No raw meat or fish' : R.wood < 1 ? 'Needs 1 wood' : null;
@@ -3020,7 +3116,7 @@ function targetFor(s, p, t) {
   };
   const atFire = () => {
     const f = litFire(s) || FIRE_SPOT, a = p.id * 2.4;
-    const r = f.type === 'hall' ? 2.6 : 3.6;
+    const r = f.type === 'hall' || f.type === 'saloon' ? 2.6 : 3.6;
     return { x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r };
   };
   switch (t.id) {
@@ -3043,20 +3139,33 @@ function targetFor(s, p, t) {
       const huts = built(s, 'hut');
       const sleepers = living(s).filter(q => q !== p && q.task && q.task.id === 'sleep');
       for (const h of huts) {
+        const n = h.type === 'stonehut' ? 6 : 3;
         const used = sleepers.filter(q => q.task.hutId === h.id);
-        if (used.length < 3) {
-          const slot = [0, 1, 2].find(i => !used.some(q => q.task.slot === i));
+        if (used.length < n) {
+          const slot = [...Array(n).keys()].find(i => !used.some(q => q.task.slot === i));
           t.hutId = h.id; t.slot = slot;
-          return { x: h.x + (slot - 1) * 1.7, z: h.z - 0.6 };
+          return n === 6 ? spotAt(h, (slot % 3 - 1) * 2.4, slot < 3 ? -1.5 : 1.2) : spotAt(h, (slot - 1) * 1.7, -0.6);
         }
       }
       return atFire();
     }
     case 'eat': case 'drink': return jitter(s, STORE_SPOT.x - 1.5, STORE_SPOT.z + 1, 3);
-    case 'build': { const b = pendingSite(s); t.siteId = b.id; const r = (BUILDINGS[b.type].radius || 4) * 0.8, a = p.id * 2.1; return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r }; }
+    case 'build': { const b = pendingSite(s); t.siteId = b.id; const r = (BUILDINGS[b.up?.to || b.type].radius || 4) * 0.8, a = p.id * 2.1; return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r }; }
     case 'cook': case 'boil': { const f = cookSpot(s); return { x: f.x + 1.6, z: f.z + 0.4 }; }
     case 'douse': { const f = built(s, 'campfire').find(f => f.lit); return { x: f.x - 1.4, z: f.z }; }
     case 'campfire': case 'stories': return atFire();
+    case 'feast': {
+      const f = built(s, 'saloon')[0], taken = living(s).filter(q => q !== p && q.task && q.task.id === 'feast').map(q => q.task.seat);
+      const seat = [...Array(40).keys()].find(i => !taken.includes(i));
+      // eat at the table, sing by the fire, dance on the floor
+      const role = ['eat', 'eat', 'sing', 'dance'][seat % 4], n = Math.floor(seat / 4);
+      let at, look;
+      if (role === 'eat') { const k = seat % 4 + n * 2, x = -3 + (k % 4) * 2, front = k % 8 < 4; at = spotAt(f, x, front ? -2.4 : -4.8); look = spotAt(f, x, -3.6); }
+      else if (role === 'sing') { const a = 0.5 + n * 1.3; at = spotAt(f, Math.cos(a) * 2.5, Math.sin(a) * 2.5); look = f; }
+      else { at = spotAt(f, (n % 2 ? 1 : -1) * 4.8, 2.4 + Math.floor(n / 2) * 1.6); look = f; }
+      t.seat = seat; t.role = role; t.fx = look.x; t.fz = look.z; t.spaced = true;
+      return at;
+    }
     case 'dance': return jitter(s, p.x, p.z, 2); // right where they are
     case 'relax': return jitter(s, SETTLEMENT.x + 14, SETTLEMENT.z + 14, 14);
     case 'fightFire': { const f = burning(s).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return f ? { x: f.x + 2.5, z: f.z } : null; }
@@ -3129,6 +3238,13 @@ function socialise(s, p, q, type) {
   p.task = { id: 'social', type, targetId: q.id, lead: true, phase: 'walk', t: 0, dur: it.dur, x: mid.x - half, z: mid.z, byPlayer: true, spaced: true };
   q.task = { id: 'social', type, targetId: p.id, lead: false, phase: 'walk', t: 0, dur: it.dur, x: mid.x + half, z: mid.z, byPlayer: true, spaced: true };
   return null;
+}
+
+function feastAll(s) {
+  if (!built(s, 'saloon').length) return 'Needs the Feast saloon';
+  let n = 0;
+  for (const q of living(s)) if (q.stage !== 'baby' && q.energy > 10 && !assign(s, q, 'feast', { byPlayer: true })) n++;
+  return n ? null : 'Nobody can gather right now';
 }
 
 function gatherAll(s, p) {
@@ -3300,7 +3416,7 @@ function complete(s, p, t) {
       const f = litFire(s);
       const careful = hasTrait(p, 'calm') ? 0.85 : hasTrait(p, 'serious') ? 0.65 : hasTrait(p, 'lazy') ? 0.15 : 0.4;
       const others = living(s).some(q => q !== p && q.task && q.task.id === 'campfire');
-      if (f && f.lit && !others && f.type !== 'hall') {
+      if (f && f.lit && !others && !isHall(f)) {
         if (rand(s) < careful) { f.lit = false; log(s, `${p.name} put out the campfire after the gathering`); }
         else log(s, '🔥 The campfire was left burning! Put it out before sparks reach the forest.', 'warn');
       }
@@ -3310,7 +3426,7 @@ function complete(s, p, t) {
   }
 }
 
-const GATHERINGS = ['campfire', 'dance', 'stories'];
+const GATHERINGS = ['campfire', 'dance', 'stories', 'feast'];
 
 function work(s, p, t, dt) {
   const a = ACTIVITIES[t.id];
@@ -3360,7 +3476,14 @@ function updateTask(s, p, dt) {
         if (f) f.fuel = Math.max(f.fuel || 0, 420);
       }
       if ((t.id === 'care' || t.id === 'treat') && t.targetId !== p.id) { const q = byId(s, t.targetId); if (q) p.face_dir = Math.atan2(q.x - p.x, q.z - p.z); }
+      if (t.id === 'feast') {
+        const f = built(s, 'saloon')[0];
+        if (f) { f.lit = true; f.fuel = Math.max(f.fuel || 0, 420); }
+        if (t.role === 'eat') eatUnit(s, p);
+      }
       const faceFire = ['campfire', 'stories', 'cook', 'boil', 'douse'].includes(t.id) && litFire(s);
+      if (t.id === 'feast') p.face_dir = Math.atan2(t.fx - p.x, t.fz - p.z);
+      else
       if (faceFire) p.face_dir = Math.atan2(faceFire.x - p.x, faceFire.z - p.z);
       else if (['water', 'fish', 'bathe'].includes(t.id)) p.face_dir = Math.PI / 2;
     }
@@ -3414,11 +3537,16 @@ function updateTask(s, p, dt) {
   }
   if (t.id === 'build') {
     const b = s.buildings.find(b => b.id === t.siteId);
-    if (!b || b.done) { p.task = null; return; }
+    if (!b || b.done && !b.up) { p.task = null; return; }
     work(s, p, t, dt);
-    b.progress = Math.min(1, b.progress + dt * productivity(p) * (0.85 + p.attrs.strength * 0.05) * (s.branch === 'urban' ? 1.3 : 1) / BUILDINGS[b.type].work);
-    if (b.progress >= 1) { b.done = true; log(s, `${BUILDINGS[b.type].icon} ${BUILDINGS[b.type].label} is finished!`, 'good'); }
-    if (b.done || t.t >= t.dur) { workmates(s, p, 'build'); p.task = null; if (b && !b.done && p.energy > 25 && p.food > 25 && p.hydration > 25) assign(s, p, 'build', { byPlayer: t.byPlayer }); }
+    const job = b.up || b, type = b.up ? b.up.to : b.type;
+    job.progress = Math.min(1, job.progress + dt * productivity(p) * (0.85 + p.attrs.strength * 0.05) * (s.branch === 'urban' ? 1.3 : 1) / BUILDINGS[type].work);
+    if (job.progress >= 1) {
+      if (b.up) { b.type = type; delete b.up; } else b.done = true;
+      log(s, `${BUILDINGS[type].icon} ${BUILDINGS[type].label} is finished!`, 'good');
+    }
+    const over = b.done && !b.up;
+    if (over || t.t >= t.dur) { workmates(s, p, 'build'); p.task = null; if (!over && p.energy > 25 && p.food > 25 && p.hydration > 25) assign(s, p, 'build', { byPlayer: t.byPlayer }); }
     return;
   }
   if (t.id === 'defend') { if (!s.raid) p.task = null; return; }
@@ -3474,7 +3602,7 @@ function autonomy(s, p) {
     if ((p.fun < 75 || p.social < 75) && R.wood >= 4 && tryDo('campfire')) return;
     if (p.fun < 60 && tryDo(hasTrait(p, 'cheerful') ? 'dance' : 'relax')) return;
   }
-  if (built(s, 'campfire').some(f => f.lit && f.type !== 'hall') && h < 18 && nobody('douse') && nobody('cook') && nobody('boil') && !hasTrait(p, 'lazy') && tryDo('douse')) return;
+  if (built(s, 'campfire').some(f => f.lit && !isHall(f)) && h < 18 && nobody('douse') && nobody('cook') && nobody('boil') && !hasTrait(p, 'lazy') && tryDo('douse')) return;
   if (p.social < 30) {
     const others = living(s).filter(q => q !== p && q.stage !== 'baby' && (!q.task || q.task.id === 'relax'));
     if (others.length && !socialise(s, p, others[Math.floor(rand(s) * others.length)], 'chat')) return;
@@ -3502,7 +3630,7 @@ function tryForChild(s, p) {
   return q ? haveChild(s, p, q) : 'No partner';
 }
 
-return { rawCount, foodCount, waterCount, productivity, penWithRoom, blocker, endTask, assign, socialise, gatherAll, updateTask, autonomy, tryForChild };
+return { rawCount, foodCount, waterCount, productivity, penWithRoom, blocker, endTask, assign, socialise, gatherAll, feastAll, updateTask, autonomy, tryForChild };
 })();
 
 // ---- src/sim/events.js
@@ -3753,7 +3881,7 @@ const m_src_sim_index_js = (() => {
 const { navFor } = m_src_sim_nav_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const { rand, log, living, built, rel } = m_src_sim_state_js;
-const { SETTLEMENT, riverX } = m_src_sim_world_js;
+const { SETTLEMENT, STORE_SPOT, riverX, RIVER_HALF, FOOT, turn } = m_src_sim_world_js;
 const { updateEnvironment, dailyEnvironment } = m_src_sim_environment_js;
 const { updateNeeds, sicken, isNight } = m_src_sim_needs_js;
 const { updateTask, autonomy, endTask } = m_src_sim_tasks_js;
@@ -3810,43 +3938,133 @@ function tick(s, minutes) {
   while (minutes > 0.0001) { const d = Math.min(2, minutes); step(s, d); minutes -= d; }
 }
 
-function placementError(s, type, x, z) {
+const NEAR = 18; // how far (edge to edge) a new building may be from the nearest one
+const boxOf = (type, x, z, rot) => ({ x, z, w: FOOT[type][0], d: FOOT[type][1], rot: rot || 0 });
+// do two turned rectangles cross?
+function crosses(a, b) {
+  const axes = [a.rot, a.rot + Math.PI / 2, b.rot, b.rot + Math.PI / 2];
+  return axes.every(t => {
+    const ux = Math.cos(t), uz = -Math.sin(t);
+    const half = o => Math.abs(o.w * (ux * Math.cos(o.rot) - uz * Math.sin(o.rot))) + Math.abs(o.d * (ux * Math.sin(o.rot) + uz * Math.cos(o.rot)));
+    return Math.abs((b.x - a.x) * ux + (b.z - a.z) * uz) < half(a) + half(b) - 0.2;
+  });
+}
+const inBox = (box, x, z, pad = 0) => { const [lx, lz] = turn(x - box.x, z - box.z, -box.rot); return Math.abs(lx) < box.w + pad && Math.abs(lz) < box.d + pad; };
+function roomError(s, type, x, z, rot, skip) {
+  const box = boxOf(type, x, z, rot);
+  if (Math.abs(x) > 100 || Math.abs(z) > 100) return 'Too close to the edge of the map';
+  if (z < -40) return 'Too steep: the mountain starts here';
+  if (Math.abs(x - riverX(z)) < RIVER_HALF + Math.min(box.w, box.d) + 1) return 'Too close to the river';
+  if (inBox(box, STORE_SPOT.x, STORE_SPOT.z, 1.8)) return 'That is the storage area';
+  for (const b of s.buildings) if (b !== skip && FOOT[b.type] && crosses(box, boxOf(b.type, b.x, b.z, b.rot))) return 'Overlaps another structure';
+  return null;
+}
+// anywhere you like, as long as it is not far from what you have already built
+function nearError(s, type, x, z, skip) {
+  const others = [STORE_SPOT, ...s.buildings.filter(b => b !== skip && FOOT[b.type])];
+  const r = BUILDINGS[type].radius;
+  return others.some(o => Math.hypot(o.x - x, o.z - z) - r - (BUILDINGS[o.type]?.radius || 3) <= NEAR) ? null : 'Too far from your other buildings';
+}
+function placementError(s, type, x, z, rot = 0) {
   const def = BUILDINGS[type];
   for (const k in def.cost) if (s.res[k] < def.cost[k]) return 'Not enough materials';
   if (def.branch && s.branch !== def.branch) return 'Requires that development branch';
-  if (def.max && s.buildings.filter(b => b.type === type).length >= def.max) return 'You already have the maximum';
+  if (def.max && s.buildings.filter(b => b.type === type || type === 'hall' && b.type === 'saloon').length >= def.max) return 'You already have the maximum';
   if (def.upgrade) return null;
-  if (Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z) > SETTLEMENT.r) return 'Too far from the camp';
-  if (Math.abs(x - riverX(z)) < 12) return 'Too close to the river';
-  if (Math.hypot(x - 7, z - 10) < def.radius + 2.5) return 'That is the storage area';
-  const nav = navFor(s), reach = def.radius * 0.75;
-  if (type !== 'garden' && type !== 'field') for (let a = -reach; a <= reach; a += 0.5) for (let c = -reach; c <= reach; c += 0.5) {
-    if (Math.hypot(a, c) <= reach && nav.blocked(x + a, z + c) && !s.buildings.some(b => Math.hypot(b.x - x - a, b.z - z - c) < 6)) return 'Rocks or trees are in the way';
-  }
-  for (const b of s.buildings) {
-    const r = BUILDINGS[b.type].radius;
-    if (r && Math.hypot(b.x - x, b.z - z) < r + def.radius) return 'Overlaps another structure';
-  }
-  return null;
+  return nearError(s, type, x, z) || roomError(s, type, x, z, rot);
+}
+// trees standing inside the walls are taken away; the ones that only touch stay as shade
+function clearTrees(s, type, x, z, rot) {
+  const box = boxOf(type, x, z, rot);
+  let n = 0;
+  for (const t of s.trees) if (t.st !== 'gone' && inBox(box, t.x, t.z, 0.2)) { t.st = 'gone'; t.burn = 0; n++; }
+  if (n) s.treeVersion++;
 }
 
 // Upgrades take a hut id; other buildings take a position.
-function place(s, type, x, z, hutId) {
+function place(s, type, x, z, hutId, rot = 0) {
   const def = BUILDINGS[type];
   if (def.upgrade) {
     const hut = s.buildings.find(b => b.id === hutId) || built(s, 'hut').find(h => !s.buildings.some(b => b.type === type && b.hutId === h.id) && (!def.needs || built(s, def.needs).some(f => f.hutId === h.id)));
     if (!hut) return def.needs ? 'Needs a finished hut with a fireplace' : 'Needs a finished hut without one';
-    x = hut.x; z = hut.z; hutId = hut.id;
+    x = hut.x; z = hut.z; hutId = hut.id; rot = hut.rot || 0;
   }
-  const why = placementError(s, type, x, z);
+  const why = placementError(s, type, x, z, rot);
   if (why) return why;
   for (const k in def.cost) s.res[k] -= def.cost[k];
-  s.buildings.push({ id: s.nextId++, type, x, z, hutId, progress: 0, done: false });
+  if (!def.upgrade) clearTrees(s, type, x, z, rot);
+  s.buildings.push({ id: s.nextId++, type, x, z, rot, hutId, progress: 0, done: false });
   log(s, `${def.icon} ${def.label} planned. Assign people to Construct.`);
   return null;
 }
 
-return { tick, placementError, place };
+// anyone busy at a building lets go of it before it changes
+function release(s, b) {
+  for (const p of living(s)) {
+    const t = p.task;
+    if (!t) continue;
+    if (t.hutId === b.id || t.siteId === b.id || Math.hypot(t.x - b.x, t.z - b.z) < (BUILDINGS[b.type].radius || 4) + 1) endTask(s, p);
+  }
+}
+
+function moveError(s, id, x, z, rot) {
+  const b = s.buildings.find(b => b.id === id);
+  if (!b) return 'That building is gone';
+  return nearError(s, b.type, x, z, b) || roomError(s, b.type, x, z, rot, b);
+}
+function relocate(s, id, x, z, rot = 0) {
+  const why = moveError(s, id, x, z, rot);
+  if (why) return why;
+  const b = s.buildings.find(b => b.id === id);
+  release(s, b);
+  const dx = x - b.x, dz = z - b.z;
+  for (const g of s.goats) if (g.pen === b.id) { g.x += dx; g.z += dz; g.tx += dx; g.tz += dz; }
+  for (const o of [b, ...s.buildings.filter(o => o.hutId === b.id)]) { o.x = x; o.z = z; o.rot = rot; }
+  clearTrees(s, b.type, x, z, rot);
+  log(s, `${BUILDINGS[b.type].icon} ${BUILDINGS[b.type].label} moved.`);
+  return null;
+}
+
+const nextLevel = b => Object.keys(BUILDINGS).find(k => BUILDINGS[k].from === b.type);
+function upgradeError(s, id) {
+  const b = s.buildings.find(b => b.id === id), to = b && nextLevel(b);
+  if (!to) return 'This cannot be upgraded';
+  if (!b.done) return 'Finish building it first';
+  if (b.up) return 'Already being upgraded';
+  for (const k in BUILDINGS[to].cost) if (s.res[k] < BUILDINGS[to].cost[k]) return 'Not enough materials';
+  if (roomError(s, to, b.x, b.z, b.rot, b)) return 'Not enough room around it: move it first';
+  return null;
+}
+// the old building stays in use while people work on the new one
+function upgrade(s, id) {
+  const why = upgradeError(s, id);
+  if (why) return why;
+  const b = s.buildings.find(b => b.id === id), def = BUILDINGS[nextLevel(b)];
+  for (const k in def.cost) s.res[k] -= def.cost[k];
+  b.up = { to: nextLevel(b), progress: 0 };
+  clearTrees(s, b.up.to, b.x, b.z, b.rot);
+  log(s, `${def.icon} ${def.label} planned. Assign people to Construct.`);
+  return null;
+}
+
+// half of the materials come back
+function demolish(s, id) {
+  const b = s.buildings.find(b => b.id === id);
+  if (!b) return 'That building is gone';
+  release(s, b);
+  const gone = [b, ...s.buildings.filter(o => o.hutId === b.id)];
+  for (const o of gone) for (const type of [o.type, BUILDINGS[o.type].from, o.up?.to]) {
+    if (!type) continue;
+    for (const [k, v] of Object.entries(BUILDINGS[type].cost)) s.res[k] += Math.floor(v / 2);
+  }
+  const lost = s.goats.filter(g => g.pen === b.id).length;
+  if (lost) { s.goats = s.goats.filter(g => g.pen !== b.id); s.wildGoats += lost; }
+  s.buildings = s.buildings.filter(o => !gone.includes(o));
+  log(s, `${BUILDINGS[b.type].icon} ${BUILDINGS[b.type].label} demolished.`);
+  return null;
+}
+
+return { tick, placementError, place, moveError, relocate, upgrade, upgradeError, demolish, nextLevel };
 })();
 
 // ---- src/ui/i18n.js
@@ -3879,7 +4097,7 @@ Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
 short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
-Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
 Sleeping area for 3 behind stone walls: warmer, drier and more restful.=Lugar para 3 dormirem entre paredes de pedra: mais quente, seco e repousante.|Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
 Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
@@ -4081,6 +4299,10 @@ const patterns = [
   [/^You threw (\d+) food and the animals left$/, m => `Atirou ${m[1]} de comida e os animais foram-se embora`],
   [/^strength ([\d.]+)$/, m => `força ${m[1]}`], [/^your defence ([\d.]+)$/, m => `a sua defesa ${m[1]}`],
   [/^Give (\d+) food$/, m => `Dar ${m[1]} de comida`],
+  [/^⬆️ Upgrade: (.+)$/, m => `⬆️ Melhorar: ${tr(m[1])}`],
+  [/^🌾 Wheat harvest: (\d+) straw and (\d+) bread$/, m => `🌾 Colheita de trigo: ${m[1]} de palha e ${m[2]} de pão`],
+  [/^(\S+) (.+) moved\.$/, m => `${m[1]} ${tr(m[2])} mudou de sítio.`],
+  [/^(\S+) (.+) demolished\.$/, m => `${m[1]} ${tr(m[2])} foi demolido.`],
   [/^(\d+) trees? burning$/, m => `Árvores a arder: ${m[1]}`],
   [/^Placing: (.+)$/, m => `A colocar: ${tr(m[1])}`],
   [/^Health, food and happiness held for (\d+) days\. Your camp is now a$/, m => `Saúde, comida e felicidade aguentaram ${m[1]} dias. O seu acampamento é agora uma`],
@@ -4221,6 +4443,7 @@ const SAY = {
   relax: ['Que paz...|So peaceful...'],
   campfire: ['Que quentinho.|So warm.', 'Boa noite para conversar.|A good night for talking.'],
   dance: ['Olhem para mim!|Look at me!'],
+  feast: ['Que banquete!|What a feast!', 'À nossa!|Cheers to us!', 'Mais uma canção!|One more song!'],
   stories: ['Era uma vez...|Once upon a time...'],
   douse: ['Fogo apagado!|Fire is out!'],
   fightFire: ['Depressa, mais água!|Quick, more water!'],
@@ -4615,13 +4838,13 @@ const m_src_ui_hud_js = (() => {
 const audio = m_src_ui_audio_js;
 const { tr, translate, toggleLang, langButton } = m_src_ui_i18n_js;
 const { RES, ACTIVITIES, INTERACTIONS, BUILDINGS, BRANCHES, TRAITS, ATTRS, DAY, SPEEDS } = m_src_data_js;
-const { living, byId, rel, built } = m_src_sim_state_js;
+const { living, byId, rel, built, isHall } = m_src_sim_state_js;
 const { zoneAt } = m_src_sim_world_js;
 const { complaints, isNight } = m_src_sim_needs_js;
 const T = m_src_sim_tasks_js;
 const { stageName, canRomance, childBlocker } = m_src_sim_social_js;
 const { communityStats, GOALS, MILESTONE_DAYS, NPC_ACTIONS, npcInteract, payOff, defencePower } = m_src_sim_events_js;
-const { place, placementError } = m_src_sim_index_js;
+const { place, placementError, moveError, relocate, upgrade, upgradeError, demolish, nextLevel } = m_src_sim_index_js;
 const { portrait } = m_src_ui_portrait_js;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ZONES = { forest: ['🌲', 'Forest', [-52, 16]], river: ['🏞️', 'River', [30, 20]], mountain: ['⛰️', 'Mountain', [-4, -52]], settlement: ['🏕️', 'Camp', [-2, 14]] };
@@ -4774,9 +4997,21 @@ class HUD {
         const def = BUILDINGS[v];
         if (def.upgrade) this.say(place(s, v));
         else if (placementError(s, v, -20, 14) === 'Not enough materials') this.say('Not enough materials yet');
-        else { this.placing = v; this.panel = null; this.toast(`Tap the ground near camp to place the ${def.label.toLowerCase()}. Esc cancels.`); }
+        else this.startPlacing(v);
         break;
       }
+      case 'rotate': if (this.placing) { this.placing.rot = ((this.placing.rot + (+v) * Math.PI / 4) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); this.ghost(); } break;
+      case 'confirmPlace': this.confirmPlace(); break;
+      case 'moveBuilding': { const b = s.buildings.find(b => b.id === this.buildingId); if (b) this.startPlacing(b.type, b); break; }
+      case 'upgradeBuilding': {
+        const why = upgrade(s, this.buildingId);
+        if (why) this.say(why);
+        else { this.panel = null; this.toast('Upgrade started. Press "Send everyone to build" in the Build panel.', 'good'); }
+        break;
+      }
+      case 'demolish': this.sure = true; break;
+      case 'demolishYes': this.say(demolish(s, this.buildingId)); this.panel = null; break;
+      case 'feast': this.say(T.feastAll(s)); break;
       case 'seeVisitor': {
         const n = s.visitors.find(n => n.id === +v);
         if (!n) break;
@@ -4809,30 +5044,74 @@ class HUD {
     }
   }
 
+  // choosing where a building goes: tap the ground, turn it, then confirm
+  startPlacing(type, b) {
+    const rig = this.game.view.rig, at = rig.target;
+    if (b) { rig.follow = null; rig.focus(b.x, b.z, 34); }
+    this.placing = b ? { type, id: b.id, x: b.x, z: b.z, rot: b.rot || 0 } : { type, x: at.x, z: at.z, rot: 0 };
+    this.panel = null; this.target = null; this.hideSide = true;
+    this.ghost();
+    this.toast('Tap the ground to choose the spot, turn it, then confirm.');
+  }
+  whyNot() {
+    const q = this.placing;
+    return q.id ? moveError(this.s, q.id, q.x, q.z, q.rot) : placementError(this.s, q.type, q.x, q.z, q.rot);
+  }
+  ghost() {
+    const q = this.placing;
+    this.game.view.moving = q?.id;
+    if (q) this.game.view.showGhost(q.type, { x: q.x, z: q.z }, !this.whyNot(), q.rot);
+  }
+  confirmPlace() {
+    const q = this.placing;
+    if (!q) return;
+    const why = q.id ? relocate(this.s, q.id, q.x, q.z, q.rot) : place(this.s, q.type, q.x, q.z, undefined, q.rot);
+    if (why) return this.say(why);
+    this.placing = null; this.game.view.moving = null; this.game.view.showGhost(null);
+    this.toast(q.id ? 'Building moved.' : 'Site marked. Press "Send everyone to build" in the Build panel, or assign Construct.', 'good');
+  }
+
   // pointer interaction with the 3D world
   worldClick(hit) {
     const s = this.s, g = this.game;
     if (this.placing) {
       if (!hit?.point) return;
-      const why = place(s, this.placing, hit.point.x, hit.point.z);
-      if (why) return this.say(why);
-      this.placing = null; g.view.showGhost(null);
-      this.toast('Site marked. Press "Send everyone to build" in the Build panel, or assign Construct.', 'good');
+      this.placing.x = hit.point.x; this.placing.z = hit.point.z; this.ghost();
     } else if (hit?.personId !== undefined) {
       const sel = byId(s, g.selected), id = hit.personId;
       if (sel && id !== sel.id && sel.stage !== 'baby') { this.target = id; this.panel = null; }
       else if (s.people.some(q => q.id === id)) this.select(id);
-    } else if (hit?.buildingId !== undefined) { this.panel = 'build'; this.target = null; }
-    else this.target = null;
+    } else if (hit?.buildingId !== undefined) {
+      const b = s.buildings.find(b => b.id === hit.buildingId);
+      if (b) { this.buildingId = b.hutId || b.id; this.sure = false; this.panel = 'building'; this.target = null; }
+    } else { this.target = null; if (this.panel === 'building') this.panel = null; }
     this.draw();
   }
-  worldHover(hit) {
-    if (!this.placing || !hit?.point) return;
-    const why = placementError(this.s, this.placing, hit.point.x, hit.point.z);
-    this.game.view.showGhost(this.placing, hit.point, !why);
+  worldHover() {}
+
+  placeBar() {
+    const why = this.whyNot();
+    return `<div class="dock placing"><b>${BUILDINGS[this.placing.type].label}</b><span>${why || 'Good spot'}</span><button data-a="rotate" data-v="1">⟲ Turn left</button><button data-a="rotate" data-v="-1">⟳ Turn right</button><button data-a="confirmPlace" class="${why ? 'off' : 'primary'}">✓ Confirm</button><button data-a="cancelPlace">✕ Cancel</button></div>`;
+  }
+
+  buildingMenu(wrap) {
+    const s = this.s, b = s.buildings.find(b => b.id === this.buildingId);
+    if (!b) return '';
+    const def = BUILDINGS[b.type], to = nextLevel(b), up = to && BUILDINGS[to];
+    const title = `${def.icon} ${def.label}`;
+    const cost = d => Object.entries(d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}">${RES[r][0]} ${Math.floor(s.res[r])}/${v}</span>`).join(' ');
+    if (this.sure) return wrap(title, '<p>Demolish this building? Half of the materials come back.</p><button data-a="demolishYes" class="primary">Yes, demolish</button><button data-a="close">Keep it</button>');
+    const why = up && upgradeError(s, b.id);
+    return wrap(title, `
+      ${def.from ? '<p><b>Level 2</b></p>' : up ? '<p><b>Level 1</b></p>' : ''}
+      ${!b.done || b.up ? `<div class="need"><span>Construction</span>${bar((b.up || b).progress * 100, 'construction')}<b>${Math.round((b.up || b).progress * 100)}%</b></div><button data-a="builders">👷 Send everyone to build</button>` : ''}
+      <button data-a="moveBuilding">✋ Move or rotate</button>
+      ${up && !b.up ? `<button class="choice ${why ? 'off' : ''}" data-a="upgradeBuilding"><b>⬆️ Upgrade: ${up.label}</b><small>${up.desc}</small><small>${cost(up)}</small>${why ? `<small>${why}</small>` : ''}</button>` : ''}
+      <button data-a="demolish">🗑️ Demolish</button>`);
   }
 
   draw() {
+    this.ghost();
     const s = this.s, g = this.game, p = byId(s, g.selected);
     const day = Math.floor(s.time / DAY) + 1, h = Math.floor((s.time % DAY) / 60), m = Math.floor(s.time % 60 / 10) * 10;
     const c = communityStats(s);
@@ -4852,7 +5131,7 @@ class HUD {
         <em>${['health', 'energy', 'food', 'hydration'].map(k => bar(q[k], k)).join('')}</em></span></button>`).join(''));
 
     this.set('side', p && !p.dead && !this.hideSide ? this.sidePanel(p) : '');
-    this.set('actions', p && !p.dead ? this.actions(p) : '');
+    this.set('actions', this.placing ? this.placeBar() : p && !p.dead ? this.actions(p) : '');
     this.set('popup', p && this.target !== null ? this.popup(p) : '');
     this.set('modal', this.modal(c));
     this.set('banner', this.banner());
@@ -4904,7 +5183,8 @@ class HUD {
         const a = ACTIVITIES[k], why = T.blocker(s, p, k);
         return `<button data-a="do" data-v="${k}" class="${why ? 'off' : ''} ${p.task?.id === k ? 'on' : ''}" title="${why || `${a.dur} min · energy ${a.energy}`}"><i>${a.icon}</i><span>${a.label}</span><small>${why ? why : `${a.dur >= 60 ? +(a.dur / 60).toFixed(1) + 'h' : a.dur + 'm'}${a.energy > 0 ? ` · ⚡${a.energy}` : ''}`}</small></button>`;
       }).join('')}
-      ${zone === 'settlement' ? '<button data-a="gatherAll"><i>📣</i><span>Call everyone to the fire</span><small>Builds friendships</small></button>' : ''}</div></div>`;
+      ${zone === 'settlement' ? '<button data-a="gatherAll"><i>📣</i><span>Call everyone to the fire</span><small>Builds friendships</small></button>' : ''}
+      ${zone === 'settlement' && built(s, 'saloon').length ? '<button data-a="feast"><i>🎉</i><span>Throw a feast</span><small>Everyone eats and dances</small></button>' : ''}</div></div>`;
   }
 
   popup(p) {
@@ -4939,9 +5219,8 @@ class HUD {
     }
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
-    if (built(s, 'campfire').some(f => f.lit && f.type !== 'hall') && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
+    if (built(s, 'campfire').some(f => f.lit && !isHall(f)) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
     for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`);
-    if (this.placing) out.push(`<div class="alert soft">Placing: ${BUILDINGS[this.placing].label}<button data-a="cancelPlace">Cancel</button></div>`);
     return out.join('');
   }
 
@@ -4951,6 +5230,7 @@ class HUD {
     if (!living(s).length) return wrap('The camp has fallen silent', '<p>Nobody survived.</p><button data-a="load">Load last save</button><button class="primary" data-a="newYes">Start again</button>', false);
     if (s.justReached) return wrap('🎉 A new level of development', `<p>Health, food and happiness held for ${MILESTONE_DAYS} days. Your camp is now a <b>village</b>. Satisfaction matters from now on: the higher it is, the more people will want to join.</p><p>Choose what to invest in first:</p>${Object.entries(BRANCHES).map(([k, b]) => `<button class="choice" data-a="branch" data-v="${k}"><b>${b.icon} ${b.label}</b><small>${b.desc}</small></button>`).join('')}`, false);
     switch (this.panel) {
+      case 'building': return this.buildingMenu(wrap);
       case 'look': {
         const { HAIR_COLORS, HAIR_STYLES, BEARDS, OUTFITS, CLOTH_COLORS, outfitOf } = m_src_data_js;
         const grown = living(s).filter(q => q.stage !== 'baby');
@@ -4970,9 +5250,10 @@ class HUD {
       }
       case 'build': return wrap('Construction', `
         <button data-a="builders">👷 Send everyone to build</button>
-        ${s.buildings.filter(b => !b.done).map(b => `<div class="need"><span>${BUILDINGS[b.type].label}</span>${bar(b.progress * 100, 'construction')}<b>${Math.round(b.progress * 100)}%</b></div>`).join('')}
+        ${s.buildings.filter(b => !b.done || b.up).map(b => `<div class="need"><span>${BUILDINGS[b.up?.to || b.type].label}</span>${bar((b.up || b).progress * 100, 'construction')}<b>${Math.round((b.up || b).progress * 100)}%</b></div>`).join('')}
+        <p class="hint">Tap a building on the map to move it, upgrade it or demolish it.</p>
         ${built(s, 'hut').filter(h => s.buildings.some(f => f.type === 'fireplace' && f.hutId === h.id && f.done) && !s.buildings.some(f => f.type === 'chimney' && f.hutId === h.id && f.done)).map(h => `<button data-a="indoor" data-v="${h.id}">${h.indoorFire ? 'Put out indoor fire' : '⚠️ Light indoor fire (no chimney)'}</button>`).join('')}
-        ${Object.entries(BUILDINGS).filter(([, d]) => !d.branch || d.branch === s.branch).map(([k, d]) => {
+        ${Object.entries(BUILDINGS).filter(([, d]) => !d.from && (!d.branch || d.branch === s.branch)).map(([k, d]) => {
           const n = s.buildings.filter(b => b.type === k).length;
           return `<button class="choice" data-a="build" data-v="${k}"><b>${d.icon} ${d.label}${n ? ` (${n})` : ''}</b><small>${d.desc}</small><small>${Object.entries(d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}">${RES[r][0]} ${Math.floor(s.res[r])}/${v}</span>`).join(' ')}</small></button>`;
         }).join('')}`);
@@ -5286,7 +5567,7 @@ function start(state) {
   g.signedIn = !!uid;
   g.logOut = logOut;
   try {
-    g.view = new View($('view'), state, e => g.hud.worldClick(g.view.pick(e)), e => { if (g.hud?.placing) g.hud.worldHover(g.view.pick(e)); });
+    g.view = new View($('view'), state, e => g.hud.worldClick(g.view.pick(e, !!g.hud.placing)), e => { if (g.hud?.placing) g.hud.worldHover(g.view.pick(e)); });
   } catch (err) {
     console.error(err);
     $('menu').hidden = false; $('menu').innerHTML = `<p class="fatal">${tr('3D graphics (WebGL) could not start in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.')}</p>`;
@@ -5321,6 +5602,8 @@ function start(state) {
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if ('0123'.includes(e.key)) g.speed = [0, 1, 3, 8][+e.key];
     if (e.code === 'Space') { e.preventDefault(); if (g.speed) { g.resume = g.speed; g.speed = 0; } else g.speed = g.resume || 1; }
+    if (g.hud.placing && (e.key === 'r' || e.key === 'R')) { g.hud.act('rotate', e.shiftKey ? -1 : 1); g.hud.draw(); }
+    if (g.hud.placing && e.key === 'Enter') { g.hud.confirmPlace(); g.hud.draw(); }
     if (e.key === 'Escape') { g.hud.placing = null; g.hud.panel = null; g.hud.target = null; g.view.showGhost(null); }
   };
   addEventListener('keydown', g.keys);
