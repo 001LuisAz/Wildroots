@@ -70,6 +70,8 @@ table { width: 100%; border-collapse: collapse; } td { padding: 3px 4px; border-
 #hud #banner { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; width: max-content; max-width: calc(100% - 12px); }
 .alert { background: #8e2f22; border: 1px solid #e3806e; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .alert.soft { background: var(--panel); border-color: var(--accent); }
+#hud .res .popc { font: inherit; font-weight: 700; color: inherit; padding: 0 8px; border-radius: 10px; border: 1px solid #ffffff44; background: #ffffff14; }
+#hud .res .popc.full { color: #ff9d8a; border-color: #ff9d8a88; }
 #hud #visitors { right: 6px; bottom: 220px; z-index: 5; }
 #hud #babies { right: 6px; bottom: 220px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 #babies .crib { width: 56px; height: 56px; padding: 3px; border-radius: 50%; position: relative; background: var(--panel); border: 2px solid var(--accent); }
@@ -245,6 +247,9 @@ const RIVER_HALF = 6;
 // a Roman bridge, square to the river, leads to a mansion on the far bank
 const BRIDGE = { x: 43.3, z: 34, rot: -0.2506, len: 22, half: 1.7 };
 const MANSION = { x: 69.5, z: 40.7, rot: -1.8214 };
+// the hotel, also over the bridge, its door turned towards the foot of it
+const HOTEL = { x: 62, z: 17, rot: -0.386 };
+const HOTEL_DOOR = { x: HOTEL.x + Math.sin(HOTEL.rot) * 6, z: HOTEL.z + Math.cos(HOTEL.rot) * 6 };
 function deckY(x, z) {
   const c = Math.cos(BRIDGE.rot), n = Math.sin(BRIDGE.rot), dx = x - BRIDGE.x, dz = z - BRIDGE.z, along = dx * c - dz * n, across = dx * n + dz * c;
   if (Math.abs(along) > BRIDGE.len / 2 || Math.abs(across) > BRIDGE.half) return null;
@@ -256,6 +261,7 @@ function height(x, z) {
   const d = Math.hypot(x - SETTLEMENT.x, z - SETTLEMENT.z);
   h *= Math.min(1, Math.max(0, (d - 18) / 30));
   h *= Math.min(1, Math.max(0, (Math.hypot(x - MANSION.x, z - MANSION.z) - 16) / 10)); // level ground for the mansion
+  h *= Math.min(1, Math.max(0, (Math.hypot(x - HOTEL.x, z - HOTEL.z) - 9) / 8));
   // mountain range in the north
   const m = Math.max(0, (-z - 45) / 55);
   h += m * m * 38 + m * (Math.sin(x * 0.13) * 3 + Math.cos(z * 0.17 + x * 0.05) * 3);
@@ -304,7 +310,7 @@ const spotAt = (b, x, z) => { const [dx, dz] = turn(x, z, b.rot || 0); return { 
 // half width and half depth of the ground each building takes
 const FOOT = { church: [5.6, 8.2], campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
 
-return { BRIDGE, MANSION, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
+return { BRIDGE, MANSION, HOTEL, HOTEL_DOOR, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
 })();
 
 // ---- src/render/realism.js
@@ -1145,7 +1151,7 @@ return { surface, skin, material, terrain, river, boulder, rockMaterial, foliage
 // ---- src/sim/nav.js
 // Collisions and path finding. Everything solid is stamped on a grid; walkers route around it.
 const m_src_sim_nav_js = (() => {
-const { SIZE, STORE_SPOT, turn, FOOT, riverX, RIVER_HALF, BRIDGE, MANSION } = m_src_sim_world_js;
+const { SIZE, STORE_SPOT, turn, FOOT, riverX, RIVER_HALF, BRIDGE, MANSION, HOTEL } = m_src_sim_world_js;
 const CELL = 0.5, N = Math.ceil(SIZE * 2 / CELL), BODY = 0.35;
 // Rocks and bushes, registered by the scenery so what you see is exactly what blocks.
 const SOLIDS = [];
@@ -1186,7 +1192,7 @@ function build(s, god) {
   };
   const circle = (x, z, r) => stamp(x, z, r, r, true);
   const under = o => s.buildings.some(b => { if (!FOOT[b.type]) return false; const [x, z] = turn(o.x - b.x, o.z - b.z, -(b.rot || 0)); return Math.abs(x) < FOOT[b.type][0] + o.r * 0.5 && Math.abs(z) < FOOT[b.type][1] + o.r * 0.5; });
-  const onLandmark = o => Math.hypot(o.x - MANSION.x, o.z - MANSION.z) < 17 || Math.hypot(o.x - BRIDGE.x, o.z - BRIDGE.z) < 13;
+  const onLandmark = o => Math.hypot(o.x - MANSION.x, o.z - MANSION.z) < 17 || Math.hypot(o.x - HOTEL.x, o.z - HOTEL.z) < 9 || Math.hypot(o.x - BRIDGE.x, o.z - BRIDGE.z) < 13;
   for (const o of SOLIDS) if (!under(o) && !onLandmark(o)) circle(o.x, o.z, o.r);
   for (const t of s.trees) { const r = treeRadius(t); if (r) circle(t.x, t.z, r); }
   // a wall of a building that has been turned
@@ -1203,6 +1209,7 @@ function build(s, god) {
     for (const [x, z, a, d] of PARTS[b.type] || []) { const [ox, oz] = turn(x, z, rot); d === undefined ? circle(b.x + ox, b.z + oz, a) : turned(b.x + ox, b.z + oz, a, d, rot); }
   }
   stamp(STORE_SPOT.x, STORE_SPOT.z, 2.3, 1.5, false);
+  turned(HOTEL.x, HOTEL.z, 5.2, 3.6, HOTEL.rot);
   // the mansion: its house, the porch columns, the fountain and the hedges
   for (const [x, z, a, d] of [[0, -2.5, 9.2, 4.2], ...[-8.6, -5.2, -2, 2, 5.2, 8.6].map(x => [x, 5.6, 0.4]), [0, 11.5, 2.3], [-6.5, 10.5, 3, 0.5], [6.5, 10.5, 3, 0.5]]) {
     const [ox, oz] = turn(x, z, MANSION.rot);
@@ -1789,7 +1796,31 @@ function makeLandmarks(scene) {
   addCyl(home, marble, 0, 0.45, 11.5, 4.4, 0.7); addCyl(home, '#4aa3d6', 0, 0.83, 11.5, 3.9, 0.08); addCyl(home, marble, 0, 1.4, 11.5, 0.5, 1.4); addCyl(home, marble, 0, 2.15, 11.5, 1.7, 0.18); addBall(home, '#bfe6f7', 0, 2.55, 11.5, 0.5, 0.8, 0.5);
   // stone path down to the bridge
   for (let i = 0; i < 14; i++) addBox(home, stones[i % 3], (i % 2 - 0.5) * 0.9, 0.1, 13.8 + (i % 2) * 0.1 + Math.floor(i / 2) * 0.55, 0.85, 0.08, 0.5);
-  return { bridge, night(dark) { glass.emissiveIntensity = dark * 0.9; lamp.emissiveIntensity = 0.4 + dark * 1.4; } };
+  // ----- hotel -----
+  const { HOTEL } = m_src_sim_world_js;
+  const hotel = group(scene, HOTEL.x, height(HOTEL.x, HOTEL.z), HOTEL.z); hotel.rotation.y = HOTEL.rot;
+  const wallc = '#efd9a8', blue = '#2f5d8a';
+  addBox(hotel, '#cfc7b6', 0, 0.06, 0.6, 11.4, 0.12, 9);
+  addBox(hotel, wallc, 0, 2.8, 0, 10, 5.5, 6.4);
+  addBox(hotel, blue, 0, 5.65, 0, 10.6, 0.3, 7); addBox(hotel, '#a9472f', 0, 6.2, 0, 9.4, 0.9, 5.8); addBox(hotel, '#a9472f', 0, 6.85, 0, 7, 0.5, 3.6);
+  for (const x of [-3.6, -1.9, 1.9, 3.6]) for (const y of [1.7, 4.1]) { addBox(hotel, '#f7f3ea', x, y, 3.22, 1.2, 1.5, 0.06); addBox(hotel, glass, x, y, 3.27, 0.98, 1.28, 0.05); }
+  addBox(hotel, '#5a3820', 0, 1.3, 3.25, 1.7, 2.6, 0.08); addBall(hotel, '#e3c15a', 0.55, 1.25, 3.33, 0.14);
+  addBox(hotel, blue, 0, 2.95, 4, 3.2, 0.14, 1.7); for (const x of [-1.45, 1.45]) addCyl(hotel, '#f7f3ea', x, 1.45, 4.7, 0.16, 2.9);
+  const board = (w, h, draw) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const paint = v => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, v); tex.needsUpdate = true; };
+    return { tex, paint };
+  };
+  const sign = board(256, 72, g => { g.fillStyle = blue; g.fillRect(0, 0, 256, 72); g.fillStyle = '#ffe7a3'; g.font = 'bold 48px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HOTEL', 128, 40); });
+  sign.paint();
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.96), new THREE.MeshBasicMaterial({ map: sign.tex })); plate.position.set(0, 5.05, 3.26); hotel.add(plate);
+  const count = board(160, 80, (g, n) => { g.fillStyle = 'rgba(20,16,12,0.85)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, 160, 80, 24) : g.rect(0, 0, 160, 80); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 44px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🏨 ' + n, 80, 44); });
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: count.tex, depthTest: false })); tag.position.set(0, 9, 0); tag.scale.set(3.6, 1.8, 1); hotel.add(tag);
+  let shown = null;
+  const guests = n => { if (n !== shown) count.paint(shown = n); };
+  guests(0);
+  return { bridge, hotel, guests, night(dark) { glass.emissiveIntensity = dark * 0.9; lamp.emissiveIntensity = 0.4 + dark * 1.4; } };
 }
 
 return { flames, makeBuilding, makeLandmarks };
@@ -2048,9 +2079,22 @@ class Figure {
     la.rotation.z = -0.06; ra.rotation.z = 0.06;
     const s = Math.sin;
     switch (pose) {
-      case 'held': this.body.rotation.z = Math.PI / 2; this.body.position.set(0.85 * this.body.scale.x, 1.2, 0); ll.rotation.x = -0.5 + s(t * 2) * 0.1; rl.rotation.x = -0.3; la.rotation.x = -0.4; this.head.rotation.y = s(t * 0.8) * 0.3; break;
-      case 'hold': la.rotation.x = ra.rotation.x = -1.3; break;
-      case 'holdwalk': ll.rotation.x = s(t * 8) * 0.6; rl.rotation.x = -s(t * 8) * 0.6; la.rotation.x = ra.rotation.x = -1.3; this.body.position.y = Math.abs(s(t * 8)) * 0.08; break;
+      case 'held': { // cradled in both arms: leaning back, legs over one arm, an arm round his neck
+        const k = this.body.scale.x, lean = 0.95;
+        this.body.rotation.z = lean; this.body.position.set(0.92 * Math.sin(lean) * k, 1.3 - 0.92 * Math.cos(lean) * k, 0);
+        ll.rotation.z = 0.85 + s(t * 2) * 0.05; rl.rotation.z = 0.7; ll.rotation.x = -0.12;
+        ra.rotation.set(0, 0.75, 1.55); la.rotation.x = -0.75; la.rotation.z = 0.45;
+        this.head.rotation.set(-0.2, 0.95, -0.55); break;
+      }
+      case 'piggy': this.body.position.y = 0.75; ll.rotation.x = rl.rotation.x = -1.15; ll.rotation.z = -0.3; rl.rotation.z = 0.3; la.rotation.x = ra.rotation.x = -1.45; break;
+      case 'hold': case 'holdwalk':
+        la.rotation.x = -1.25; ra.rotation.x = -1.05; la.rotation.z = -0.2; ra.rotation.z = 0.12; this.head.rotation.set(0.4, -0.75, -0.08);
+        if (pose === 'holdwalk') { ll.rotation.x = s(t * 6.5) * 0.5; rl.rotation.x = -s(t * 6.5) * 0.5; this.body.position.y = Math.abs(s(t * 6.5)) * 0.05; }
+        break;
+      case 'piggyhold': case 'piggywalk':
+        la.rotation.x = ra.rotation.x = 0.55; this.torso.rotation.x = 0.12;
+        if (pose === 'piggywalk') { ll.rotation.x = s(t * 8) * 0.6; rl.rotation.x = -s(t * 8) * 0.6; this.body.position.y = Math.abs(s(t * 8)) * 0.08; }
+        break;
       case 'walk': case 'run': case 'carry': {
         const sp = pose === 'run' ? 13 : 8, amp = pose === 'run' ? 0.9 : 0.6;
         ll.rotation.x = s(t * sp) * amp; rl.rotation.x = -s(t * sp) * amp;
@@ -2383,7 +2427,7 @@ function newState(defs, seed = Math.floor(Math.random() * 1e9)) {
     res: { wood: 8, stone: 4, straw: 4, water: 6, cleanWater: 8, berries: 14, fruit: 8, meat: 0, fish: 0, meals: 0, milk: 0, seeds: 10, herbs: 2, wool: 0, arrows: 0, bows: 0 },
     buildings: [], trees: makeTrees(seed), treeVersion: 1,
     env: { forest: 100, river: 100, soil: 100, rain: false, drought: 0, temp: 18, ash: 0 },
-    goats: [], wildGoats: 8, visitors: [], raid: null, log: [], alerts: [],
+    goats: [], wildGoats: 8, visitors: [], hotel: [], raid: null, log: [], alerts: [],
     milestone: { reached: false, progress: 0 }, branch: null, satisfaction: 50,
     stats: { born: 0, died: 0, raids: 0, planted: 0, felled: 0 },
     lastRaidDay: 0, expecting: [],
@@ -2449,8 +2493,10 @@ const { BUILDINGS, DAY } = m_src_data_js;
 const TOOL = { wood: 'axe', build: 'hammer', fish: 'rod', hunt: 'bow', huntGoat: 'bow', gather: 'basket', seeds: 'basket', herbs: 'basket', water: 'bucket', fightFire: 'bucket', explore: 'staff', tend: 'basket', shear: 'basket' };
 const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', shear: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', pew: 'pew', pray: 'kneel', preach: 'preach', hymn: 'hymn', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'fight' };
 
+// a woman is carried in his arms; anyone else rides on his back
+const cradled = p => p.gender === 'female' && p.stage !== 'child';
 function poseFor(p) {
-  if (p.carried) return 'held';
+  if (p.carried) return cradled(p) ? 'held' : 'piggy';
   const t = p.task;
   if (!t) return p.moving ? 'walk' : 'idle';
   if (t.phase === 'walk') return p.running ? 'run' : 'walk';
@@ -2489,7 +2535,7 @@ class View {
     this.river = makeRiver(); scene.add(this.river.mesh);
     this.straw = scatter(scene);
     this.landmarks = m_src_render_buildings_js.makeLandmarks(scene);
-    { const { BRIDGE, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[MANSION.x, MANSION.z, 16], [58, 38, 7], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
+    { const { BRIDGE, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[m_src_sim_world_js.HOTEL.x, m_src_sim_world_js.HOTEL.z, 9], [MANSION.x, MANSION.z, 16], [58, 38, 7], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
     this.updateForest = makeForest(scene, state.trees);
     this.updateStore = makeStore(scene);
     this.figures = new Map();
@@ -2541,6 +2587,7 @@ class View {
       if (d < bd) { bd = d; best = id; }
     }
     if (best !== null) return { personId: best };
+    if (this.landmarks.hotel && this.ray.intersectObject(this.landmarks.hotel, true).some(h => !h.object.isSprite)) return { hotel: true };
     const hits = this.ray.intersectObjects([...this.buildings.values()].map(b => b.root), true);
     if (hits.length) return { buildingId: hits[0].object.userData.buildingId };
     const g = this.ray.intersectObject(this.terrain);
@@ -2603,8 +2650,9 @@ class View {
       if (pose === 'sleep' && t.hutId) f.root.rotation.y = s.buildings.find(b => b.id === t.hutId)?.rot || 0;
       if (f.load) f.load.visible = !!(t && t.phase === 'return' && p.carry);
       f.setMood(p.happiness);
+      if (p.visitor && p.punch > s.time) f.animate(p, 'fight', time);
       let icon = p.emote?.icon || null;
-      if (!icon) icon = p.visitor ? '👋' : p.illness ? '🤒' : pose === 'sleep' ? '💤' : p.hydration < 22 ? '💧' : p.food < 22 ? '🍖' : p.happiness < 30 ? '😢' : null;
+      if (!icon) icon = p.visitor ? '👋' : p.carried && cradled(p) ? '❤️' : p.illness ? (p.illness.type === 'injury' ? '🤕' : '🤒') : pose === 'sleep' ? '💤' : p.hydration < 22 ? '💧' : p.food < 22 ? '🍖' : p.happiness < 30 ? '😢' : null;
       f.emote.visible = !!icon;
       if (icon) f.emote.material = emojiSprite(icon);
     }
@@ -2630,6 +2678,8 @@ class View {
       p.face_dir = Math.atan2(SETTLEMENT.x - p.x, SETTLEMENT.z - p.z);
       f.animate(p, s.time < raid.arrive - 15 ? 'walk' : 'fight', time, 'staff'); f.setMood(10);
     });
+
+    this.landmarks.guests?.((s.hotel || []).length);
 
     const sel = this.figures.get(selectedId);
     this.ring.visible = this.marker.visible = !!sel;
@@ -2912,7 +2962,7 @@ function complaints(state, p) {
   if (p.hydration < 30) c.push('Thirsty: collect and boil water, then drink');
   if (p.food < 30) c.push('Hungry: gather, fish or hunt, then eat');
   if (p.energy < 25) c.push('Exhausted: needs sleep (work is slower)');
-  if (p.illness) c.push('Ill: treat with medicinal herbs and let them rest');
+  if (p.illness) c.push(p.illness.type === 'injury' ? 'Hurt: treat with medicinal herbs and let them rest' : 'Ill: treat with medicinal herbs and let them rest');
   if (p.hygiene < 30) c.push('Dirty: bathe or swim in the river');
   if (p.comfort < 35) c.push(state.env.temp < 12 && !p.clothes ? 'Cold: wool clothing, shelter or fire would help' : 'Uncomfortable: build shelter, relax or bathe');
   if (p.social < 25) c.push('Lonely: chat or join a gathering');
@@ -2975,8 +3025,8 @@ function updateNeeds(state, p, dt) {
   if (p.hygiene < 15) { dh -= 0.25; if (rand(state) < h * 0.012) sicken(state, p, 'fever', 30, 'poor hygiene'); }
   if (state.env.temp < 9 && !p.clothes && !hut && !fireNear(state, p)) { dh -= 0.3; if (rand(state) < h * 0.015) sicken(state, p, 'fever', 30, 'cold weather'); }
   if (p.illness) {
-    dh -= p.illness.severity * 0.012;
-    const heal = (asleep ? 2.6 : 1.1) * (state.branch === 'healthcare' ? 2 : 1) * (p.food > 40 && p.hydration > 40 ? 1 : 0.3);
+    dh -= p.illness.severity * (p.illness.type === 'injury' ? 0 : 0.012);
+    const heal = (asleep ? 2.6 : 1.1) * (state.branch === 'healthcare' ? 2 : 1) * (p.food > 40 && p.hydration > 40 ? 1 : 0.3) * (p.illness.type === 'injury' ? 1.8 : 1);
     p.illness.severity -= heal * h;
     if (p.illness.severity <= 0) { p.illness = null; log(state, `${p.name} has recovered`, 'good'); }
   } else if (p.food > 40 && p.hydration > 40) dh += asleep ? 1.6 : 0.8;
@@ -3516,7 +3566,7 @@ const onMap = v => Math.max(-EDGE, Math.min(EDGE, v));
 function move(s, p, x, z, dt) {
   x = onMap(x); z = onMap(z);
   const urgent = p.task && (p.task.id === 'fightFire' || p.task.id === 'defend');
-  const speed = (p.stage === 'child' ? 1.5 : 1.9) * (urgent ? 1.6 : 1) * (p.energy < 10 ? 0.65 : 1) * (p.clothes ? 0.85 : 1); // warm clothes are a little heavy
+  const speed = (p.stage === 'child' ? 1.5 : 1.9) * (urgent ? 1.6 : 1) * (p.energy < 10 ? 0.65 : 1) * (p.illness?.type === 'injury' ? 0.75 : 1) * (p.clothes ? 0.85 : 1); // warm clothes are a little heavy
   p.running = urgent;
   const nav = navFor(s);
   let path = paths.get(p);
@@ -3964,8 +4014,82 @@ function spawnVisitor(s, place) {
   log(s, `👋 ${v.name}, a traveller from another community, was seen near the ${key}`, 'good');
 }
 
+// the way a traveller is walking when leaving or making for the hotel (not saved: worked out again after loading)
+const routes = new WeakMap();
+function walkOff(s, v, dt) {
+  let pts = routes.get(v);
+  if (!pts) routes.set(v, pts = m_src_sim_nav_js.godNav(s).route(v.x, v.z, v.goal.x, v.goal.z));
+  let step = 2.4 * dt;
+  v.moving = true;
+  while (pts.length) {
+    const n = pts[0], dx = n.x - v.x, dz = n.z - v.z, d = Math.hypot(dx, dz);
+    if (d > 0.001) v.face_dir = Math.atan2(dx, dz);
+    if (d > step) { v.x += dx / d * step; v.z += dz / d * step; return false; }
+    v.x = n.x; v.z = n.z; step -= d; pts.shift();
+  }
+  return true;
+}
+
+// a villager has reached the traveller and suggested the hotel
+function answerHotel(s, v, p) {
+  delete v.ask;
+  const upset = Math.min(0.65, Math.max(0.15, 0.55 - v.attitude / 200 - p.attrs.charisma * 0.04));
+  p.task = null; p.repeat = null;
+  if (rand(s) >= upset) {
+    v.going = 'hotel'; v.goal = { ...m_src_sim_world_js.HOTEL_DOOR };
+    log(s, `🏨 ${v.name} will stay at the hotel`, 'good');
+    s.alerts.push({ text: `🏨 ${v.name} will stay at the hotel`, kind: 'good' });
+    return;
+  }
+  v.going = 'away'; v.punch = s.time + 7;
+  v.face_dir = Math.atan2(p.x - v.x, p.z - v.z);
+  const dx = v.x - SETTLEMENT.x, dz = v.z - SETTLEMENT.z, d = Math.hypot(dx, dz) || 1;
+  v.goal = navFor(s).nearest(Math.max(-100, Math.min(100, v.x + dx / d * 45)), Math.max(-35, Math.min(100, v.z + dz / d * 45)));
+  v.leaves = s.time + 150;
+  p.health = Math.min(p.health, Math.max(12, p.health - 28));
+  p.illness = { type: 'injury', severity: 60 };
+  p.happiness = clamp(p.happiness - 10);
+  p.emote = { icon: '🤕', until: s.time + 40 };
+  log(s, `👊 ${v.name} took offence and punched ${p.name}`, 'bad');
+  s.alerts.push({ text: `👊 ${v.name} took offence and punched ${p.name}`, kind: 'bad' });
+}
+
+// a guest comes back over the bridge to live in the village
+function inviteGuest(s, id) {
+  const v = (s.hotel || []).find(q => q.id === id);
+  if (!v) return null;
+  if (bedCount(s) <= living(s).length + s.expecting.length) return 'No spare bed: build another hut';
+  s.hotel.splice(s.hotel.indexOf(v), 1);
+  Object.assign(v, m_src_sim_world_js.HOTEL_DOOR);
+  s.visitors.push(v);
+  join(s, v, living(s).find(q => q.stage === 'adult'));
+  const p = living(s).find(q => q.id === id);
+  p.task = { id: 'relax', phase: 'walk', t: 0, dur: 30, x: STORE_SPOT.x + 2, z: STORE_SPOT.z + 2, byPlayer: true, label: 'Coming from the hotel' };
+  return null;
+}
+
 function updateVisitors(s, dt) {
   for (const v of [...s.visitors]) {
+    if (v.going) {
+      if (v.punch > s.time) { v.moving = false; continue; }
+      const there = walkOff(s, v, dt);
+      if (v.going === 'hotel' ? there : there || s.time > v.leaves) {
+        s.visitors.splice(s.visitors.indexOf(v), 1);
+        if (v.going === 'hotel') { delete v.going; delete v.goal; delete v.punch; v.moving = false; (s.hotel ||= []).push(v); log(s, `🏨 ${v.name} checked in at the hotel`, 'good'); }
+        else log(s, `${v.name} left, upset`, 'bad');
+      }
+      continue;
+    }
+    if (v.ask !== undefined) {
+      const p = living(s).find(q => q.id === v.ask);
+      if (!p || p.carried || p.task?.label !== 'Suggesting the hotel') delete v.ask;
+      else {
+        v.moving = false; v.leaves = Math.max(v.leaves, s.time + 120);
+        v.face_dir = Math.atan2(p.x - v.x, p.z - v.z);
+        if (Math.hypot(p.x - v.x, p.z - v.z) < (p.task.phase === 'walk' ? 2.6 : 5)) answerHotel(s, v, p);
+        continue;
+      }
+    }
     if (s.time > v.leaves) { s.visitors.splice(s.visitors.indexOf(v), 1); log(s, `${v.name} moved on`); continue; }
     if (rand(s) < dt / 60 || v.tx === undefined) { v.tx = v.home[0] + (rand(s) - 0.5) * 9; v.tz = v.home[1] + (rand(s) - 0.5) * 9; }
     const dx = v.tx - v.x, dz = v.tz - v.z, d = Math.hypot(dx, dz);
@@ -3977,7 +4101,7 @@ function updateVisitors(s, dt) {
   }
 }
 
-const NPC_ACTIONS = { greet: '👋 Greet', share: '🍲 Share food', trade: '🔁 Trade wood for herbs', insult: '💢 Insult', invite: '🏡 Invite to join' };
+const NPC_ACTIONS = { greet: '👋 Greet', share: '🍲 Share food', trade: '🔁 Trade wood for herbs', insult: '💢 Insult', hotel: '🏨 Suggest the hotel', invite: '🏡 Invite to join' };
 
 function npcInteract(s, p, v, action) {
   if (p.stage !== 'adult') return 'Only adults can deal with strangers';
@@ -4010,7 +4134,7 @@ function npcInteract(s, p, v, action) {
 
 function join(s, v, host) {
   s.visitors.splice(s.visitors.indexOf(v), 1);
-  const { visitor, place, attitude, leaves, home, met, tx, tz, moving, ...person } = v;
+  const { visitor, place, attitude, leaves, home, met, tx, tz, moving, ask, going, goal, punch, ...person } = v;
   s.people.push(person);
   for (const q of living(s)) if (q.id !== v.id) rel(s, q.id, v.id).friend = q === host ? 35 : 12;
   log(s, `🏡 ${v.name} joined your community!`, 'good');
@@ -4154,7 +4278,7 @@ function dailyNewcomers(s) {
   }
 }
 
-return { updateGoats, dailyGoats, spawnVisitor, updateVisitors, NPC_ACTIONS, npcInteract, defencePower, payOff, updateRaid, hourlyEvents, communityStats, GOALS, MILESTONE_DAYS, updateProgress, dailyNewcomers };
+return { inviteGuest, updateGoats, dailyGoats, spawnVisitor, updateVisitors, NPC_ACTIONS, npcInteract, defencePower, payOff, updateRaid, hourlyEvents, communityStats, GOALS, MILESTONE_DAYS, updateProgress, dailyNewcomers };
 })();
 
 // ---- src/sim/index.js
@@ -4382,7 +4506,7 @@ Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
 short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
-Babies=Bebés|On the way=A caminho|🍼 Care=🍼 Cuidar|Attention=Atenção|Church=Igreja|A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.=Uma capela branca com torre sineira. Senta-te nos bancos ou ajoelha-te a rezar: a fé afasta doenças, ajuda a curar e abençoa as colheitas.|Sit in church=Sentar na igreja|Pray=Rezar|Faith=Fé|Build a church first=Constrói primeiro uma igreja|Preach=Pregar|Sing a hymn=Cantar um hino|Needs strong faith (70)=Precisa de fé forte (70)|Someone is already preaching=Já há alguém a pregar|Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Suggest the hotel=Sugerir o hotel|🏨 Suggest the hotel=🏨 Sugerir o hotel|🏨 Suggest hotel=🏨 Sugerir hotel|Suggesting the hotel=A sugerir o hotel|Coming from the hotel=A vir do hotel|🏨 Hotel=🏨 Hotel|🏡 Invite to join=🏡 Convidar para a vila|at the hotel · village=no hotel · vila|guest=hóspede|guests=hóspedes|No guests yet. When a traveller arrives, suggest the hotel to them.=Ainda não há hóspedes. Quando chegar um viajante, sugere-lhe o hotel.|People in the village / beds=Pessoas na vila / camas|Guests at the hotel=Hóspedes no hotel|Hurt: treat with medicinal herbs and let them rest=Ferido: trata com ervas medicinais e deixa descansar|hurt=ferido|Babies=Bebés|On the way=A caminho|🍼 Care=🍼 Cuidar|Attention=Atenção|Church=Igreja|A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.=Uma capela branca com torre sineira. Senta-te nos bancos ou ajoelha-te a rezar: a fé afasta doenças, ajuda a curar e abençoa as colheitas.|Sit in church=Sentar na igreja|Pray=Rezar|Faith=Fé|Build a church first=Constrói primeiro uma igreja|Preach=Pregar|Sing a hymn=Cantar um hino|Needs strong faith (70)=Precisa de fé forte (70)|Someone is already preaching=Já há alguém a pregar|Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
 Sleeping area for 3 behind stone walls: warmer, drier and more restful.=Lugar para 3 dormirem entre paredes de pedra: mais quente, seco e repousante.|Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
 Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
@@ -4649,7 +4773,7 @@ const patterns = [
   [/^(.+) is not ready \((\d+)\/45\)\. Greet them and share food\.$/, m => `${m[1]} ainda não quer ficar (${m[2]}/45). Cumprimente e partilhe comida.`],
   [/^(.+) joined your community!$/, m => `${m[1]} juntou-se à comunidade!`],
   [/^Hostile hunters spotted! Strength ([\d.]+)\. They arrive in about 3 hours\. Send adults to defend, or offer food\.$/, m => `Caçadores hostis à vista! Força ${m[1]}. Chegam daqui a cerca de 3 horas. Mande adultos defender ou ofereça comida.`],
-  [/^(.+) was injured in the clash$/, m => `${m[1]} ficou com ferimentos no confronto`],
+  [/^🏨 (.+) will stay at the hotel$/, m => `🏨 ${m[1]} vai ficar no hotel`], [/^🏨 (.+) checked in at the hotel$/, m => `🏨 ${m[1]} deu entrada no hotel`], [/^👊 (.+) took offence and punched (.+)$/, m => `👊 ${m[1]} ofendeu-se e deu um murro em ${m[2]}`], [/^(.+) left, upset$/, m => `${m[1]} foi-se embora chateado`], [/^(.+) is going to suggest the hotel to (.+)$/, m => `${m[1]} vai sugerir o hotel a ${m[2]}`], [/^(.+) was injured in the clash$/, m => `${m[1]} ficou com ferimentos no confronto`],
   [/^Raiders driven off! Your defence ([\d.]+) beat their strength ([\d.]+)\.$/, m => `Saqueadores afastados! A sua defesa (${m[1]}) venceu a força deles (${m[2]}).`],
   [/^Raiders stole (\d+) food\. Defence ([\d.]+) vs strength ([\d.]+): more defenders, bows, stones or a watch post would help\.$/, m => `Os saqueadores roubaram ${m[1]} de comida. Defesa ${m[2]} contra força ${m[3]}: mais defensores, arcos, pedras ou um posto de vigia ajudariam.`],
   [/^You gave the strangers (\d+) food and they left peacefully$/, m => `Deu ${m[1]} de comida aos estranhos e foram-se embora em paz`],
@@ -4770,7 +4894,7 @@ function topic(state, p) {
   if (p.stage === 'baby') return p.attention < 35 ? 'baby' : null;
   if (t?.id === 'sleep' && t.phase === 'work') return 'sleep';
   const feelings = [
-    p.illness && 'sick', p.hydration < 35 && 'thirsty', p.food < 35 && 'hungry', p.energy < 25 && 'tired',
+    p.illness && (p.illness.type === 'injury' ? 'hurt' : 'sick'), p.hydration < 35 && 'thirsty', p.food < 35 && 'hungry', p.energy < 25 && 'tired',
     state.env.temp < 12 && !p.clothes && 'cold', state.env.temp < 16 && p.clothes && 'warm', p.hygiene < 25 && 'dirty', p.social < 25 && 'lonely', p.fun < 25 && 'bored',
   ].filter(Boolean);
   if (feelings.length && Math.random() < 0.4) return feelings[Math.floor(Math.random() * feelings.length)];
@@ -5135,7 +5259,8 @@ const { zoneAt } = m_src_sim_world_js;
 const { complaints, isNight } = m_src_sim_needs_js;
 const T = m_src_sim_tasks_js;
 const { stageName, canRomance, childBlocker } = m_src_sim_social_js;
-const { communityStats, GOALS, MILESTONE_DAYS, NPC_ACTIONS, npcInteract, payOff, defencePower } = m_src_sim_events_js;
+const { communityStats, GOALS, MILESTONE_DAYS, NPC_ACTIONS, npcInteract, payOff, defencePower, inviteGuest } = m_src_sim_events_js;
+const { bedCount: beds } = m_src_sim_social_js;
 const { place, placementError, moveError, relocate, upgrade, upgradeError, demolish, nextLevel } = m_src_sim_index_js;
 const { portrait } = m_src_ui_portrait_js;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -5285,7 +5410,9 @@ class HUD {
       case 'cine': g.cinematic = !g.cinematic; break;
       case 'social': { const q = byId(s, this.target); this.say(T.socialise(s, p, q, v)); this.target = null; break; }
       case 'child': this.say(T.tryForChild(s, p)); this.target = null; break;
-      case 'npc': { const n = s.visitors.find(n => n.id === this.target); if (n) this.say(npcInteract(s, p, n, v)); break; }
+      case 'npc': { const n = s.visitors.find(n => n.id === this.target); if (n) { if (v === 'hotel') this.suggestHotel(n); else this.say(npcInteract(s, p, n, v)); } break; }
+      case 'toHotel': { const n = s.visitors.find(n => n.id === +v); if (n) { n.noticed = true; this.suggestHotel(n); } break; }
+      case 'inviteGuest': this.say(inviteGuest(s, +v)); break;
       case 'walkto': { const n = s.visitors.find(n => n.id === this.target); if (n) { T.endTask(s, p); p.repeat = null; p.task = { id: 'relax', phase: 'walk', t: 0, dur: 60, x: n.x + 2, z: n.z, byPlayer: true, label: 'Meeting a traveller' }; } break; }
       case 'target': this.target = +v; this.panel = null; break;
       case 'build': {
@@ -5376,6 +5503,7 @@ class HUD {
       const sel = byId(s, g.selected), id = hit.personId;
       if (sel && id !== sel.id && sel.stage !== 'baby') { this.target = id; this.panel = null; }
       else if (s.people.some(q => q.id === id)) this.select(id);
+    } else if (hit?.hotel) { this.panel = 'hotel'; this.target = null;
     } else if (hit?.buildingId !== undefined) {
       const b = s.buildings.find(b => b.id === hit.buildingId);
       if (b) { this.buildingId = b.hutId || b.id; this.sure = false; this.panel = 'building'; this.target = null; }
@@ -5413,7 +5541,7 @@ class HUD {
     this.set('top', `
       <div class="clock"><b>Day ${day}</b> ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${s.env.rain ? '🌧️' : isNight(s) ? '🌙' : '☀️'} <span>${s.env.season || 'Spring'} ${Math.round(s.env.temp)}°</span></div>
       <div class="speeds">${SPEEDS.map((v, i) => `<button data-a="speed" data-v="${v}" class="${g.speed === v ? 'on' : ''}" title="Key ${i}">${['⏸', '▶', '▶▶', '▶▶▶'][i]}</button>`).join('')}</div>
-      <div class="res">${Object.entries(RES).filter(([k]) => ['wood', 'stone', 'straw', 'cleanWater', 'water', 'seeds'].includes(k) || s.res[k] > 0).map(([k, [icon, label]]) => `<span title="${label}">${icon} ${Math.floor(s.res[k])}</span>`).join('')}</div>
+      <div class="res"><button class="popc ${living(s).length >= beds(s) ? 'full' : ''}" data-a="panel" data-v="community" title="People in the village / beds">👥 ${living(s).length}/${beds(s)}</button>${(s.hotel || []).length ? `<button class="popc" data-a="panel" data-v="hotel" title="Guests at the hotel">🏨 ${s.hotel.length}</button>` : ''}${Object.entries(RES).filter(([k]) => ['wood', 'stone', 'straw', 'cleanWater', 'water', 'seeds'].includes(k) || s.res[k] > 0).map(([k, [icon, label]]) => `<span title="${label}">${icon} ${Math.floor(s.res[k])}</span>`).join('')}</div>
       <div class="menu">${[['build', '🔨', 'Build'], ['community', '👥', 'People'], ['inventory', '🎒', 'Stores'], ['log', '📜', 'Log'], ['help', '❓', 'Help']].map(([k, i, l]) => `<button data-a="panel" data-v="${k}" class="${this.panel === k ? 'on' : ''}">${i}<small>${l}</small></button>`).join('')}<button data-a="lang" translate="no" aria-label="Português / English">${langButton().split(' ')[0]}<small>${langButton().split(' ')[1]}</small></button></div>`);
 
     const env = [['🌲 Forest', s.env.forest], ['🏞️ River', s.env.river], ['🌱 Soil', s.env.soil]];
@@ -5513,9 +5641,22 @@ class HUD {
       ${zone === 'settlement' && built(s, 'saloon').length ? '<button data-a="feast"><i>🎉</i><span>Throw a feast</span><small>Everyone eats and dances</small></button>' : ''}</div></div>`;
   }
 
+  // the chosen villager (or the nearest grown-up) walks over and suggests the hotel
+  suggestHotel(n) {
+    const s = this.s, grown = living(s).filter(q => q.stage === 'adult' && !q.carried);
+    const chosen = grown.find(q => q.id === this.game.selected) || grown.sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z))[0];
+    if (!chosen) return this.say('Only adults can deal with strangers');
+    if (n.ask !== undefined || n.going) return;
+    T.endTask(s, chosen); chosen.repeat = null;
+    chosen.task = { id: 'relax', phase: 'walk', t: 0, dur: 60, x: n.x + 1.5, z: n.z, byPlayer: true, spaced: true, label: 'Suggesting the hotel' };
+    n.ask = chosen.id; this.target = null;
+    this.toast(`${chosen.name} is going to suggest the hotel to ${n.name}`, 'good');
+  }
+
   popup(p) {
     const s = this.s;
     const npc = s.visitors.find(n => n.id === this.target);
+    if (npc?.going) return '';
     const head = (q, sub) => `<header><img src="${portrait(q, 56)}" alt=""><div><b>${esc(q.name)}</b><small>${sub}</small></div><button class="x" data-a="close" aria-label="Close">✕</button></header>`;
     if (npc) return `<div class="card">${head(npc, `Traveller · attitude ${Math.round(npc.attitude)}`)}
       <button data-a="walkto">🚶 Walk ${esc(p.name)} to them</button>
@@ -5533,7 +5674,7 @@ class HUD {
   visitorMenu() {
     const list = this.s.visitors;
     if (!list.length) return '';
-    return `<div class="card vis"><button class="vishead" data-a="visitorsMenu">👋 Visitors (${list.length}) ${this.visitorsClosed ? '▸' : '▾'}</button>${this.visitorsClosed ? '' : list.map(v => `<div class="visrow"><img src="${portrait(v, 32)}" alt=""><b>${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`).join('')}</div>`;
+    return `<div class="card vis"><button class="vishead" data-a="visitorsMenu">👋 Visitors (${list.length}) ${this.visitorsClosed ? '▸' : '▾'}</button>${this.visitorsClosed ? '' : list.map(v => `<div class="visrow"><img src="${portrait(v, 32)}" alt=""><b>${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button>${v.going ? '' : `<button data-a="toHotel" data-v="${v.id}">🏨 Suggest hotel</button>`}</div>`).join('')}</div>`;
   }
 
   banner() {
@@ -5546,7 +5687,7 @@ class HUD {
     const fire = s.trees.filter(t => t.burn).length;
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
     if (built(s, 'campfire').some(f => f.lit && !isHall(f)) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
-    for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button></div>`);
+    for (const v of s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button>${v.going ? '' : `<button data-a="toHotel" data-v="${v.id}">🏨 Suggest hotel</button>`}</div>`);
     return out.join('');
   }
 
@@ -5557,6 +5698,12 @@ class HUD {
     if (s.justReached) return wrap('🎉 A new level of development', `<p>Health, food and happiness held for ${MILESTONE_DAYS} days. Your camp is now a <b>village</b>. Satisfaction matters from now on: the higher it is, the more people will want to join.</p><p>Choose what to invest in first:</p>${Object.entries(BRANCHES).map(([k, b]) => `<button class="choice" data-a="branch" data-v="${k}"><b>${b.icon} ${b.label}</b><small>${b.desc}</small></button>`).join('')}`, false);
     switch (this.panel) {
       case 'building': return this.buildingMenu(wrap);
+      case 'hotel': {
+        const list = s.hotel || [], full = beds(s) <= living(s).length + s.expecting.length;
+        return wrap('🏨 Hotel', `<p><b>${list.length}</b> ${list.length === 1 ? 'guest' : 'guests'} at the hotel · village <b>${living(s).length}/${beds(s)}</b></p>
+          ${list.map(v => `<p class="guestrow"><img src="${portrait(v, 40)}" alt="" width="40" height="40"> <b translate="no">${esc(v.name)}</b> <button data-a="inviteGuest" data-v="${v.id}" class="${full ? 'off' : 'primary'}">🏡 Invite to join</button></p>`).join('') || '<p>No guests yet. When a traveller arrives, suggest the hotel to them.</p>'}
+          ${full && list.length ? '<p class="hint">No spare bed: build another hut</p>' : ''}`);
+      }
       case 'look': {
         const { HAIR_COLORS, HAIR_STYLES, BEARDS, OUTFITS, CLOTH_COLORS, outfitOf } = m_src_data_js;
         const grown = living(s).filter(q => q.stage !== 'baby');
@@ -5976,7 +6123,7 @@ async function openChannel(uid, handlers) {
 const send = (ch, event, payload) => ch?.send({ type: 'broadcast', event, payload });
 const finite = (v, limit = 110) => Number.isFinite(v) ? Math.max(-limit, Math.min(limit, v)) : 0;
 const worldOf = s => JSON.parse(JSON.stringify({ ...s, alerts: [], log: [] }));
-const movingParts = s => ({ time: s.time, env: s.env, res: s.res, wildGoats: s.wildGoats, people: s.people, visitors: s.visitors, goats: s.goats });
+const movingParts = s => ({ time: s.time, env: s.env, res: s.res, wildGoats: s.wildGoats, people: s.people, visitors: s.visitors, hotel: s.hotel, expecting: s.expecting, goats: s.goats });
 
 function godPerson() {
   const { MANSION, turn } = m_src_sim_world_js, [dx, dz] = turn(0, 8, MANSION.rot);
@@ -6018,7 +6165,9 @@ function answer(sid, ok) {
 }
 const meetings = () => game ? living(game.state).filter(p => p.task?.id === 'guest') : [];
 const endMeetings = () => { for (const p of meetings()) p.task = null; if (game) carriedOnes(game.state).forEach(setDown); };
-const inArms = god => ({ x: god.x + Math.sin(god.face_dir || 0) * 0.55, z: god.z + Math.cos(god.face_dir || 0) * 0.55 });
+const isCradled = p => p.gender === 'female' && p.stage !== 'child';
+const inArms = (god, held) => { const d = isCradled(held) ? 0.45 : -0.42; return { x: god.x + Math.sin(god.face_dir || 0) * d, z: god.z + Math.cos(god.face_dir || 0) * d }; };
+const carryPose = (held, walk) => isCradled(held) ? (walk ? 'holdwalk' : 'hold') : walk ? 'piggywalk' : 'piggyhold';
 const carriedOnes = s => living(s).filter(p => p.carried);
 // put someone down on dry ground
 function setDown(p) {
@@ -6149,8 +6298,8 @@ function hostFrame(g, dt) {
   if (Math.hypot(v.tx - v.p.x, v.tz - v.p.z) > 6) { v.p.x = v.tx; v.p.z = v.tz; }
   v.p.x += (v.tx - v.p.x) * k; v.p.z += (v.tz - v.p.z) * k;
   const meeting = meetFrame(g), held = carriedOnes(g.state);
-  for (const p of held) Object.assign(p, inArms(v.p), { face_dir: v.p.face_dir });
-  g.view.avatar.pose = held.length ? (v.walking ? 'holdwalk' : 'hold') : v.walking ? 'walk' : meeting || 'idle';
+  for (const p of held) Object.assign(p, inArms(v.p, p), { face_dir: v.p.face_dir });
+  g.view.avatar.pose = held.length ? carryPose(held[0], v.walking) : v.walking ? 'walk' : meeting || 'idle';
 }
 setInterval(hostTick, 3000);
 setInterval(hostSend, 500);
@@ -6397,8 +6546,8 @@ function startGod() {
       else if (!path.length) visit.reach = null; // no way to get to them
     }
     const held = visit?.carry ? state.people.find(q => q.id === visit.carry) : null;
-    if (held) { Object.assign(held, inArms(p), { face_dir: p.face_dir, carried: true }); held.tx = held.x; held.tz = held.z; }
-    view.avatar.pose = held ? (walk ? 'holdwalk' : 'hold') : walk ? 'walk' : act || 'idle';
+    if (held) { Object.assign(held, inArms(p, held), { face_dir: p.face_dir, carried: true }); held.tx = held.x; held.tz = held.z; }
+    view.avatar.pose = held ? carryPose(held, walk) : walk ? 'walk' : act || 'idle';
     flag.visible = !!goal && path.length > 0;
     if (flag.visible) flag.position.set(goal.x, Math.max(height(goal.x, goal.z), deckY(goal.x, goal.z) ?? -9) + 0.2, goal.z);
     if (view.rig.follow === 'god') view.rig.focus(p.x, p.z);
