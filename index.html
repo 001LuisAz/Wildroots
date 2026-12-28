@@ -2029,6 +2029,36 @@ class Figure {
     if (style === 'spiky') for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.19, z = (Math.floor(i / 3) - 1) * 0.18 - 0.05; const k = addCone(h, c, x * 1.1, 0.4 - Math.abs(x) * 0.3, z, 0.18, 0.26); k.rotation.set(z * 1.2, 0, -x * 1.8); }
   }
 
+  tale(on, time) {
+    if (!on && !this.story) return;
+    if (!this.story) {
+      const book = group(this.arms[0], 0, -0.86, 0.08);
+      for (const k of [-1, 1]) { addBox(book, '#7a2e22', k * 0.2, 0, 0, 0.4, 0.06, 0.52).rotation.z = k * 0.22; addBox(book, '#f7f1df', k * 0.19, 0.05, 0, 0.36, 0.05, 0.46).rotation.z = k * 0.22; }
+      book.rotation.x = 0.75;
+      const c = document.createElement('canvas'); c.width = 384; c.height = 288;
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      cloud.scale.set(4.8, 3.6, 1); this.root.add(cloud);
+      this.story = { book, cloud, c, tex, page: -1 };
+    }
+    const { book, cloud, c, tex } = this.story;
+    book.visible = cloud.visible = on;
+    if (!on) return;
+    cloud.position.set(1.4, 6.4 + Math.sin(time * 1.6) * 0.15, 0);
+    const page = Math.floor(time / 1.8) % 4;
+    if (page === this.story.page) return;
+    this.story.page = page;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 384, 288);
+    g.fillStyle = '#fffdf5';
+    for (const [x, y, r] of [[100, 120, 72], [180, 82, 78], [270, 102, 76], [300, 160, 66], [215, 180, 80], [120, 175, 68], [190, 130, 100], [70, 238, 18], [44, 268, 10]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const scene = [['🐉', '🏰', '🔥'], ['🏰', '🤴', '👸'], ['⚔️', '🐲', '🛡️'], ['🧙', '✨', '🐉']][page];
+    g.font = '96px serif'; g.fillText(scene[0], 120, 120); g.fillText(scene[1], 262, 112);
+    g.font = '72px serif'; g.fillText(scene[2], 196, 192);
+    tex.needsUpdate = true;
+  }
+
   beard(p) {
     const h = this.head, c = p.hair, style = p.beard;
     if (!style || style === 'none') return;
@@ -2069,6 +2099,7 @@ class Figure {
     y = Math.max(y, deckY(p.x, p.z) ?? y);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.position.set(p.x, y, p.z);
+    if (this.kind === 'god') this.tale(pose === 'tell', time);
     let d = (p.face_dir || 0) - this.root.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.root.rotation.y += d * 0.2;
@@ -2081,14 +2112,22 @@ class Figure {
     switch (pose) {
       case 'held': { // cradled in both arms: leaning back, legs over one arm, an arm round his neck
         const k = this.body.scale.x, lean = 0.95;
-        this.body.rotation.z = lean; this.body.position.set(0.92 * Math.sin(lean) * k, 1.3 - 0.92 * Math.cos(lean) * k, 0);
+        this.body.rotation.z = lean; this.body.position.set(0.92 * Math.sin(lean) * k, 1.6 - 0.92 * Math.cos(lean) * k, 0);
         ll.rotation.z = 0.85 + s(t * 2) * 0.05; rl.rotation.z = 0.7; ll.rotation.x = -0.12;
         ra.rotation.set(0, 0.75, 1.55); la.rotation.x = -0.75; la.rotation.z = 0.45;
         this.head.rotation.set(-0.2, 0.95, -0.55); break;
       }
+      case 'disco': { const up = s(t * 4) > 0; this.body.position.y = Math.abs(s(t * 8)) * 0.1; this.body.rotation.z = s(t * 4) * 0.14;
+        ra.rotation.set(0, 0, up ? 2.5 : 0.35); la.rotation.set(0, 0, up ? -0.35 : -2.5); ll.rotation.z = -0.12; rl.rotation.z = 0.12; ll.rotation.x = Math.max(0, s(t * 8)) * -0.4; this.head.rotation.z = s(t * 4) * 0.15; break; }
+      case 'twirl': this.body.rotation.y = t * 3.2; this.body.position.y = Math.abs(s(t * 3.2)) * 0.22; la.rotation.z = -1.55 + s(t * 6) * 0.2; ra.rotation.z = 1.55 - s(t * 6) * 0.2; rl.rotation.x = -0.35; this.head.rotation.x = -0.15; break;
+      case 'tell': // the book open in one hand, the other painting the story in the air
+        la.rotation.set(-1.15, 0, 0.12); ra.rotation.set(-1.3 + s(t * 2.3) * 0.9, 0, 0.55 + s(t * 1.6) * 0.6);
+        this.head.rotation.set(s(t * 3.1) * 0.12, s(t * 0.9) * 0.55, 0); this.torso.rotation.y = s(t * 0.9) * 0.2; break;
+      case 'floor': this.body.position.y = -0.66; ll.rotation.set(-1.45, 0, -0.22); rl.rotation.set(-1.45, 0, 0.22); la.rotation.x = -0.55; ra.rotation.x = -0.55; this.head.rotation.x = -0.2 + s(t * 0.9) * 0.05; break;
+      case 'stargaze': this.body.position.y = -0.66; ll.rotation.set(-1.45, 0, -0.15); rl.rotation.set(-1.45, 0, 0.15); this.torso.rotation.x = -0.3; la.rotation.set(0.7, 0, -0.25); ra.rotation.set(0.7, 0, 0.25); this.head.rotation.set(-0.65, s(t * 0.4) * 0.35, 0); break;
       case 'piggy': this.body.position.y = 0.75; ll.rotation.x = rl.rotation.x = -1.15; ll.rotation.z = -0.3; rl.rotation.z = 0.3; la.rotation.x = ra.rotation.x = -1.45; break;
       case 'hold': case 'holdwalk':
-        la.rotation.x = -1.25; ra.rotation.x = -1.05; la.rotation.z = -0.2; ra.rotation.z = 0.12; this.head.rotation.set(0.4, -0.75, -0.08);
+        la.rotation.x = -1.45; ra.rotation.x = -1.3; la.rotation.z = -0.2; ra.rotation.z = 0.12; this.head.rotation.set(0.4, -0.75, -0.08);
         if (pose === 'holdwalk') { ll.rotation.x = s(t * 6.5) * 0.5; rl.rotation.x = -s(t * 6.5) * 0.5; this.body.position.y = Math.abs(s(t * 6.5)) * 0.05; }
         break;
       case 'piggyhold': case 'piggywalk':
@@ -2349,6 +2388,7 @@ const ACTIVITIES = {
   stories:  { zone: 'settlement', icon: '📖', label: 'Tell stories', dur: 50, energy: 2 },
   pew:      { zone: 'settlement', icon: '⛪', label: 'Sit in church', dur: 50, energy: -4 },
   pray:     { zone: 'settlement', icon: '🙏', label: 'Pray', dur: 40, energy: 1 },
+  joined:   { zone: 'none', icon: '👑', label: 'With Luis', dur: 100000, energy: 0 }, // while he dances or tells a story
   guest:    { zone: 'none', icon: '👑', label: 'With Luis', dur: 45, energy: 0 }, // started only from the visitor's card
   preach:   { zone: 'settlement', icon: '📜', label: 'Preach', dur: 45, energy: 4 },
   hymn:     { zone: 'settlement', icon: '🎶', label: 'Sing a hymn', dur: 30, energy: 3 },
@@ -2502,6 +2542,7 @@ function poseFor(p) {
   if (t.phase === 'walk') return p.running ? 'run' : 'walk';
   if (t.phase === 'return') return 'carry';
   if (t.id === 'social') return t.type === 'argue' ? 'argue' : t.type === 'couple' ? 'couple' : t.type === 'stars' ? 'stars' : t.type === 'walk' ? 'idle' : t.type === 'camping' || t.type === 'alone' ? 'sit' : 'talk';
+  if (t.id === 'joined') return t.phase !== 'work' ? 'walk' : t.kind === 'story' ? 'floor' : ['dance', 'disco', 'twirl'][(p.id + t.style) % 3];
   if (t.id === 'guest') return !t.ok ? 'idle' : t.kind === 'dance' ? 'couple' : 'talk';
   if (t.id === 'stories') return p.id % 3 === 0 ? 'talk' : 'sit';
   if (t.id === 'feast') return t.role === 'eat' ? 'eat' : t.role === 'dance' ? 'dance' : 'sit';
@@ -3127,7 +3168,7 @@ function updateEnvironment(state, dt) {
     f.fuel -= dt;
     const attended = living(state).some(p => p.stage === 'adult' && p.task && p.task.phase === 'work' && Math.hypot(p.x - f.x, p.z - f.z) < 9 && p.task.id !== 'sleep');
     if (f.fuel <= 0 || env.rain && !isHall(f)) f.lit = false;
-    else if (!isHall(f) && !attended && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
+    else if (!isHall(f) && !attended && !(f.safe > state.time) && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
       const trees = state.trees.filter(t => t.st !== 'stump' && t.st !== 'gone' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
       startFire(state, trees[Math.floor(rand(state) * 6)], 'Sparks escaped from an unattended campfire');
       f.lit = false;
@@ -4300,6 +4341,7 @@ function updateHuts(s, dt) {
     // a safe hearth lights itself on cold nights
     if (fireplace && chimney) hut.indoorFire = inside.length > 0 && s.env.temp < 15 && s.res.wood > 0;
     if (!fireplace) hut.indoorFire = false;
+    if (fireplace && hut.godFire > s.time) hut.indoorFire = true;
     hut.smoke = Math.max(0, (hut.smoke || 0) - dt * 0.3);
     if (!hut.indoorFire) continue;
     hut.burned = (hut.burned || 0) + dt;
@@ -4506,7 +4548,7 @@ Strength=Força|Dexterity=Destreza|Endurance=Resistência|Charm=Carisma
 African=Africana|East Asian=Leste asiático|South Asian=Sul da Ásia|European=Europeia|Latin American=Latino-americana|Middle Eastern=Médio Oriente|Indigenous=Indígena|Pacific Islander=Ilhas do Pacífico
 short=curto|long=comprido|bun=carrapito|curly=encaracolado|ponytail=rabo de cavalo|bald=careca|round=redonda|oval=oval|square=quadrada|strong chin=queixo marcado|space buns=dois carrapitos|twin braids=duas tranças|side braid=trança de lado|crown braid=coroa de tranças|high ponytail=rabo de cavalo alto|waves=ondulado|pixie=curto à fada|flower crown=coroa de flores|half up=meio apanhado|locs=rastas|long curls=encaracolado comprido
 Wood=Madeira|Stone=Pedra|Straw=Palha|River water=Água do rio|Boiled water=Água fervida|Berries=Bagas|Fruit=Fruta|Raw meat=Carne crua|Raw fish=Peixe cru|Cooked meals=Refeições|Goat milk=Leite de cabra|Seeds=Sementes|Herbs=Ervas|Wool=Lã|Arrows=Flechas|Bows=Arcos
-Suggest the hotel=Sugerir o hotel|🏨 Suggest the hotel=🏨 Sugerir o hotel|🏨 Suggest hotel=🏨 Sugerir hotel|Suggesting the hotel=A sugerir o hotel|Coming from the hotel=A vir do hotel|🏨 Hotel=🏨 Hotel|🏡 Invite to join=🏡 Convidar para a vila|at the hotel · village=no hotel · vila|guest=hóspede|guests=hóspedes|No guests yet. When a traveller arrives, suggest the hotel to them.=Ainda não há hóspedes. Quando chegar um viajante, sugere-lhe o hotel.|People in the village / beds=Pessoas na vila / camas|Guests at the hotel=Hóspedes no hotel|Hurt: treat with medicinal herbs and let them rest=Ferido: trata com ervas medicinais e deixa descansar|hurt=ferido|Waiting for their game to come back…=À espera que o jogo da outra pessoa volte…|Babies=Bebés|On the way=A caminho|🍼 Care=🍼 Cuidar|Attention=Atenção|Church=Igreja|A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.=Uma capela branca com torre sineira. Senta-te nos bancos ou ajoelha-te a rezar: a fé afasta doenças, ajuda a curar e abençoa as colheitas.|Sit in church=Sentar na igreja|Pray=Rezar|Faith=Fé|Build a church first=Constrói primeiro uma igreja|Preach=Pregar|Sing a hymn=Cantar um hino|Needs strong faith (70)=Precisa de fé forte (70)|Someone is already preaching=Já há alguém a pregar|Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
+Suggest the hotel=Sugerir o hotel|🏨 Suggest the hotel=🏨 Sugerir o hotel|🏨 Suggest hotel=🏨 Sugerir hotel|Suggesting the hotel=A sugerir o hotel|Coming from the hotel=A vir do hotel|🏨 Hotel=🏨 Hotel|🏡 Invite to join=🏡 Convidar para a vila|at the hotel · village=no hotel · vila|guest=hóspede|guests=hóspedes|No guests yet. When a traveller arrives, suggest the hotel to them.=Ainda não há hóspedes. Quando chegar um viajante, sugere-lhe o hotel.|People in the village / beds=Pessoas na vila / camas|Guests at the hotel=Hóspedes no hotel|Hurt: treat with medicinal herbs and let them rest=Ferido: trata com ervas medicinais e deixa descansar|hurt=ferido|Waiting for their game to come back…=À espera que o jogo da outra pessoa volte…|💃 Dance=💃 Dançar|📖 Story=📖 História|✨ Stars=✨ Estrelas|🪑 Bench=🪑 Banco|🔥 Light fire=🔥 Acender fogo|There is no free bench yet=Ainda não há um banco livre|No fire to light (a fireplace needs a chimney)=Não há fogo para acender (a lareira precisa de chaminé)|I cannot get to that bench=Não consigo chegar a esse banco|Luis lit a fire=O Luis acendeu o fogo|Listening to Luis=A ouvir o Luis|Babies=Bebés|On the way=A caminho|🍼 Care=🍼 Cuidar|Attention=Atenção|Church=Igreja|A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.=Uma capela branca com torre sineira. Senta-te nos bancos ou ajoelha-te a rezar: a fé afasta doenças, ajuda a curar e abençoa as colheitas.|Sit in church=Sentar na igreja|Pray=Rezar|Faith=Fé|Build a church first=Constrói primeiro uma igreja|Preach=Pregar|Sing a hymn=Cantar um hino|Needs strong faith (70)=Precisa de fé forte (70)|Someone is already preaching=Já há alguém a pregar|Feast saloon=Salão de festas|Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.=Nível 2 do salão de convívio: o dobro do tamanho, com uma mesa comprida para banquetes, música e dança.|Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.=Nível 2 da cabana: paredes de pedra e 6 camas, mais quente, seca e repousante.|Wheat field=Campo de trigo|Daily harvest of straw and bread. You can plant as many as you like.=Colheita diária de palha e pão. Podes plantar quantos quiseres.|Feast=Banquete|Needs the Feast saloon=Precisa do Salão de festas|Throw a feast=Fazer um banquete|Everyone eats and dances=Todos comem e dançam|Tap the ground to choose the spot, turn it, then confirm.=Toca no chão para escolher o sítio, roda e confirma.|Building moved.=Edifício mudado de sítio.|Good spot=Bom sítio|⟲ Turn left=⟲ Rodar à esquerda|⟳ Turn right=⟳ Rodar à direita|✓ Confirm=✓ Confirmar|✕ Cancel=✕ Cancelar|✋ Move or rotate=✋ Mover ou rodar|🗑️ Demolish=🗑️ Demolir|Demolish this building? Half of the materials come back.=Demolir este edifício? Recuperas metade dos materiais.|Yes, demolish=Sim, demolir|Keep it=Manter|Level 1=Nível 1|Level 2=Nível 2|Construction=Construção|Upgrade started. Press "Send everyone to build" in the Build panel.=Melhoria começada. Carrega em "Mandar todos construir" no painel Construir.|Tap a building on the map to move it, upgrade it or demolish it.=Toca num edifício no mapa para o mover, melhorar ou demolir.|Too far from your other buildings=Demasiado longe dos outros edifícios|Too close to the edge of the map=Demasiado perto do limite do mapa|Too steep: the mountain starts here=Muito inclinado: começa aqui a montanha|That building is gone=Esse edifício já não existe|This cannot be upgraded=Isto não pode ser melhorado|Finish building it first=Acaba primeiro de o construir|Already being upgraded=Já está a ser melhorado|Not enough room around it: move it first=Não há espaço à volta: muda-o primeiro de sítio|Community hall=Salão de convívio|A great house with a fireplace in the middle: gather, tell stories, cook and keep warm, safe from rain.=Uma casa grande com lareira ao centro: conviver, contar histórias, cozinhar e aquecer, ao abrigo da chuva.|Campfire=Fogueira|Straw hut=Cabana de palha|Stone house=Casa de pedra|Fireplace=Lareira|Chimney=Chaminé|Goat pen=Curral de cabras|Garden plot=Horta|Drying rack=Secador|Watch post=Posto de vigia|Well=Poço|Farm field=Campo de cultivo|Healer's house=Casa do curandeiro
 Cook, boil water and gather around it. Put it out afterwards.=Cozinhar, ferver água e conviver à volta. Apague-a no fim.
 Sleeping area for 3 behind stone walls: warmer, drier and more restful.=Lugar para 3 dormirem entre paredes de pedra: mais quente, seco e repousante.|Sleeping area for 3, a roof, and a place to eat and gather.=Lugar para 3 dormirem, um teto e um sítio para comer e conviver.
 Indoor hearth. Without a chimney its smoke is poisonous.=Fogo dentro de casa. Sem chaminé, o fumo é tóxico.
@@ -6164,11 +6206,41 @@ function answer(sid, ok) {
   bar.querySelector('button').onclick = () => { send(host.ch, 'end', { sid }); dropGuest(); };
 }
 const meetings = () => game ? living(game.state).filter(p => p.task?.id === 'guest') : [];
-const endMeetings = () => { for (const p of meetings()) p.task = null; if (game) carriedOnes(game.state).forEach(setDown); };
+const endMeetings = () => { endParty(); for (const p of meetings()) p.task = null; if (game) carriedOnes(game.state).forEach(setDown); };
 const isCradled = p => p.gender === 'female' && p.stage !== 'child';
 const inArms = (god, held) => { const d = isCradled(held) ? 0.45 : -0.42; return { x: god.x + Math.sin(god.face_dir || 0) * d, z: god.z + Math.cos(god.face_dir || 0) * d }; };
 const carryPose = (held, walk) => isCradled(held) ? (walk ? 'holdwalk' : 'hold') : walk ? 'piggywalk' : 'piggyhold';
 const carriedOnes = s => living(s).filter(p => p.carried);
+
+// ---- what the visitor is doing, and who joins in
+const DANCES = ['dance', 'disco', 'twirl'];
+const ACTS = ['dance', 'story', 'stars', 'sit'];
+const actPose = a => !a ? null : a.k === 'dance' ? DANCES[a.style] : a.k === 'story' ? 'tell' : a.k === 'stars' ? 'stargaze' : 'pew';
+const joiners = () => game ? living(game.state).filter(p => p.task?.id === 'joined') : [];
+function endParty() { for (const p of joiners()) p.task = null; }
+function partyFrame(g, dt) {
+  const v = host.guest, kind = v.act?.k === 'dance' ? 'party' : v.act?.k === 'story' ? 'story' : null;
+  if (!kind || v.walking) { endParty(); return; }
+  const taken = new Set(joiners().map(p => p.task.seat));
+  for (const p of living(g.state)) {
+    let t = p.task;
+    if (t?.id === 'joined' && t.kind !== kind) { p.task = null; t = null; }
+    if (t?.id !== 'joined') {
+      // whoever is near, or comes by, joins; sleepers and anyone busy with danger are left be
+      if (p.stage === 'baby' || p.carried || p.dead || Math.hypot(p.x - v.p.x, p.z - v.p.z) > 11) continue;
+      if (t && (['sleep', 'defend', 'fightFire', 'guest'].includes(t.id) || t.label === 'Suggesting the hotel')) continue;
+      let seat = 0; while (taken.has(seat)) seat++;
+      taken.add(seat);
+      // story-goers sit in half circles in front of him
+      const row = Math.floor(seat / 5), a = (v.p.face_dir || 0) + ((seat % 5) - 2) * 0.5 + (row % 2) * 0.25, r = 3.4 + row * 1.5;
+      const spot = kind === 'story' ? { x: v.p.x + Math.sin(a) * r, z: v.p.z + Math.cos(a) * r } : { x: p.x, z: p.z };
+      t = p.task = { id: 'joined', kind, seat, style: v.act.style, label: kind === 'story' ? 'Listening to Luis' : 'Dancing with Luis', phase: kind === 'story' ? 'walk' : 'work', t: 0, dur: 100000, spaced: true, byPlayer: true, ...spot };
+    }
+    t.style = v.act.style;
+    if (t.phase === 'work') p.face_dir = Math.atan2(v.p.x - p.x, v.p.z - p.z);
+    p.happiness = Math.min(100, p.happiness + dt * 1.5); p.fun = Math.min(100, (p.fun || 0) + dt * 2);
+  }
+}
 // put someone down on dry ground
 function setDown(p) {
   const { riverX, RIVER_HALF, deckY } = m_src_sim_world_js;
@@ -6255,12 +6327,21 @@ const hostEvents = {
     game.hud.toast(`👑 ${tr('Luis picked up')} ${p.name}`, 'good');
   },
   drop(m) { if (fromGuest(m) && game) carriedOnes(game.state).forEach(setDown); },
+  fire(m) {
+    if (!fromGuest(m) || !game) return;
+    const st = game.state, b = st.buildings.find(b => b.id === m.bid);
+    if (!b || !b.done) return;
+    if (b.type === 'fireplace') { const hut = st.buildings.find(h => h.id === b.hutId); if (hut) { hut.godFire = st.time + 600; hut.indoorFire = true; } }
+    else if (['campfire', 'hall', 'saloon'].includes(b.type)) { b.lit = true; b.fuel = Math.max(b.fuel || 0, 420); b.safe = st.time + 420; }
+    game.hud.toast(`🔥 ${tr('Luis lit a fire')}`, 'good');
+  },
   pos(m) {
     if (!fromGuest(m)) return;
     const v = host.guest, x = finite(m.x), z = finite(m.z);
     Object.assign(v, { tx: x, tz: z, walking: !!m.w, seen: Date.now(), speed: finite(m.s, 8) || 4.5 });
     v.path = Array.isArray(m.path) ? m.path.slice(0, 20).map(n => ({ x: finite(n?.[0]), z: finite(n?.[1]) })) : [];
     v.p.face_dir = finite(m.f, 7);
+    v.act = ACTS.includes(m.a?.k) ? { k: m.a.k, style: [0, 1, 2].includes(m.a.style) ? m.a.style : 0 } : null;
     if (Math.hypot(x - v.p.x, z - v.p.z) > 3) { v.p.x = x; v.p.z = z; }
   },
   bye(m) { if (host.asking?.sid === m.sid) hideAsk(); if (fromGuest(m)) dropGuest(true); },
@@ -6298,7 +6379,7 @@ const round = v => Math.round(v * 20) / 20;
 const placeOf = o => [round(o.x), round(o.z), round(o.face_dir || 0), o.moving ? 1 : 0];
 // (walking is sent apart, and small drifts in needs are not worth a message)
 const lookOf = o => JSON.stringify(o, (k, v) => ['x', 'z', 'face_dir', 'moving', 't'].includes(k) ? undefined : typeof v === 'number' && !/id$/i.test(k) ? Math.round(v / 5) : v);
-const builtShape = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done]), (s.hotel || []).length]);
+const builtShape = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done, b.lit, b.indoorFire]), (s.hotel || []).length]);
 function sendWorld() {
   const s = game.state;
   host.sent = new Map(); host.at = new Map(); host.shape = builtShape(s); host.worldAt = Date.now();
@@ -6351,7 +6432,8 @@ function hostFrame(g, dt) {
   }
   const meeting = meetFrame(g), held = carriedOnes(g.state);
   for (const p of held) Object.assign(p, inArms(v.p, p), { face_dir: v.p.face_dir });
-  g.view.avatar.pose = held.length ? carryPose(held[0], v.walking) : v.walking ? 'walk' : meeting || 'idle';
+  partyFrame(g, dt);
+  g.view.avatar.pose = held.length ? carryPose(held[0], v.walking) : v.walking ? 'walk' : actPose(v.act) || meeting || 'idle';
 }
 setInterval(hostTick, 3000);
 setInterval(hostSend, 200);
@@ -6387,8 +6469,13 @@ function startGod() {
       if (visit?.live && picked?.personId !== undefined && picked.personId !== visit.carry) { villagerCard(picked.personId); return; }
       $('god-villager')?.remove();
       view.hit(e);
+      if (visit?.live) {
+        const solid = view.ray.intersectObjects([...view.buildings.values()].map(b => b.root), true).find(h => !h.object.isSprite && h.point.y < 2.2);
+        const seat = solid && seats().filter(q => Math.hypot(q.x - solid.point.x, q.z - solid.point.z) < 1.4).sort((a, b) => Math.hypot(a.x - solid.point.x, a.z - solid.point.z) - Math.hypot(b.x - solid.point.x, b.z - solid.point.z))[0];
+        if (seat) { sitOn(seat); return; }
+      }
       const hit = view.ray.intersectObjects([view.terrain, view.landmarks.bridge], true)[0];
-      if (hit) walkTo(hit.point);
+      if (hit) { rise(); walkTo(hit.point); }
     }, () => {});
     walking = m_src_sim_nav_js.godNav(state);
     view.avatar = { p, pose: 'idle', figure: new m_src_render_people_js.Figure(p, 'god') };
@@ -6497,7 +6584,7 @@ function startGod() {
   function leave(why) {
     const v = visit;
     if (!v) return;
-    visit = null; $('god-wait')?.remove(); $('god-ask')?.remove(); $('god-villager')?.remove(); $('god-hold')?.remove();
+    visit = null; $('god-acts')?.remove(); $('god-wait')?.remove(); $('god-ask')?.remove(); $('god-villager')?.remove(); $('god-hold')?.remove();
     if (v.ch) Promise.resolve(send(v.ch, 'bye', { sid: v.sid })).finally(() => db.removeChannel(v.ch));
     if (v.live) show(emptyWorld());
     drawBar(); note = why; message(why);
@@ -6513,33 +6600,121 @@ function startGod() {
       if (visit !== v) return;
       send(v.ch, 'reply', { sid: v.sid, rid: m.rid, ok });
       if (!ok) return;
-      path = []; goal = null;
+      rise(); path = []; goal = null;
       v.meeting = { kind: m.kind, vid: m.vid, until: Date.now() + 6000 };
     };
     box.querySelector('[data-yes]').onclick = () => done(true);
     box.querySelector('[data-no]').onclick = () => done(false);
     setTimeout(() => box.remove(), 28000);
   }
+  // ----- things to do while visiting -----
+  // every bench and pew, with the way it faces
+  function seats() {
+    const { spotAt } = m_src_sim_world_js, out = [];
+    const add = (b, x, z, fx, fz) => { const at = spotAt(b, x, z), look = spotAt(b, fx, fz); out.push({ x: at.x, z: at.z, f: Math.atan2(look.x - at.x, look.z - at.z) }); };
+    for (const b of state.buildings) {
+      if (!b.done) continue;
+      if (b.type === 'campfire') for (const [x, z] of [[0, -4.4], [4.4, 0], [-4.4, 0]]) add(b, x, z, 0, 0);
+      if (b.type === 'hall') for (const [x, z] of [[-3.5, 0], [3.5, 0], [0, 3.4]]) add(b, x, z, 0, 0);
+      if (b.type === 'saloon') for (const x of [-3, -1, 1, 3]) { add(b, x, -4.8, x, 0); add(b, x, -2.4, x, -9); }
+      if (b.type === 'church') for (let row = 0; row < 5; row++) for (const x of [-2.75, 2.75]) add(b, x, -3 + row * 2, x, -9);
+    }
+    return out.filter(q => !state.people.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 0.7));
+  }
+  const unlit = () => state.buildings.filter(b => {
+    if (!b.done) return false;
+    if (['campfire', 'hall', 'saloon'].includes(b.type)) return !b.lit;
+    if (b.type !== 'fireplace') return false;
+    // indoors only where a chimney takes the smoke away
+    return !state.buildings.find(h => h.id === b.hutId)?.indoorFire && state.buildings.some(c => c.type === 'chimney' && c.hutId === b.hutId && c.done);
+  });
+  const nearest = list => list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  // get up: back to where we stood before sitting down
+  function rise() {
+    if (!visit) return;
+    if (visit.stood) { p.x = visit.stood.x; p.z = visit.stood.z; visit.stood = null; }
+    visit.act = null; visit.seat = null; visit.hearth = null; visit.changed = true;
+    markActs();
+  }
+  function sitOn(seat) {
+    putDown(); rise();
+    visit.meeting = null; visit.seat = seat; walkTo(seat);
+    markActs();
+  }
+  function doAct(k) {
+    if (!visit?.live) return;
+    if (k === 'bench') { const seat = nearest(seats()); if (seat) sitOn(seat); else toast('There is no free bench yet'); return; }
+    if (k === 'fire') {
+      const b = nearest(unlit());
+      if (!b) { toast('No fire to light (a fireplace needs a chimney)'); return; }
+      putDown(); rise(); visit.meeting = null; visit.hearth = b.id; walkTo(b);
+      return;
+    }
+    const same = visit.act?.k === k;
+    putDown(); rise();
+    if (same) return;
+    path = []; goal = null; visit.meeting = null;
+    visit.act = { k, style: Math.floor(Math.random() * 3), next: Date.now() + 6000 }; visit.changed = true;
+    markActs();
+  }
+  function toast(text) {
+    const box = panel('god-toast', 'top:58%');
+    box.textContent = tr(text);
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => box.remove(), 2500);
+  }
+  function actBar() {
+    if ($('god-acts')) return;
+    const bar = panel('god-acts', 'bottom:calc(env(safe-area-inset-bottom) + 14px)');
+    bar.style.cssText += ';display:flex;gap:6px;padding:6px;flex-wrap:wrap;justify-content:center;width:94vw';
+    bar.innerHTML = [['dance', '💃 Dance'], ['story', '📖 Story'], ['stars', '✨ Stars'], ['bench', '🪑 Bench'], ['fire', '🔥 Light fire']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
+    translate(bar);
+    bar.onclick = e => { const b = e.target.closest('[data-k]'); if (b) doAct(b.dataset.k); };
+  }
+  function markActs() {
+    for (const b of $('god-acts')?.querySelectorAll('[data-k]') || []) {
+      const on = b.dataset.k === visit?.act?.k || b.dataset.k === 'bench' && !!visit?.seat;
+      b.style.outline = on ? '3px solid #ffd76a' : 'none';
+    }
+  }
+  // called every frame: arrive at a bench or a hearth, change dance now and then
+  function actFrame() {
+    if (!visit?.live) return;
+    actBar();
+    if (visit.act?.k === 'dance' && Date.now() > visit.act.next) { visit.act.style = (visit.act.style + 1 + Math.floor(Math.random() * 2)) % 3; visit.act.next = Date.now() + 6000; visit.changed = true; }
+    if (visit.seat && !visit.act && !path.length) {
+      const q = visit.seat;
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 5) { visit.stood = { x: p.x, z: p.z }; p.x = q.x; p.z = q.z; p.face_dir = q.f; visit.act = { k: 'sit', style: 0 }; visit.changed = true; markActs(); }
+      else { visit.seat = null; markActs(); toast('I cannot get to that bench'); }
+    }
+    if (visit.hearth) {
+      const b = state.buildings.find(b => b.id === visit.hearth);
+      const near = b && Math.hypot(b.x - p.x, b.z - p.z) < 5.5;
+      if (near || !path.length) {
+        if (b && Math.hypot(b.x - p.x, b.z - p.z) < 11) { path = []; goal = null; p.face_dir = Math.atan2(b.x - p.x, b.z - p.z); send(visit.ch, 'fire', { sid: visit.sid, bid: b.id }); b.lit = true; }
+        visit.hearth = null;
+      }
+    }
+  }
   // pick a villager up: walk over first, then take them in our arms
   function villagerCard(id) {
     const q = state.people.find(q => q.id === id);
     if (!q) return;
     $('god-villager')?.remove();
-    const box = panel('god-villager', 'bottom:calc(env(safe-area-inset-bottom) + 90px)');
+    const box = panel('god-villager', 'bottom:calc(env(safe-area-inset-bottom) + 190px)');
     box.innerHTML = '<p style="margin:4px 0 8px"></p><button type="button" data-yes>🤲 Pick up</button> <button type="button" data-no>Cancel</button>';
     box.querySelector('p').textContent = q.name;
     box.querySelector('[data-no]').onclick = () => box.remove();
     box.querySelector('[data-yes]').onclick = () => {
       box.remove();
       if (!visit?.live) return;
-      putDown();
+      putDown(); rise();
       visit.meeting = null; visit.reach = id; walkTo(q);
     };
   }
   function lift(q) {
     visit.reach = null; visit.carry = q.id; path = []; goal = null;
     send(visit.ch, 'lift', { sid: visit.sid, vid: q.id });
-    const bar = panel('god-hold', 'bottom:calc(env(safe-area-inset-bottom) + 24px)');
+    const bar = panel('god-hold', 'bottom:calc(env(safe-area-inset-bottom) + 130px)');
     bar.innerHTML = '<button type="button"></button>';
     bar.querySelector('button').textContent = `⬇️ Put down ${q.name}`;
     bar.querySelector('button').onclick = putDown;
@@ -6621,7 +6796,8 @@ function startGod() {
     }
     const held = visit?.carry ? state.people.find(q => q.id === visit.carry) : null;
     if (held) { Object.assign(held, inArms(p, held), { face_dir: p.face_dir, carried: true }); held.tx = held.x; held.tz = held.z; }
-    view.avatar.pose = held ? carryPose(held, walk) : walk ? 'walk' : act || 'idle';
+    actFrame();
+    view.avatar.pose = held ? carryPose(held, walk) : walk ? 'walk' : actPose(visit?.act) || act || 'idle';
     flag.visible = !!goal && path.length > 0;
     if (flag.visible) flag.position.set(goal.x, Math.max(height(goal.x, goal.z), deckY(goal.x, goal.z) ?? -9) + 0.2, goal.z);
     if (view.rig.follow === 'god') view.rig.focus(p.x, p.z);
@@ -6640,10 +6816,10 @@ function startGod() {
     if (quiet && !$('god-wait')) panel('god-wait', 'top:45%').textContent = tr('Waiting for their game to come back…');
     else if (!quiet) $('god-wait')?.remove();
     // a new route goes at once; while walking a few times a second is plenty, since they walk it too
-    const fresh = goal !== sentGoal;
+    const fresh = goal !== sentGoal || v.changed;
     if (v.live && (fresh || now - told > (path.length ? 300 : 900))) {
-      told = now; sentGoal = goal;
-      send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0, s: path.length > 2 ? 7 : 4.5, path: path.slice(0, 20).map(n => [round(n.x), round(n.z)]) });
+      told = now; sentGoal = goal; v.changed = false;
+      send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0, s: path.length > 2 ? 7 : 4.5, path: path.slice(0, 20).map(n => [round(n.x), round(n.z)]), a: v.act && { k: v.act.k, style: v.act.style } });
     }
   }, 100);
   requestAnimationFrame(frame);
