@@ -6124,7 +6124,6 @@ const AWAY = 180000; // how long a silent side is waited for
 const send = (ch, event, payload) => ch?.send({ type: 'broadcast', event, payload });
 const finite = (v, limit = 110) => Number.isFinite(v) ? Math.max(-limit, Math.min(limit, v)) : 0;
 const worldOf = s => JSON.parse(JSON.stringify({ ...s, alerts: [], log: [] }));
-const movingParts = s => ({ time: s.time, env: s.env, res: s.res, wildGoats: s.wildGoats, people: s.people, visitors: s.visitors, hotel: s.hotel, expecting: s.expecting, goats: s.goats });
 
 function godPerson() {
   const { MANSION, turn } = m_src_sim_world_js, [dx, dz] = turn(0, 8, MANSION.rot);
@@ -6158,7 +6157,7 @@ function answer(sid, ok) {
   if (!ok || !game) return;
   host.guest = { sid, p: godPerson(), seen: Date.now() };
   Object.assign(host.guest, { tx: host.guest.p.x, tz: host.guest.p.z, walking: false });
-  send(host.ch, 'world', { sid, state: worldOf(game.state) });
+  sendWorld();
   const bar = panel('visit-bar', 'top:calc(env(safe-area-inset-top) + 64px)');
   bar.innerHTML = '👑 A visitor is in your camp <button type="button">Ask to leave</button>';
   translate(bar);
@@ -6256,7 +6255,14 @@ const hostEvents = {
     game.hud.toast(`👑 ${tr('Luis picked up')} ${p.name}`, 'good');
   },
   drop(m) { if (fromGuest(m) && game) carriedOnes(game.state).forEach(setDown); },
-  pos(m) { if (!fromGuest(m)) return; Object.assign(host.guest, { tx: finite(m.x), tz: finite(m.z), walking: !!m.w, seen: Date.now() }); host.guest.p.face_dir = finite(m.f, 7); },
+  pos(m) {
+    if (!fromGuest(m)) return;
+    const v = host.guest, x = finite(m.x), z = finite(m.z);
+    Object.assign(v, { tx: x, tz: z, walking: !!m.w, seen: Date.now(), speed: finite(m.s, 8) || 4.5 });
+    v.path = Array.isArray(m.path) ? m.path.slice(0, 20).map(n => ({ x: finite(n?.[0]), z: finite(n?.[1]) })) : [];
+    v.p.face_dir = finite(m.f, 7);
+    if (Math.hypot(x - v.p.x, z - v.p.z) > 3) { v.p.x = x; v.p.z = z; }
+  },
   bye(m) { if (host.asking?.sid === m.sid) hideAsk(); if (fromGuest(m)) dropGuest(true); },
 };
 
@@ -6286,26 +6292,69 @@ async function hostTick() {
   } catch (err) { console.warn('visits unavailable', err); }
   finally { host.busy = false; }
 }
+// What changed since we last sent it, and no more: a whole camp sent over and over is what made visits crawl.
+const KINDS = ['people', 'visitors', 'goats'];
+const round = v => Math.round(v * 20) / 20;
+const placeOf = o => [round(o.x), round(o.z), round(o.face_dir || 0), o.moving ? 1 : 0];
+// (walking is sent apart, and small drifts in needs are not worth a message)
+const lookOf = o => JSON.stringify(o, (k, v) => ['x', 'z', 'face_dir', 'moving', 't'].includes(k) ? undefined : typeof v === 'number' && !/id$/i.test(k) ? Math.round(v / 5) : v);
+const builtShape = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done]), (s.hotel || []).length]);
+function sendWorld() {
+  const s = game.state;
+  host.sent = new Map(); host.at = new Map(); host.shape = builtShape(s); host.worldAt = Date.now();
+  for (const k of KINDS) for (const o of s[k]) { host.sent.set(o.id, lookOf(o)); host.at.set(o.id, String(placeOf(o))); }
+  send(host.ch, 'world', { sid: host.guest.sid, state: worldOf(s) });
+}
 function hostSend() {
   if (!host.guest) { endMeetings(); return; } // also tidies a meeting left over in a saved game
   if (!game) return;
   if (Date.now() - host.guest.seen > AWAY) { send(host.ch, 'end', { sid: host.guest.sid }); dropGuest(true); return; }
-  if (++host.n % 8 === 0) send(host.ch, 'world', { sid: host.guest.sid, state: worldOf(game.state) });
-  else send(host.ch, 'tick', { sid: host.guest.sid, ...movingParts(game.state) });
+  const s = game.state;
+  if (Date.now() - host.worldAt > 30000 || builtShape(s) !== host.shape) { sendWorld(); return; }
+  const m = { sid: host.guest.sid }, at = [];
+  KINDS.forEach((k, i) => {
+    for (const o of s[k]) {
+      const now = placeOf(o);
+      if (host.at.get(o.id) !== String(now)) { host.at.set(o.id, String(now)); at.push([i, o.id, ...now]); }
+    }
+  });
+  if (at.length) m.at = at;
+  if (++host.n % 3 === 0) {
+    m.ids = {}; m.u = {};
+    for (const k of KINDS) {
+      m.ids[k] = s[k].map(o => o.id);
+      m.u[k] = s[k].filter(o => { const now = lookOf(o); if (host.sent.get(o.id) === now) return false; host.sent.set(o.id, now); return true; });
+    }
+    Object.assign(m, { time: s.time, env: s.env, res: s.res, wildGoats: s.wildGoats, expecting: s.expecting });
+  }
+  if (m.at || m.ids) send(host.ch, 'tick', m);
 }
 function hostFrame(g, dt) {
   const v = host.guest;
   if (!v) return;
   if (!g.view.avatar) { g.view.avatar = { p: v.p, pose: 'idle', figure: new m_src_render_people_js.Figure(v.p, 'god') }; g.view.scene.add(g.view.avatar.figure.root); }
-  const k = Math.min(1, dt * 10);
-  if (Math.hypot(v.tx - v.p.x, v.tz - v.p.z) > 6) { v.p.x = v.tx; v.p.z = v.tz; }
-  v.p.x += (v.tx - v.p.x) * k; v.p.z += (v.tz - v.p.z) * k;
+  const path = v.path || [], p = v.p;
+  if (path.length) {
+    // a corner we are already past is skipped, so nobody steps backwards
+    while (path.length > 1 && Math.hypot(path[1].x - p.x, path[1].z - p.z) < Math.hypot(path[1].x - path[0].x, path[1].z - path[0].z)) path.shift();
+    let step = v.speed * dt;
+    while (path.length && step > 0) {
+      const to = path[0], dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.001) p.face_dir = Math.atan2(dx, dz);
+      if (d <= step) { p.x = to.x; p.z = to.z; step -= d; path.shift(); }
+      else { p.x += dx / d * step; p.z += dz / d * step; step = 0; }
+    }
+    v.tx = p.x; v.tz = p.z; v.walking = path.length > 0;
+  } else {
+    const k = Math.min(1, dt * 10);
+    p.x += (v.tx - p.x) * k; p.z += (v.tz - p.z) * k;
+  }
   const meeting = meetFrame(g), held = carriedOnes(g.state);
   for (const p of held) Object.assign(p, inArms(v.p, p), { face_dir: v.p.face_dir });
   g.view.avatar.pose = held.length ? carryPose(held[0], v.walking) : v.walking ? 'walk' : meeting || 'idle';
 }
 setInterval(hostTick, 3000);
-setInterval(hostSend, 500);
+setInterval(hostSend, 200);
 // (a page only put aside, to be shown again, has not left)
 addEventListener('pagehide', e => { if (host.guest && !e.persisted) send(host.ch, 'end', { sid: host.guest.sid }); });
 // back from a locked screen or another app: give the other side time to be heard before judging it gone
@@ -6437,7 +6486,7 @@ function startGod() {
           if (!v.live) { v.live = true; list.hidden = true; show(prepare(m.state)); drawBar(); }
           else merge(m.state, true);
         },
-        tick(m) { if (mine(m) && v.live) { v.seen = Date.now(); merge(m, false); } },
+        tick(m) { if (mine(m) && v.live) { v.seen = Date.now(); patch(m); } },
         end(m) { if (mine(m)) leave('The visit ended.'); },
         ask(m) { if (mine(m) && v.live) invited(v, m); },
       });
@@ -6517,11 +6566,30 @@ function startGod() {
     if (whole && shapeOf(state) !== shape) { shape = shapeOf(state); walking = m_src_sim_nav_js.godNav(state); }
   }
 
+  // small news between whole worlds: who is where, and whoever has changed
+  function patch(m) {
+    const kinds = ['people', 'visitors', 'goats'];
+    for (const key of kinds) {
+      if (!Array.isArray(m.ids?.[key])) continue;
+      const have = new Map(state[key].map(o => [o.id, o]));
+      for (const n of m.u?.[key] || []) {
+        const o = have.get(n.id);
+        have.set(n.id, o ? Object.assign(o, n, { x: o.x, z: o.z, tx: n.x, tz: n.z }) : { ...n, tx: n.x, tz: n.z });
+      }
+      state[key] = m.ids[key].map(id => have.get(id)).filter(Boolean);
+    }
+    for (const [i, id, x, z, f, moving] of m.at || []) {
+      const o = state[kinds[i]]?.find(o => o.id === id);
+      if (o) Object.assign(o, { tx: finite(x), tz: finite(z), face_dir: finite(f, 7), moving: !!moving });
+    }
+    for (const key of ['time', 'env', 'res', 'wildGoats', 'expecting']) if (m[key] !== undefined) state[key] = m[key];
+  }
+
   show(emptyWorld());
   drawBar();
   import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(({ createClient }) => { db = createClient(SUPABASE_URL, SUPABASE_KEY); if (!list.hidden) worlds(); }).catch(() => {});
 
-  let last = performance.now(), told = 0;
+  let last = performance.now(), told = 0, sentGoal = null;
   const frame = now => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
     if (!visit?.live) state.time += dt / REAL_SECONDS_PER_MINUTE;
@@ -6571,8 +6639,13 @@ function startGod() {
     const quiet = v.live && now - v.seen > 8000;
     if (quiet && !$('god-wait')) panel('god-wait', 'top:45%').textContent = tr('Waiting for their game to come back…');
     else if (!quiet) $('god-wait')?.remove();
-    if (v.live && (path.length || now - told > 900)) { told = now; send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0 }); }
-  }, 150);
+    // a new route goes at once; while walking a few times a second is plenty, since they walk it too
+    const fresh = goal !== sentGoal;
+    if (v.live && (fresh || now - told > (path.length ? 300 : 900))) {
+      told = now; sentGoal = goal;
+      send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0, s: path.length > 2 ? 7 : 4.5, path: path.slice(0, 20).map(n => [round(n.x), round(n.z)]) });
+    }
+  }, 100);
   requestAnimationFrame(frame);
   window.wildroots.god = { p, walkTo, knock, get state() { return state; }, get view() { return view; }, get path() { return path; }, get visit() { return visit; } };
 }
