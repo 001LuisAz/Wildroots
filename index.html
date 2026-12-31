@@ -337,6 +337,14 @@ td { border-bottom: 1px solid #ffffff17; padding: 7px 4px; } td .ic { width: 19p
 @keyframes kid-hop { from { transform: translateY(0) rotate(2deg); } to { transform: translateY(-.13em) rotate(-3deg); } } @keyframes goat-joy { from { transform: translateY(0); } to { transform: translateY(-.2em) rotate(3deg); } }
 @media (max-height: 480px) { #meadow .say { margin-top: 12px; } #meadow .say b { display: inline; font-size: 21px; margin-right: 9px; } }
 @media (prefers-reduced-motion: reduce) { #meadow .goat > div, #meadow .goat .t { animation: none !important; } #meadow .grow { transform: none; } #meadow .grow.up { transition: opacity .4s; } }
+/* ---- his arrival: strips of cloth above and below, his name in thread */
+#arrival { position: fixed; inset: 0; z-index: 70; overflow: hidden; touch-action: none; cursor: pointer; } #arrival .bar { position: absolute; left: 0; right: 0; top: 0; height: min(11vh, 92px); background: url(ui/cloth.webp) 0 0/46px 46px #131c36; transform: translateY(-102%); transition: transform .55s cubic-bezier(.3, .8, .3, 1); } #arrival .bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 9px, #0000 9px 16px); } #arrival .low { top: auto; bottom: 0; transform: translateY(102%); } #arrival .low::after { bottom: auto; top: 7px; } #arrival.on .bar { transform: none; }
+#arrival .flash { position: absolute; inset: 0; background: #fff6dc; opacity: 0; } #arrival.burst .flash { animation: arr-burst .34s ease-out; } #arrival.hit .flash { animation: arr-hit .42s ease-out; } @keyframes arr-burst { 0% { opacity: 0; } 35% { opacity: .85; } 100% { opacity: 0; } } @keyframes arr-hit { 0% { opacity: .75; } 100% { opacity: 0; } }
+#arrival .name { position: absolute; left: 0; right: 0; bottom: calc(min(11vh, 92px) + 4vh); text-align: center; color: #f7f1e1; opacity: 0; transition: opacity .6s; } #arrival .name b { display: inline-block; font: 700 clamp(38px, 11vw, 76px)/1 'Almendra', serif; text-shadow: 0 2px 0 #131c36, 0 4px 22px #000a; clip-path: inset(-10% 100% -20% 0); transition: clip-path 1.1s cubic-bezier(.4, .1, .2, 1); } #arrival .name svg { display: block; width: min(300px, 62vw); margin: 8px auto 0; overflow: visible; } #arrival .name path { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 11 9; clip-path: inset(-20px 100% -20px 0); transition: clip-path 1.1s .35s cubic-bezier(.4, .1, .2, 1); filter: drop-shadow(0 2px 2px #000a); }
+#arrival.named .name { opacity: 1; } #arrival.named .name b { clip-path: inset(-10% -5% -20% -5%); } #arrival.named .name path { clip-path: inset(-20px -5px -20px -5px); }
+#arrival > span { position: absolute; right: 16px; bottom: calc(min(11vh, 92px) / 2 - 9px + env(safe-area-inset-bottom) / 2); font: 500 14px 'Alegreya Sans', sans-serif; color: var(--soft); opacity: 0; transition: opacity .5s 1s; } #arrival.on > span { opacity: 1; }
+body.arriving > *:not(#view):not(#arrival):not(script):not(canvas) { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s; }
+@media (prefers-reduced-motion: reduce) { #arrival .flash { display: none; } }
 </style>
 </head>
 <body>
@@ -1512,8 +1520,8 @@ function build(s, god) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i + 0.5) * CELL - SIZE, z = (j + 0.5) * CELL - SIZE, dx = x - BRIDGE.x, dz = z - BRIDGE.z;
     const along = Math.abs(dx * bc - dz * bs), across = Math.abs(dx * bs + dz * bc), water = Math.abs(x - riverX(z)) < RIVER_HALF - 0.6 && z > -45;
-    // in god mode water stops you and the bridge carries you; villagers have no use for the bridge or the far bank
-    const shut = god ? (along < BRIDGE.len / 2 - 0.5 && across > 1.25 && across < 2.2) || (water && !(along < BRIDGE.len / 2 && across <= 1.25))
+    // in god mode you swim across, or take the bridge; villagers have no use for the bridge or the far bank
+    const shut = god ? (along < BRIDGE.len / 2 - 0.5 && across > 1.25 && across < 2.2) || false
       : (along < BRIDGE.len / 2 + 0.3 && across < 2.4) || (!east && x > riverX(z) + 3 && z > -45);
     if (shut) grid[j * N + i] = 1;
   }
@@ -1611,7 +1619,7 @@ function navFor(s) {
   return c;
 }
 
-return { navFor, resetSolids, addSolid, treeRadius, godNav: s => build(s, true) };
+return { SOLIDS, navFor, resetSolids, addSolid, treeRadius, godNav: s => build(s, true) };
 })();
 
 // ---- src/render/scenery.js
@@ -2139,9 +2147,9 @@ function makeLandmarks(scene) {
   for (let i = 0; i < 4; i++) addBox(grounds, '#e8f7fa', POOL.x1 - 0.4 - i * 0.35, -0.6 - i * 0.2, cz, 0.35, 0.1, 2.4); // steps
   // loungers and parasols beside the water
   for (const [z, c] of [[20, '#e8627a'], [23.5, '#f4d35e'], [27, '#4aa3d6']]) {
-    addBox(grounds, timber, 62.4, 0.36, z, 1.9, 0.14, 0.85); addBox(grounds, white, 62.5, 0.48, z, 1.7, 0.1, 0.75);
-    addBox(grounds, white, 63.4, 0.78, z, 0.16, 0.8, 0.75).rotation.z = -0.5;
-    addCyl(grounds, timber, 62.8, 1.35, z + 1.3, 0.1, 2.7); addCone(grounds, c, 62.8, 2.75, z + 1.3, 2.8, 0.75);
+    addBox(grounds, timber, 62.4, 0.36, z, 2.75, 0.14, 1.2); addBox(grounds, white, 62.42, 0.48, z, 2.6, 0.12, 1.08); for (const lx of [-1.2, 1.2]) for (const lz of [-0.5, 0.5]) addBox(grounds, timber, 62.4 + lx, 0.15, z + lz, 0.12, 0.34, 0.12);
+    addBox(grounds, white, 63.62, 0.98, z, 0.16, 1.25, 1.08).rotation.z = -0.5;
+    addCyl(grounds, timber, 63, 1.6, z + 1.5, 0.1, 3.2); addCone(grounds, c, 63, 3.35, z + 1.5, 3.0, 0.8);
   }
   // promenade from the foot of the bridge to the front door
   for (let i = 0; i <= 14; i++) { const t = i / 14; addBox(grounds, i % 2 ? stone : '#cfc4ae', 54.4 + t * 10.2, 0.08, 36.8 - t * 3.8, 0.95, 0.1, 2.6).rotation.y = 0.36; }
@@ -2433,7 +2441,7 @@ class Figure {
     y = Math.max(y, deckY(p.x, p.z) ?? y);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.position.set(p.x, y, p.z);
-    if (this.kind === 'god') { this.tale(pose === 'tell' ? 'story' : pose === 'sing' ? 'song' : null, time); this.sword.visible = pose !== 'pool'; }
+    if (this.kind === 'god' && !this.strips) { this.tale(pose === 'tell' ? 'story' : pose === 'sing' ? 'song' : null, time); this.sword.visible = pose !== 'pool'; }
     let d = (p.face_dir || 0) - this.root.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.root.rotation.y += d * 0.2;
@@ -2870,11 +2878,14 @@ const models = {}; // 'male' -> { full, crowd, far, clips }
 let frame = 0, nearLeft = NEAR_MAX, eye = null;
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Quaternion();
 
-let heard = 0;
+let heard = 0, fetchOne = null, loaded = null;
+// someone who is not one of the villagers, on the same skeleton and movements
+const adopt = async (name, file, moves) => { const clips = new Map(models.male.clips), own = moves.scene.children[0].userData.speeds; for (const c of moves.animations) clips.set(c.name, c); models[name] = fitted(await unpack(file), models.male.full, clips, { ...models.male.info, speeds: { ...models.male.info.speeds, ...own } }); };
 async function load(base = 'characters/') {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => loader.loadAsync(base + f + '.glb', e => { came[f] = Math.min(SIZE[f] || 0, e.loaded); tell(); }).then(g => { came[f] = SIZE[f] || 0; tell(); return g; });
   // how much of the villagers has arrived, for the loading screen
-  const SIZE = {"blue-boy": 972780, "green-woman": 994612, "grey-woman": 950984, "man-moves": 535716, "man-wardrobe": 4223936, "rest-moves": 247860, "shepherd-girl": 1117020, "smock-man": 1000336, "stripe-boy": 1037156, "woman-moves": 94392, "woman-teal": 1101380, "women-wardrobe": 5369488}, came = {}, all = Object.values(SIZE).reduce((a, b) => a + b), tell = () => { heard = Date.now(); window.meadow?.part(Object.values(came).reduce((a, b) => a + b, 0) / all); };
+  const SIZE = {"blue-boy": 972780, "green-woman": 994612, "grey-woman": 950984, "man-moves": 535716, "man-wardrobe": 4223936, "rest-moves": 247860, "shepherd-girl": 1117020, "smock-man": 1000336, "stripe-boy": 1037156, "woman-moves": 94392, "woman-teal": 1101380, "women-wardrobe": 5369488}, came = {}, all = Object.values(window.playLuis || new URLSearchParams(location.search).has('god') ? Object.assign(SIZE, {'luis-moves': 161420, 'luis-sword': 569268, 'luis': 2008944}) : SIZE).reduce((a, b) => a + b), tell = () => { heard = Date.now(); window.meadow?.part(Object.values(came).reduce((a, b) => a + b, 0) / all); };
+  fetchOne = get;
   const files = Object.entries(BODIES), [moves, wardrobe, hers, closet, rests, ...bodies] = await Promise.all(['man-moves', 'man-wardrobe', 'woman-moves', 'women-wardrobe', 'rest-moves', ...files.map(f => f[1])].map(get));
   const clips = new Map(moves.animations.map(c => [c.name, c]));
   for (const c of rests.animations) clips.set(c.name, c);
@@ -2901,8 +2912,9 @@ function fitted(own, scene, clips, info) {
   const body = cloneSkinned(scene), W = own.wear, bones = {}; let skin = null;
   body.traverse(o => { bones[o.name] = o; if (o.isSkinnedMesh) skin = o; });
   for (const [n, v] of Object.entries({ ...W.bones, ...W.grips })) { bones[n].position.fromArray(v); bones[n].quaternion.fromArray(v, 3); }
+  const coat = (W.coat || []).map(c => { const b = new THREE.Bone(); b.name = c.n; b.position.fromArray(c.at); bones[c.n] = b; bones[c.p].add(b); return b; });
   body.updateMatrixWorld(true);
-  skin.bind(new THREE.Skeleton(skin.skeleton.bones), new THREE.Matrix4());
+  skin.bind(new THREE.Skeleton([...skin.skeleton.bones, ...coat]), new THREE.Matrix4());
   // the same movements, with the hips carried at this person's height
   const [, , ankleM, ankleW, legM, legW] = W.hips, fit = new Map(), taller = legW / legM, sp = info.speeds;
   for (const [n, c] of clips) fit.set(n, new THREE.AnimationClip(n, c.duration, c.tracks.map(t => {
@@ -2977,7 +2989,7 @@ function sew(names, level, body) {
   const mixed = shared && names.some(n => n.startsWith('skull_')), list = names.map(n => mixed && find(n, shared, true) || find(n, { parts, wear })).filter(Boolean);
   const n = list.reduce((s, l) => s + l.g.attributes.position.count, 0), m = list.reduce((s, l) => s + l.g.index.count, 0);
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), ji = new Uint8Array(n * 4), jw = new Uint8Array(n * 4), part = new Uint8Array(n), index = n > 65535 ? new Uint32Array(m) : new Uint16Array(m);
-  const shapes = level ? [] : ['blink', 'smile', 'frown', 'surprise', 'anger', 'mouthOpen'], deltas = shapes.map(() => new Float32Array(n * 3));
+  const shapes = level || !list.some(l => l.moves) ? [] : ['blink', 'smile', 'frown', 'surprise', 'anger', 'mouthOpen'], deltas = shapes.map(() => new Float32Array(n * 3));
   let v = 0, i = 0;
   for (const { g, slot, cell, moves, fit } of list) {
     const a = g.attributes, c = a.position.count;
@@ -3066,7 +3078,7 @@ function greyTints(p, look) {
 }
 
 // clips that show a pose directly: [clip, speed]
-const CLIP = { idle: ['idle'], talk: ['talk'], argue: ['talk', 1.6], chop: ['chopWood'], fish: ['fish'], hammer: ['kneelWork', 1.5], gather: ['kneelWork'], bathe: ['kneelWork'], dance: ['dance'], disco: ['dance', 1.15], twirl: ['dance'], couple: ['idle'] };
+const CLIP = { idle: ['idle'], talk: ['talk'], argue: ['talk', 1.6], chop: ['chopWood'], fish: ['fish'], hammer: ['kneelWork', 1.5], gather: ['kneelWork'], bathe: ['kneelWork'], dance: ['dance'], disco: ['dance', 1.15], twirl: ['dance'], couple: ['idle'], river: ['swimFwd', 1.25], tread: ['swimIdle'] };
 // everything else keeps the game's own pose: how much the knees and elbows bend in it
 const KNEE = { floor: 0.5, sing: 0.5, stargaze: 0.5, pew: 1.45, held: 0.5, piggy: 1.2, kneel: 1.55, swim: 0.2, pool: 0.2, fight: 0.35, hunt: 0.2 };
 const ELBOW = { hunt: 0.35, fish: 0.6, fight: 0.7, piggy: 0.5, piggyhold: 0.9, piggywalk: 0.9, hold: 0.7, holdwalk: 0.7, kneel: 0.9, preach: 0.5, hymn: 0.6, floor: 0.2, pew: 0.6, sing: 0.5, held: 0.4, swim: 0.15, pool: 0.15 };
@@ -3180,8 +3192,8 @@ class Painted extends Figure {
     }
   }
   // two-bone reach: the hand goes to a point in the world and keeps the way it was turned
-  reach(side, to, w = 1) {
-    const [u, f, h] = ['UpperArm', 'LowerArm', 'Hand'].map(n => this.bones[side + n]); this.person.updateWorldMatrix(true, true);
+  reach(side, to, w = 1, names = ['UpperArm', 'LowerArm', 'Hand']) {
+    const [u, f, h] = names.map(n => this.bones[side + n]); this.person.updateWorldMatrix(true, true);
     const A = u.getWorldPosition(new THREE.Vector3()), B = f.getWorldPosition(new THREE.Vector3()), C = h.getWorldPosition(new THREE.Vector3()), kept = h.getWorldQuaternion(new THREE.Quaternion()), T = C.clone().lerp(to, w);
     const a = A.distanceTo(B), b = B.distanceTo(C), d = Math.max(Math.abs(a - b) * 1.05, Math.min((a + b) * 0.998, A.distanceTo(T))), angle = (p, q) => Math.acos(Math.max(-1, Math.min(1, (a * a + p * p - q * q) / (2 * a * p))));
     const AB = B.clone().sub(A), AC = C.clone().sub(A), axis = AC.clone().cross(AB).normalize(); if (axis.lengthSq() < 0.5) return;
@@ -3326,9 +3338,540 @@ function settle(p) {
   else if (body === 'male') { if (p.clothes) { p.outfit = p.outfit === 'fur vest' ? 'fur vest' : 'warm'; p.variant = 0; } else { p.outfit = m_src_data_js.outfitOf(p); p.variant ??= id % (DRESS[p.outfit] || DRESS.tunic).length; } }
   p.seed = id; p.body = body; p.painted = false; p.chosen = 1;
 }
-return { heard: () => heard, load, make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, settle, CAST, MEN: ['male', 'smock'] };
+return { heard: () => heard, load: base => loaded = load(base), loaded: () => loaded, fetchOne: f => fetchOne(f), adopt,  make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, settle, CAST, MEN: ['male', 'smock'] };
 })();
 
+// ---- src/render/stage.js
+// What Luis performs with: a small guitar, notes in the air, and a storybook whose pictures rise off the page.
+const m_src_render_stage_js = (() => {
+const SW = 1440, SH = 1280, DRAWN = { dragon: [0, 0], ship: [1, 0], castle: [2, 0], knight: [0, 1], whale: [1, 1], phoenix: [2, 1] };
+let sheet = null, coming = null;
+const load = () => coming ||= new THREE.TextureLoader().loadAsync('ui/story.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; sheet = t; }).catch(() => { coming = null; });
+const crop = (g, x, y, w, h) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (x + u.getX(i) * w) / SW, 1 - (y + (1 - u.getY(i)) * h) / SH); return g; };
+const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const mat = (o, r = 0.7) => new THREE.MeshStandardMaterial({ roughness: r, ...o }), solid = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+
+// the outline of a small guitar, from the end of the body to the neck
+function outline(k = 1) {
+  const s = new THREE.Shape(), P = [[0, -0.235], [0.075, -0.232], [0.128, -0.185], [0.132, -0.125], [0.108, -0.065], [0.082, -0.025], [0.088, 0.02], [0.100, 0.062], [0.084, 0.112], [0.040, 0.134], [0, 0.136]].map(([x, y]) => new THREE.Vector2(x * k, y * k));
+  s.setFromPoints(new THREE.SplineCurve([...P, ...P.slice(1, -1).reverse().map(p => new THREE.Vector2(-p.x, p.y)), P[0]]).getPoints(60)); return s;
+}
+function guitar() {
+  const g = new THREE.Group(), D = 0.058;
+  const top = paint(512, 768, (c, w, h) => {
+    const X = x => w / 2 + x / 0.29 * w, Y = y => (0.15 - y) / 0.40 * h; const f = c.createLinearGradient(0, 0, w, 0); f.addColorStop(0, '#a8612a'); f.addColorStop(0.5, '#cf8d3e'); f.addColorStop(1, '#a8612a'); c.fillStyle = f; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 120; i++) { c.strokeStyle = `rgba(120,66,20,${0.05 + Math.random() * 0.10})`; c.lineWidth = 0.6 + Math.random() * 1.6; const x = Math.random() * w; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + 6, h * 0.3, x - 6, h * 0.6, x + 4, h); c.stroke(); }
+    // flowers in thread, as on the cloth of the village
+    const leaf = (x, y, a, l) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.ellipse(l / 2, 0, l / 2, l / 5, 0, 0, 7); c.fill(); c.restore(); }, heart = (x, y, s) => { c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.5, y - s * 0.2, x - s * 0.7, y - s * 1.1, x, y - s * 0.35); c.bezierCurveTo(x + s * 0.7, y - s * 1.1, x + s * 1.5, y - s * 0.2, x, y + s); c.fill(); };
+    for (const m of [1, -1]) for (const [x, y, s] of [[0.080, -0.160, 34], [0.074, -0.085, 20], [0.060, 0.070, 24]]) { const px = X(x * m), py = Y(y); c.strokeStyle = '#3f7a35'; c.lineWidth = 4; c.beginPath(); c.moveTo(px, py + s); c.quadraticCurveTo(px + 8 * m, py + s * 2, px, py + s * 3); c.stroke(); c.fillStyle = '#4f8f3f'; leaf(px, py + s * 2.2, m > 0 ? -0.5 : Math.PI + 0.5, s * 1.5); leaf(px, py + s * 2.2, m > 0 ? Math.PI + 0.5 : -0.5, s * 1.3); c.fillStyle = '#c23a28'; heart(px, py, s); c.fillStyle = '#f2b233'; c.beginPath(); c.arc(px, py, s * 0.18, 0, 7); c.fill(); }
+    for (const [r, col, lw] of [[0.047, '#5a2c12', 10], [0.054, '#f2b233', 5], [0.060, '#8c2f1c', 5]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.arc(X(0), Y(-0.02), r / 0.29 * w, 0, 7); c.stroke(); } c.fillStyle = '#1c0f08'; c.beginPath(); c.arc(X(0), Y(-0.02), 0.043 / 0.29 * w, 0, 7); c.fill();
+  });
+  const box = new THREE.ExtrudeGeometry(outline(), { depth: D, bevelEnabled: false, curveSegments: 1 }); g.add(solid(new THREE.Mesh(box, mat({ color: '#7a3a18' }, 0.45))));
+  const face = new THREE.ShapeGeometry(outline(0.985)), u = face.attributes.uv, p = face.attributes.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 0.29 + 0.5, (p.getY(i) + 0.25) / 0.40); const F = new THREE.Mesh(face, mat({ map: top }, 0.5)); F.position.z = D + 0.0008; F.receiveShadow = true; g.add(F);
+  const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline().getPoints(1).map(q => new THREE.Vector3(q.x, q.y, D)), true), 90, 0.0032, 5, true), mat({ color: '#f1e3c4' })); g.add(rim);
+  const add = (w, h, d, x, y, z, color, r) => { const m = solid(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat({ color }, r))); m.position.set(x, y, z); g.add(m); return m; };
+  add(0.040, 0.30, 0.020, 0, 0.255, D - 0.006, '#6b3417', 0.5); add(0.038, 0.33, 0.006, 0, 0.225, D + 0.007, '#24140c', 0.5); add(0.062, 0.095, 0.016, 0, 0.445, D - 0.010, '#7a3a18', 0.5).rotation.x = -0.16; add(0.075, 0.014, 0.010, 0, -0.130, D + 0.006, '#24140c', 0.5);
+  for (let i = 0; i < 9; i++) add(0.037, 0.0016, 0.002, 0, 0.385 - 0.31 * (1 - Math.pow(0.5, (i + 1) / 9)) * 1.25, D + 0.0108, '#d9c27a', 0.3);
+  for (const [x, y] of [[0.038, 0.42], [0.038, 0.46], [-0.038, 0.42], [-0.038, 0.46]]) add(0.018, 0.012, 0.010, x, y, D - 0.012, '#e9dcc0', 0.4);
+  g.strings = [-0.0125, -0.0042, 0.0042, 0.0125].map(x => add(0.0011, 0.535, 0.0011, x, 0.135, D + 0.0135, '#f3ead2', 0.25)); return g;
+}
+function book() {
+  const g = new THREE.Group(), w = 0.215, h = 0.29, page = (left, n = 14) => { const q = crop(new THREE.PlaneGeometry(w * 0.95, h * 0.94, n, 1), left ? 0 : 426, 640, 426, 640); return q; };
+  const curve = (q, left) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (w * 0.95) + 0.5, k = left ? 1 - x : x; p.setX(i, (left ? -1 : 1) * k * w * 0.95); p.setZ(i, 0.020 + 0.020 * Math.sin(Math.min(1, k * 1.5) * Math.PI) * (1 - k * 0.45) - 0.010 * k); } q.computeVertexNormals(); return q; };
+  g.halves = [true, false].map(left => { const H = new THREE.Group(), s = left ? -1 : 1; H.rotation.y = left ? 0.24 : -0.24;
+    const art = crop(new THREE.PlaneGeometry(w * 1.04, h * 1.04), 960, 0, 480, 640).rotateY(Math.PI), cover = solid(new THREE.Mesh(new THREE.BoxGeometry(w * 1.04, h * 1.04, 0.009), mat({ color: '#4a1712' }, 0.6))); cover.position.set(s * w * 0.52, 0, -0.002); H.add(cover);
+    const A = new THREE.Mesh(art, mat({ map: sheet }, 0.5)); A.position.set(s * w * 0.52, 0, -0.0072); H.add(A);
+    const block = solid(new THREE.Mesh(new THREE.BoxGeometry(w * 0.95, h * 0.94, 0.022), mat({ color: '#e6d3a8' }, 0.9))); block.position.set(s * w * 0.475, 0, 0.0105); H.add(block);
+    const P = new THREE.Mesh(curve(page(left), left), mat({ map: sheet, side: THREE.DoubleSide }, 0.85)); P.receiveShadow = true; H.add(P); g.add(H); return H; });
+  const back = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, h * 1.04, 8), mat({ color: '#4a1712' }, 0.6))); back.position.z = -0.001; g.add(back); const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 0.12), mat({ color: '#c23a28', side: THREE.DoubleSide })); mark.position.set(0.012, -h * 0.56, 0.025); g.add(mark);
+  // one page that turns over
+  const leaf = g.leaf = new THREE.Mesh(page(false, 14), mat({ map: sheet, side: THREE.DoubleSide }, 0.85)), base = leaf.geometry.attributes.position.array.slice(); leaf.visible = false; g.add(leaf);
+  g.turnPage = k => { leaf.visible = k > 0 && k < 1; if (!leaf.visible) return; const p = leaf.geometry.attributes.position, a0 = -0.2 + k * (Math.PI + 0.4); for (let i = 0; i < p.count; i++) { const r = base[i * 3] + w * 0.475, a = a0 - Math.sin(k * Math.PI) * 1.1 * (r / w) ** 1.5; p.setX(i, Math.cos(a) * r); p.setZ(i, 0.034 + Math.max(0, Math.sin(a)) * r); } p.needsUpdate = true; leaf.geometry.computeVertexNormals(); };
+  return g;
+}
+
+// notes of thread, floating up
+const GLYPH = ['♪', '♫', '♩', '♬'], INK = ['#f2b233', '#cf3f2b', '#f7f1e1', '#7cbf55', '#7db7e0'];
+let glyphs = null;
+const noteMaps = () => glyphs ||= INK.flatMap((ink, i) => [0, 1].map(j => paint(128, 128, (c, n) => { c.font = `700 ${n * 0.82}px "Alegreya Sans", "Noto Music", "Segoe UI Symbol", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const s = GLYPH[(i + j * 2 + (i > 2 ? 1 : 0)) % 4]; c.lineWidth = 15; c.strokeStyle = '#18224a'; c.strokeText(s, n / 2, n * 0.54); c.fillStyle = ink; c.fillText(s, n / 2, n * 0.54); c.globalCompositeOperation = 'source-atop'; c.strokeStyle = '#ffffff44'; c.lineWidth = 2; for (let k = -n; k < n; k += 8) { c.beginPath(); c.moveTo(k, n); c.lineTo(k + n * 0.5, 0); c.stroke(); } })));
+class Notes {
+  constructor(parent) { this.group = new THREE.Group(); parent.add(this.group); this.next = 0; this.live = Array.from({ length: 12 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); s.visible = false; this.group.add(s); return { s, t: 9 }; }); }
+  update(dt, on, from) {
+    this.next -= dt; if (on && this.next <= 0) { const o = this.live.find(o => o.t > 3.4); if (o) { const M = noteMaps(); o.t = 0; o.s.material.map = M[Math.floor(Math.random() * M.length)]; o.s.material.needsUpdate = true; o.from = from.clone(); o.a = Math.random() * 6.283; o.r = 0.7 + Math.random() * 1.1; o.up = 1.9 + Math.random() * 1.5; o.k = 0.42 + Math.random() * 0.30; o.w = 1.5 + Math.random() * 1.5; } this.next = 0.30 + Math.random() * 0.22; }
+    for (const o of this.live) { o.t += dt; const k = o.t / 3.4; o.s.visible = k < 1; if (k >= 1) continue; const e = 1 - (1 - k) ** 1.7, a = o.a + k * 1.6; o.s.position.set(o.from.x + Math.cos(a) * o.r * e + Math.sin(o.t * o.w * 2) * 0.12, o.from.y + o.up * e, o.from.z + Math.sin(a) * o.r * e); o.s.scale.setScalar(o.k * Math.min(1, k * 7) * (1 + 0.10 * Math.sin(o.t * 7))); o.s.material.rotation = Math.sin(o.t * o.w * 1.7 + o.a) * 0.35; o.s.material.opacity = Math.min(1, (1 - k) * 2.6); }
+  }
+}
+// the story itself: drawings of golden thread that grow out of the open book and move about him
+class Pictures {
+  constructor(parent) {
+    this.group = new THREE.Group(); parent.add(this.group); this.live = []; this.maps = {}; for (const n in DRAWN) { const t = sheet.clone(), [i, j] = DRAWN[n]; t.repeat.set(320 / SW, 320 / SH); t.offset.set(i * 320 / SW, 1 - (j + 1) * 320 / SH); t.needsUpdate = true; this.maps[n] = t; }
+    const N = this.n = 54, g = this.dots = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); this.bits = Array.from({ length: N }, () => ({ t: Math.random() * 2 }));
+    const m = paint(64, 64, (c, n) => { const r = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, '#fffbe6'); r.addColorStop(0.25, '#ffd76acc'); r.addColorStop(1, '#f2b23300'); c.fillStyle = r; c.fillRect(0, 0, n, n); });
+    this.glow = new THREE.Points(g, new THREE.PointsMaterial({ map: m, size: 0.17, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.glow.frustumCulled = false; this.group.add(this.glow);
+  }
+  show(name, from) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.maps[name], transparent: true, depthWrite: false })); s.renderOrder = 3; this.group.add(s); this.live.push({ s, name, t: 0, from: from.clone(), way: this.way = -(this.way || 1) }); }
+  update(dt, on, from) {
+    for (const o of this.live) {
+      o.t += dt; const k = o.t / 4.6, e = 1 - (1 - Math.min(1, o.t / 1.5)) ** 3, t = o.t, w = o.way, P = o.s.position; let x, y, z = -0.9, size = 2.7, tilt = 0;
+      if (o.name === 'dragon' || o.name === 'phoenix') { const a = -2.0 + t * 0.95; x = Math.cos(a) * 2.7; z = Math.sin(a) * 1.5 - 0.3; y = 4.0 + Math.sin(t * 2.3) * 0.35; size = 3.0; tilt = Math.sin(t * 2.3 + 1) * 0.14; }
+      else if (o.name === 'ship') { x = -2.9 + t * 1.15; y = 3.6 + Math.sin(t * 2.0) * 0.16; tilt = Math.sin(t * 2.0 + 0.9) * 0.10; }
+      else if (o.name === 'knight') { x = -3.0 + t * 1.35; y = 3.3 + Math.abs(Math.sin(t * 5.2)) * 0.28; tilt = Math.sin(t * 5.2) * 0.07; }
+      else if (o.name === 'whale') { const q = Math.min(1, t / 3.4); x = -1.7 + q * 3.2; y = 2.9 + Math.sin(q * Math.PI) * 1.5; tilt = 0.45 - q * 1.0; }
+      else { x = 1.9; y = 3.7 + t * 0.05; size = 2.9; }
+      P.set(o.from.x + (x - o.from.x) * e, o.from.y + (y - o.from.y) * e, o.from.z + (z - o.from.z) * e); o.s.scale.setScalar(size * (0.08 + 0.92 * e)); o.s.material.rotation = tilt; o.s.material.opacity = Math.max(0, Math.min(1, o.t * 2.2, (1 - k) * 4)) * (on || o.gone === undefined ? 1 : 1); if (!on) o.t += dt * 2; if (k >= 1) { o.s.removeFromParent(); o.s.material.dispose(); o.done = true; }
+    }
+    this.live = this.live.filter(o => !o.done);
+    const p = this.dots.attributes.position, lead = this.live[this.live.length - 1]; this.glow.visible = on || this.live.length > 0;
+    if (this.glow.visible) { this.bits.forEach((b, i) => { b.t += dt; if (b.t > 2 && on) { b.t = Math.random() * 0.3; b.a = Math.random() * 6.283; b.r = 0.05 + Math.random() * 0.35; b.v = 0.7 + Math.random() * 1.1; b.x = from.x; b.y = from.y; b.z = from.z; b.trail = lead && i % 2 ? lead : null; if (b.trail) { b.x = lead.s.position.x + (Math.random() - 0.5) * 1.8; b.y = lead.s.position.y + (Math.random() - 0.5) * 1.4; b.z = lead.s.position.z; b.v = -0.35; } } if (b.x === undefined || b.t > 2) { p.setXYZ(i, 0, -50, 0); return; } p.setXYZ(i, b.x + Math.cos(b.a + b.t * 2) * b.r * (1 + b.t), b.y + b.v * b.t, b.z + Math.sin(b.a + b.t * 2) * b.r * (1 + b.t)); }); p.needsUpdate = true; }
+  }
+}
+return { load, guitar, book, Notes, Pictures, get ready() { return !!sheet; } };
+})();
+// ---- src/render/hero.js
+// Luis himself: his own body on the villagers' skeleton, a coat that hangs and swings, and a sword that is a thing of its own.
+const m_src_render_hero_js = (() => {
+const { Figure } = m_src_render_people_js, painted = m_src_render_painted_js, { Painted, models } = painted;
+const { group, addBox } = m_src_render_kit_js, { height, deckY, riverX, RIVER_HALF } = m_src_sim_world_js, stage = m_src_render_stage_js;
+const GRIP = 0.105, SIZE = 1.5 * 1.08, REST = new Set(['sit', 'floor', 'stars', 'stargaze', 'sing', 'care', 'eat', 'drink', 'pew']);
+let coming = null, blade = null, travel = {};
+const load = () => coming ||= Promise.all([painted.fetchOne('luis'), painted.fetchOne('luis-sword'), painted.fetchOne('luis-moves'), painted.loaded(), stage.load()]).then(async ([body, sword, moves]) => {
+  sword.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.6; o.material.map.anisotropy = 4; } });
+  blade = sword.scene; await painted.adopt('luis', body, moves); travel = moves.scene.children[0].userData.travel;
+  // walking on guard: the legs of the walk, the arms of the guard
+  const M = models.luis.clips, arm = t => /Shoulder|Arm|Forearm|Hand|Thumb|Index|Middle|Ring|Little/.test(t.name), walk = M.get('walk'), guard = M.get('guard'), k = walk.duration / guard.duration;
+  M.set('guardWalk', new THREE.AnimationClip('guardWalk', walk.duration, [...walk.tracks.filter(t => !arm(t)), ...guard.tracks.filter(arm).map(t => { const c = t.clone(); c.times = c.times.map(v => v * k); return c; })]));
+}).catch(err => { coming = null; throw err; });
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Quaternion(), R = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+
+const WATER = -0.6, mix = (a, b, k) => a + (b - a) * k, ss = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+// out of his depth: in the river, and not on the bridge
+const wet = p => p.z > -45 && Math.abs(p.x - riverX(p.z)) < RIVER_HALF - 0.2 && deckY(p.x, p.z) === null;
+// how he tells a story: he reads, puts the book aside and acts it out on his feet, and comes back to the page.
+// r: where the right hand is (h = beside the mouth), go: where it sweeps from there, y: where its fingers point, z: where its palm looks, g: how closed it is,
+// b: where the book is, far: 1 = held out to the side, at: where he stands [left, forward], yaw: which way he turns, wide / step: his stance, hip: how deep he stands,
+// lean, head [down, aside], turn of the chest, stomp: a knee goes up and the foot comes down, show: what rises off the page
+const READ = { r: [-0.10, 1.22, 0.30], y: [0.30, -0.25, 0.9], z: [0.1, -0.85, -0.45], g: 0.35, b: [0.07, 1.12, 0.37], far: 0, hip: 0, lean: 0.10, head: [0.46, 0.05], turn: 0, read: 1 };
+const TALE = [
+  { ...READ, d: 2.8, at: [0, 0], yaw: 0, page: 1 },
+  // a ship on the waves: the arm carries it from one side to the other
+  { d: 2.6, r: [0.16, 1.22, 0.52], go: [-0.74, 0.14, -0.26], y: [-0.35, 0.10, 0.9], z: [0, -0.95, 0.2], g: 0.08, b: [0.50, 1.02, 0.12], far: 1, at: [-0.26, 0.10], yaw: -0.28, wide: 0.05, hip: 0.03, lean: 0.04, head: [-0.06, -0.25], turn: -0.22, show: 'ship', nod: 1 },
+  // look, up there
+  { d: 1.7, r: [-0.20, 1.74, 0.46], go: [0.10, 0.12, 0.04], y: [0.2, 0.85, 0.5], z: [0.2, -0.4, 0.9], g: 0.05, b: [0.52, 0.98, 0.04], far: 1, at: [-0.30, 0.22], yaw: 0.10, hip: 0, lean: -0.10, head: [-0.34, 0.35], turn: 0.25, step: 0.10 },
+  // the dragon: two big steps towards them, claws open
+  { d: 2.6, r: [-0.42, 1.78, 0.30], go: [0.10, -0.26, 0.24], y: [0.1, 0.25, 0.95], z: [0, -0.95, 0.25], g: 0.60, b: [0.56, 1.34, 0.10], far: 1, at: [0.02, 0.44], yaw: 0, wide: 0.13, hip: 0.13, lean: 0.34, head: [-0.12, -0.1], turn: -0.12, step: 0.16, show: 'dragon', shake: 1 },
+  { ...READ, d: 2.2, at: [0.02, 0.10], yaw: 0.06, page: 1 },
+  // a secret, told to the ones on that side
+  { d: 2.6, h: [-0.150, -0.165, 0.095], y: [0.12, 0.92, 0.30], z: [0.92, 0, -0.35], g: 0.12, b: [0.46, 0.94, 0.02], far: 1, at: [0.36, 0.20], yaw: 0.42, wide: 0.02, hip: 0.10, lean: 0.46, head: [0.0, 0.25], turn: 0.20, step: 0.14, show: 'castle' },
+  // the knight: fist to the sky, a stamp of the foot
+  { d: 1.7, r: [-0.44, 1.46, 0.10], go: [0.04, 0.40, 0.02], y: [0.1, 0.5, 0.8], z: [0.9, 0, -0.1], g: 1, b: [0.52, 1.00, 0.04], far: 1, at: [0.28, 0.12], yaw: 0.10, wide: 0.10, hip: 0.03, lean: -0.08, head: [-0.12, 0.0], turn: -0.30, stomp: 1, show: 'knight' },
+  // he strikes: a lunge, the arm thrown forward
+  { d: 1.6, r: [-0.44, 1.52, -0.02], go: [0.26, -0.14, 0.68], y: [0.1, 0.05, 1], z: [0.95, -0.2, 0], g: 1, b: [0.58, 1.10, -0.12], far: 1, at: [0.06, 0.34], yaw: -0.12, wide: 0.08, hip: 0.17, lean: 0.24, head: [-0.12, 0.0], turn: 0.32, step: 0.42 },
+  { ...READ, d: 2.3, at: [0, 0.04], yaw: -0.05, page: 1 },
+  // the whale leaps: from deep down in one great curve over his head
+  { d: 2.8, r: [-0.10, 0.72, 0.52], go: [-0.42, 1.14, -0.30], arc: 0.26, y: [-0.4, 0.55, 0.6], z: [0.2, 0.75, 0.5], g: 0.06, b: [0.50, 1.04, 0.10], far: 1, at: [-0.36, 0.10], yaw: -0.30, wide: 0.10, hip: 0.12, up: 0.13, lean: 0.10, head: [-0.10, -0.35], turn: -0.20, show: 'whale' },
+  // the phoenix: both arms to the sky
+  { d: 2.9, r: [-0.46, 1.62, 0.26], go: [-0.06, 0.34, -0.16], y: [-0.35, 0.9, 0.1], z: [0.1, 0.2, 0.95], g: 0, b: [0.44, 1.62, 0.20], far: 1, at: [0, 0.26], yaw: 0, wide: 0.12, hip: -0.01, lean: -0.16, head: [-0.40, 0.05], turn: 0.06, show: 'phoenix', joy: 1 }
+];
+const TALE_LEN = TALE.reduce((a, b) => a + b.d, 0);
+
+class Hero extends Painted {
+  constructor(p) { super(Object.assign(p, { body: 'luis', painted: true }), 'god'); }
+  build(p) {
+    super.build(p);
+    this.person.scale.setScalar(SIZE); this.bones.Head.scale.setScalar(1);
+    this.person.updateWorldMatrix(true, true); this.hip = this.bones.Hips.getWorldPosition(A).y - this.body.getWorldPosition(B).y;
+    this.cloth.color.setScalar(1.2); this.cloth.emissiveMap = this.cloth.map; this.cloth.emissive.setScalar(0);
+    this.sword = blade.clone(true); this.place('back'); Hero.onSound?.('ready', 0, this.root.position);
+    // the two leather loops on his back that hold it
+    const k = this.loops = group(this.bones.UpperChest); this.slung(k);
+    for (const y of [0.36, 0.62]) { addBox(k, '#3b2415', 0, y, 0, 0.142, 0.034, 0.05); addBox(k, '#b98a3a', 0, y, -0.026, 0.03, 0.026, 0.008); }
+    // the coat: ten strips of three pieces
+    this.strips = []; const coat = this.model.wear.coat;
+    for (let i = 0; i < coat.length; i += 3) {
+      const at = [new THREE.Vector3().fromArray(coat[i].at)]; for (let j = 0; j < 3; j++) at.push(at[j].clone().add(A.fromArray(coat[i + j].end)));
+      this.strips.push({ bones: [0, 1, 2].map(j => this.bones[coat[i + j].n]), rest: at, dir: [0, 1, 2].map(j => new THREE.Vector3().fromArray(coat[i + j].end).normalize()), len: [0, 1, 2].map(j => at[j].distanceTo(at[j + 1])), now: at.map(v => v.clone()), was: at.map(v => v.clone()), left: i < coat.length / 2 });
+    }
+    this.still = true;
+    const joints = Object.entries(this.bones).filter(([n, o]) => o.isBone && !n.startsWith('Coat')).map(([, o]) => ({ o, q: o.quaternion.clone() })), M = this.mixer, up = M.update.bind(M); this.clean = () => { for (const j of joints) j.o.quaternion.copy(j.q); };
+    M.update = dt => { this.clean(); const r = up(dt); for (const j of joints) j.q.copy(j.o.quaternion); return r; };
+  }
+  // tip down to his left, the grip over the right shoulder
+  slung(o) { o.position.set(-0.125, 0.415, -0.163); o.quaternion.setFromAxisAngle(A.set(0, 0, 1), Math.PI + 0.33).premultiply(Q.setFromAxisAngle(A.set(1, 0, 0), 0.085)); }
+  place(where) {
+    if (this.at === where) return; this.at = where; const s = this.sword; s.visible = where !== 'none';
+    if (where === 'back') { this.bones.UpperChest.add(s); this.slung(s); s.scale.setScalar(1); }
+    else if (where === 'hand') { this.bones.RightGrip.add(s); s.position.set(0, -GRIP, 0); s.quaternion.setFromAxisAngle(UP, Math.PI / 2); s.scale.setScalar(1); }
+    else if (where === 'ground') { this.root.add(s); s.scale.setScalar(SIZE); s.quaternion.setFromAxisAngle(A.set(0, 0, 1), Math.PI - 0.06); s.position.set(-0.95, 0, 0.1); }
+  }
+  faces() {} // the sunglasses keep his secrets
+  // a body posed by numbers: spine, chest, head, right arm + elbow, left arm + elbow, right leg + knee + foot, left leg + knee + foot, fists
+  mould(c, aside = 0, twist = 0) {
+    const bend = (n, a) => this.bones[n].quaternion.multiply(Q.setFromAxisAngle(A.set(1, 0, 0), a)); this.basis ||= new THREE.Quaternion(); this.body.getWorldQuaternion(this.basis);
+    this.turn('Spine', c[0], twist, 0); bend('Chest', c[1]); bend('UpperChest', c[1]);
+    this.turn('RightUpperArm', c[3], c[4], c[5]); bend('RightLowerArm', c[6]); this.turn('LeftUpperArm', c[7], c[8], c[9]); bend('LeftLowerArm', c[10]);
+    this.turn('RightUpperLeg', c[11], c[12], c[13]); bend('RightLowerLeg', -c[14]); bend('RightFoot', c[15]); this.turn('LeftUpperLeg', c[16], c[17], c[18]); bend('LeftLowerLeg', -c[19]); bend('LeftFoot', c[20]);
+    this.turn('Head', c[2], aside, 0); this.person.updateWorldMatrix(true, true);
+  }
+  // a hand at a place, fingers one way, palm another; all measured from the body
+  hand(side, at, fingers, palm, grip, w = 1) {
+    const S = this.person.scale.y, y = new THREE.Vector3(...fingers).normalize(), z = new THREE.Vector3(...palm), x = new THREE.Vector3(); z.addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z);
+    this.reach(side, this.body.localToWorld(new THREE.Vector3(...at).multiplyScalar(S)), w); const h = this.bones[side + 'Hand'], want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)).premultiply(this.body.getWorldQuaternion(new THREE.Quaternion()));
+    h.quaternion.slerp(h.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want), w); h.updateWorldMatrix(false, true); this.fist(side, grip);
+  }
+  // with the sword drawn he stands ready; a combo plays once from its beginning
+  play(name, fade = 0.3, speed = 1) {
+    if (this.strike) { const c = this.strike, a = this.actions[c]; if (this.current !== a || !a) { super.play(c, 0.14, 1); this.current.setLoop(THREE.LoopOnce, 1); this.current.clampWhenFinished = true; } return; }
+    if (this.armed && !this.busy) name = { idle: 'guard', walk: 'guardWalk' }[name] || name; super.play(name, fade, speed);
+  }
+  // his hand goes over the shoulder, takes hold, and the sword comes with it
+  draw(dt) {
+    const goal = this.armed && !this.busy ? 1 : 0; this.drawn = Math.max(0, Math.min(1, (this.drawn || 0) + (goal ? dt : -dt) / 0.62)); if (this.strike) this.drawn = 1;
+    const k = this.drawn; if (k <= 0 || k >= 1) return; const w = ss(k < 0.5 ? k * 2 : (1 - k) * 2);
+    this.person.updateWorldMatrix(true, true); const to = this.bones.UpperChest.localToWorld(new THREE.Vector3(-0.150, 0.44, -0.13)); this.reach('Right', to, w); this.fist('Right', 1);
+  }
+  // a ribbon of golden light behind the blade
+  trail(dt, on) {
+    if (!this.ribbon) { const n = 48, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix); this.ribbon = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.ribbon.frustumCulled = false; this.ribbon.renderOrder = 6; this.past = []; }
+    const m = this.ribbon; if (on) { this.sword.updateWorldMatrix(true, false); const a = this.sword.localToWorld(new THREE.Vector3(0, 0.42, 0)), b = this.sword.localToWorld(new THREE.Vector3(0, 1.16, 0)), l = this.past[0], v = l && dt > 0 ? l.b.distanceTo(b) / dt : 0; this.fast = v; this.past.unshift({ a, b, t: 0, v: Math.min(1, Math.max(0, (v - 7) / 16)) });
+      if (v > 15 && !this.whoosh) { this.whoosh = 0.34; Hero.onSound?.('swish', 0, this.root.position); } }
+    this.whoosh = Math.max(0, (this.whoosh || 0) - dt); for (const p of this.past) p.t += dt; this.past = this.past.filter(p => p.t < 0.22).slice(0, 16); const show = this.past.length > 1 && this.past.some(p => p.v > 0); if (show && !m.parent) this.root.parent?.add(m); m.visible = show; if (!show) return;
+    // rounded between the moments that were seen
+    const P0 = m.geometry.attributes.position, K = m.geometry.attributes.color, S = this.past, n = S.length, at = (q, a, b, c, d, t) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+    for (let i = 0; i < 48; i++) { const u = i / 47 * (n - 1), k0 = Math.min(n - 2, Math.floor(u)), t = u - k0, [w, x, y, z] = [S[Math.max(0, k0 - 1)], S[k0], S[k0 + 1], S[Math.min(n - 1, k0 + 2)]], v = mix(x.v, y.v, t), age = mix(x.t, y.t, t) / 0.22, k = v * Math.max(0, 1 - age) ** 1.6 * (1 - i / 47) * Math.min(1, i / 3 + 0.4);
+      P0.setXYZ(i * 2, at('x', w.a, x.a, y.a, z.a, t), at('y', w.a, x.a, y.a, z.a, t), at('z', w.a, x.a, y.a, z.a, t)); P0.setXYZ(i * 2 + 1, at('x', w.b, x.b, y.b, z.b, t), at('y', w.b, x.b, y.b, z.b, t), at('z', w.b, x.b, y.b, z.b, t)); K.setXYZ(i * 2, 0.05 * k, 0.02 * k, 0); K.setXYZ(i * 2 + 1, 0.85 * k, 0.55 * k, 0.24 * k); } P0.needsUpdate = K.needsUpdate = true;
+  }
+  prop(name, make) { const p = this.props ||= {}; if (!p[name]) { p[name] = make(); this.body.add(p[name]); p[name].scale.setScalar(this.person.scale.y); } return p[name]; }
+  // sitting with the guitar in his lap
+  sing(time, dt, w) {
+    const S = this.person.scale.y, g = this.prop('guitar', stage.guitar), beat = time * 2.15, sway = Math.sin(beat * Math.PI / 2) * 0.05; g.visible = w > 0.3;
+    this.person.updateWorldMatrix(true, true); for (const [n, x, z] of [['Spine', 0.05, sway], ['Chest', 0.02, sway * 0.6], ['Neck', -0.04, -sway * 0.8], ['Head', -0.05 + Math.sin(beat * Math.PI) * 0.05, -sway]]) this.bones[n].quaternion.multiply(Q.setFromEuler(new THREE.Euler(x * w, 0, z * w)));
+    const chest = this.body.worldToLocal(this.bones.Chest.getWorldPosition(new THREE.Vector3())).divideScalar(S), at = new THREE.Vector3(-0.075, chest.y + 0.055, chest.z + 0.165), neck = new THREE.Vector3(0.93, 0.36, 0.03).normalize(), face = new THREE.Vector3(0, 0.22, 0.97); face.addScaledVector(neck, -face.dot(neck)).normalize(); const side = new THREE.Vector3().crossVectors(neck, face);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, neck, face)); g.position.copy(at).multiplyScalar(S);
+    const P0 = (a, b, c) => at.clone().addScaledVector(side, a).addScaledVector(neck, b).addScaledVector(face, c).toArray(), down = Math.abs((beat % 1) - 0.5) * 2, hit = Math.floor(beat * 2);
+    this.hand('Right', P0(-0.055 + 0.075 * (0.5 - down), -0.150, 0.125), [0.78, -0.42 - 0.25 * (0.5 - down), -0.38], [0.15, -0.25, -0.95], 0.34, w);
+    const fret = [0.33, 0.27, 0.30, 0.22][Math.floor(beat / 4) % 4]; this.fretAt = mix(this.fretAt ?? fret, fret, Math.min(1, dt * 9)); this.hand('Left', P0(0.085, this.fretAt, 0.030), [-0.10, 0.90, 0.42], [-0.20, 0.35, -0.92], 0.62, w);
+    if (w > 0.5) Hero.onSound?.('strum', 0, this.root.position);
+    if (hit !== this.lastHit && w > 0.8) { this.lastHit = hit; Hero.onSound?.('pluck', hit, this.root.position); }
+    this.notes ||= new stage.Notes(this.root); this.noteFrom = this.root.worldToLocal(g.localToWorld(new THREE.Vector3(0, 0.02, 0.1)));
+  }
+  // on a bench: down he goes, an ankle over the other knee, a hand on the wood behind him, all the time in the world
+  lounge(time, dt) {
+    const S = this.person.scale.y, u = this.down = Math.min(1, (this.down || 0) + dt / 1.15), sit = ss(u / 0.62), over = ss((u - 0.45) / 0.5), lean = ss((u - 0.35) / 0.65), slow = Math.sin(time * 1.15), hipY = mix(this.hip, 0.99, sit), back = mix(0.30, 0, ss(u / 0.8)); this.away = true;
+    this.clean(); this.body.position.set(0, hipY - this.hip, mix(0.42, -0.10, sit)); this.body.rotation.set(0, 0, 0); this.body.updateWorldMatrix(true, false);
+    this.mould([mix(0, -0.34, lean) + back * Math.sin(Math.PI * Math.min(1, u * 1.5)) + slow * 0.012, 0.10 * lean, 0.02 + slow * 0.02, mix(0, -0.42, lean), 0, -0.30, 0.6, 0.55 * lean, 0, 0.42, 0.25, mix(-0.05, -1.42, sit), -1.25 * over, mix(-0.08, -0.50, over), mix(0.1, 1.5, sit), 0, mix(-0.05, -1.42, sit), 0, 0.12, mix(0.1, 1.4, sit), 0, 0], 0.16 * Math.sin(time * 0.42) * lean, 0.06 * lean);
+    const legs = ['UpperLeg', 'LowerLeg', 'Foot'], here = (x, y, z) => this.root.localToWorld(new THREE.Vector3(x, y, z));
+    this.reach('Left', here(0.17 * S, 0.085 * S, mix(0.24, 0.50, sit) * S), 1, legs); if (over < 1) this.reach('Right', here(-0.16 * S, 0.085 * S, mix(0.24, 0.42, sit) * S), 1 - over, legs);
+    const knee = this.root.worldToLocal(this.bones.LeftLowerLeg.getWorldPosition(new THREE.Vector3())), tap = Math.max(0, Math.sin(time * 2.3)) * 0.02; if (over > 0) this.reach('Right', here(knee.x + 0.075 * S, knee.y + 0.115 * S + tap, knee.z - 0.05 * S), over, legs);
+    // one hand on the shin that lies across, the other on the seat behind him
+    const local = o => this.body.worldToLocal(o.getWorldPosition(new THREE.Vector3())).divideScalar(S), a = local(this.bones.RightLowerLeg), b = local(this.bones.RightFoot), r = a.lerp(b, 0.30).add(A.set(0, 0.105, -0.02)).toArray(); this.hand('Right', r, [0.45, -0.25, 0.85], [0.05, -0.97, -0.20], 0.35, lean);
+    this.hand('Left', [0.36, (0.90 - this.body.position.y) / S, -0.20], [0.75, -0.12, -0.65], [0.0, -1, 0.1], 0.12, lean);
+  }
+  // by the pool: stretched out, ankles crossed, hands behind his head
+  recline(time, dt) {
+    const S = this.person.scale.y, u = this.down = Math.min(1, (this.down || 0) + dt / 1.4), sit = ss(u / 0.6), lie = ss((u - 0.35) / 0.6), slow = Math.sin(time * 1.0), tap = Math.max(0, Math.sin(time * 2.1)) * 0.06; this.away = true; this.clean();
+    this.body.position.set(0, mix(this.hip, 0.76, sit) - this.hip, mix(0.1, -0.68, sit)); this.body.rotation.set(0, 0, 0); this.body.updateWorldMatrix(true, false);
+    this.mould([-0.62 * lie + slow * 0.01, 0.04 * lie, -0.20 * lie + slow * 0.015, mix(0, -0.9, lie), 0, mix(-0.2, -2.1, lie), mix(0.4, 2.0, lie), mix(0, -0.9, lie), 0, mix(0.2, 2.1, lie), mix(0.4, 2.0, lie), -1.40 * sit, 0, 0.03, 0.10 * sit, -0.35 * lie, -1.46 * sit, 0, 0.02, 0.08 * sit, -0.35 * lie, 0], 0.22 * Math.sin(time * 0.35) * lie, 0);
+    this.bed = 0.54 * lie; const legs = ['UpperLeg', 'LowerLeg', 'Foot'], foot = this.root.worldToLocal(this.bones.LeftFoot.getWorldPosition(new THREE.Vector3())); this.reach('Right', this.root.localToWorld(new THREE.Vector3(foot.x - 0.01 * S, foot.y + 0.125 * S, foot.z - 0.05 * S)), lie, legs); this.bones.RightFoot.quaternion.multiply(Q.setFromAxisAngle(A.set(1, 0, 0), tap));
+    const head = this.body.worldToLocal(this.bones.Head.getWorldPosition(new THREE.Vector3())).divideScalar(S);
+    for (const [side, m] of [['Right', -1], ['Left', 1]]) this.hand(side, [head.x + m * 0.115, head.y + 0.075, head.z - 0.085], [-m * 0.92, 0.30, -0.15], [0, 0.15, 1], 0.25, lie);
+  }
+  tell(time, dt, w) {
+    const S = this.person.scale.y, k = this.tale ||= { t: 0, i: -1 }; k.t += dt; let t = k.t % TALE_LEN, i = 0; while (t > TALE[i].d) t -= TALE[i++].d;
+    const to = TALE[i], from = TALE[(i + TALE.length - 1) % TALE.length], q = Math.min(1, t / 0.72), e = q >= 1 ? 1 : 1 + 2.1 * (q - 1) ** 3 + 1.1 * (q - 1) ** 2, soft = ss(q), along = ss((t - 0.35) / (to.d - 0.55)), first = k.t < TALE[0].d;
+    const V = n => to[n].map((v, j) => mix(from[n][j], v, soft)), N = (n, z = 0) => mix(from[n] ?? z, to[n] ?? z, soft), live = Math.sin(time * 3.1) * 0.012, shake = N('shake') * Math.sin(time * 27) * 0.012, joy = N('joy') * Math.abs(Math.sin(time * 5.5)) * 0.04, nod = N('nod') * Math.sin(time * 3.4) * 0.07;
+    // deep first and then up with the arm, where the tale asks for it
+    const low = o => (o.hip || 0) - (o.up || 0), hip = mix(low(from), mix(to.hip || 0, low(to), along), soft), lean = N('lean') + live, turn = N('turn'), head = V('head'), yaw = N('yaw'), sway = Math.sin(time * 1.7) * 0.014;
+    const place0 = first ? [0, 0] : from.at, at0 = place0.map((v, j) => mix(v, to.at[j], ss(t / 0.78))); this.away = true;
+    this.body.position.set((at0[0] + sway) * S, (-hip + joy) * S, at0[1] * S); this.body.rotation.set(0, yaw, 0); this.body.updateWorldMatrix(true, false);
+    const up = (to.stomp || 0) * Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.72) / 0.62)))) ** 0.8, deep = Math.max(0, hip);
+    this.mould([lean * 0.75, lean * 0.18, head[0] + nod * 0.5, -0.75, 0, -0.55, 1.2, -0.45, 0, 0.35, 1.45, -2.5 * deep - 1.1 * up, 0, -0.10, 7 * deep + 1.3 * up, 0, -2.5 * deep, 0, 0.10, 7 * deep, 0, 0], head[1] + turn * 0.6, turn);
+    // his feet: one follows the other to the new place, the nearer one first
+    const legs = ['UpperLeg', 'LowerLeg', 'Foot'], stand = (o, m, at) => { const x = m * (0.135 + (o.wide || 0)), z = m > 0 ? -0.06 : 0.02 + (o.step || 0), y = o.yaw || 0; return [at[0] + x * Math.cos(y) + z * Math.sin(y), at[1] - x * Math.sin(y) + z * Math.cos(y)]; };
+    const dx = to.at[0] - place0[0], lead = Math.abs(dx) > 0.05 ? Math.sign(dx) : -1;
+    for (const [side, m] of [['Left', 1], ['Right', -1]]) {
+      const a = stand(from, m, place0), b = stand(to, m, to.at), d = Math.hypot(b[0] - a[0], b[1] - a[1]), f = Math.max(0, Math.min(1, m === lead ? t / 0.44 : (t - 0.36) / 0.44)), g = ss(f), rise = Math.min(0.09, d * 0.4) * Math.sin(Math.PI * f) + (m < 0 ? up * 0.30 : 0) + joy * (m > 0 ? 0.6 : 1);
+      const sole = this.root.localToWorld(new THREE.Vector3(mix(a[0], b[0], g) * S, (0.085 + rise) * S, (mix(a[1], b[1], g) + (m < 0 ? up * 0.14 : 0)) * S)), under = Math.max(height(sole.x, sole.z), deckY(sole.x, sole.z) ?? -99) - this.root.position.y; sole.y += Math.max(-0.25, Math.min(0.25, under)); // the ground is not always level
+      this.reach(side, sole, 1, legs);
+    }
+    if (to.stomp && t > 1.32 && !k.stamped) { k.stamped = true; Hero.onSound?.('stamp', 0, this.root.position); } if (!to.stomp) k.stamped = false;
+    const far = N('far'), bow = (a, b) => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), far).normalize(), book = this.prop('book', stage.book), at = V('b'); book.visible = w > 0.3; at[1] += live;
+    const zb = bow([-0.10, 0.60, -0.79], [-0.45, 0.86, -0.22]), yb = bow([0, 0.79, 0.60], [0.25, 0.30, 0.92]); yb.addScaledVector(zb, -yb.dot(zb)).normalize(); const xb = new THREE.Vector3().crossVectors(yb, zb); book.position.set(...at).multiplyScalar(S); book.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xb, yb, zb));
+    const under = new THREE.Vector3(...at).addScaledVector(zb, -0.045).addScaledVector(yb, -0.085 + 0.03 * far).add(new THREE.Vector3(0.055 * (1 - far), -0.02, -0.02)); this.hand('Left', under.toArray(), bow([-0.62, 0.62, 0.40], [0.30, 0.15, 0.94]).toArray(), zb.toArray(), 0.16);
+    const mouth = o => this.body.worldToLocal(this.bones.Head.localToWorld(new THREE.Vector3(o.h[0], o.h[1] + 0.02, o.h[2] - 0.02))).divideScalar(S).toArray(), spot = (o, u) => o.h ? mouth(o) : o.r.map((v, j) => v + (o.go?.[j] || 0) * u + (o.arc && j === 2 ? Math.sin(Math.PI * u) * o.arc : 0)), a = spot(from, 1), b = spot(to, along), p = a.map((v, j) => mix(v, b[j], e));
+    if (to.read) { const line = (t * 0.8) % 1; p[0] += 0.07 - 0.13 * line; p[1] -= 0.03 * Math.floor(t * 0.8); } if (i === 1) p[1] += Math.sin(along * Math.PI * 4) * 0.055; p[0] += shake; p[1] += shake * 0.7 + live;
+    // the arm moves around him, never through him
+    if (p[2] < 0.30 && Math.abs(p[0]) < 0.30 && p[1] > 0.75 && p[1] < 1.6) p[2] = 0.30;
+    this.hand('Right', p, V('y'), V('z'), N('g') + (to.shake ? Math.sin(time * 9) * 0.15 : 0));
+    book.turnPage(to.page ? (t - 0.15) / 0.9 : 0); const heart = this.root.worldToLocal(book.localToWorld(new THREE.Vector3(0, 0.05, 0.06))); this.taleFrom = heart; Hero.onSound?.('journey', 0, this.root.position);
+    this.pictures ||= new stage.Pictures(this.root); if (i !== k.i && w > 0.5) { k.i = i; Hero.onSound?.('tale', i, this.root.position); if (to.show) this.pictures.show(to.show, heart); if (to.page) Hero.onSound?.('page', i, this.root.position); }
+  }
+  // out of the water and into it: the body lies down on the surface little by little
+  swim(dt, pose) {
+    const in_ = pose === 'river' || pose === 'tread', target = in_ ? WATER - this.root.position.y + 0.15 : 0; this.float = mix(this.float ?? target, target, 1 - Math.exp(-dt * (in_ ? 5 : 8))); if (Math.abs(this.float) < 0.004 && !in_) { this.float = 0; } this.body.position.y += this.float;
+    this.rings ||= Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 36), new THREE.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, depthWrite: false, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2; return { m, t: 9 }; });
+    if (in_ && this.root.parent) { this.nextRing = (this.nextRing || 0) - dt; if (this.nextRing <= 0) { const o = this.rings.find(o => o.t > 1.8); this.nextRing = pose === 'river' ? 0.36 : 0.8; if (o) { o.t = 0; const a = this.root.rotation.y, f = pose === 'river' ? 0.9 : 0; this.root.parent.add(o.m); o.m.position.set(this.root.position.x + Math.sin(a) * f, WATER + 0.03, this.root.position.z + Math.cos(a) * f); } } }
+    if (/^(dance|disco|twirl)$/.test(pose)) Hero.onSound?.('dance', 0, this.root.position);
+    if (pose === 'river') Hero.onSound?.('swim', 0, this.root.position);
+    for (const o of this.rings) { o.t += dt; const k = o.t / 1.8; o.m.visible = k < 1; if (k < 1) { o.m.scale.setScalar(0.35 + 2.1 * k); o.m.material.opacity = 0.42 * (1 - k) ** 1.5; } else if (o.m.parent) o.m.removeFromParent(); }
+  }
+  dispose() { this.ribbon?.removeFromParent(); for (const o of this.rings || []) o.m.removeFromParent(); super.dispose?.(); }
+  // nothing in his hands and no movement under way, whatever he was doing
+  free() { this.drawSword(false); this.drawn = 0; this.strike = this.struck = null; this.busy = false; this.song = this.told = this.down = 0; this.tale = null; this.float = 0; this.past = []; if (this.ribbon) this.ribbon.visible = false; for (const n in this.props || {}) this.props[n].visible = false; this.place('back'); this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); }
+  // true: in his hand; false: on his back
+  drawSword(yes) { if (!!yes !== !!this.armed) Hero.onSound?.(yes ? 'draw' : 'sheath', 0, this.root.position); this.armed = yes; }
+  animate(p, pose, time, tool) {
+    const t0 = this.lastTime ?? time, dt = Math.min(0.1, Math.max(0, time - t0));
+    if (pose === 'pool') pose = 'river'; else if (wet(p) && !/^(hold|piggy|held|tell|sing|pew|sit)/.test(pose)) pose = pose === 'walk' || pose === 'run' ? 'river' : 'tread';
+    // out of the way while his hands are needed for something else
+    this.busy = !!tool || !/^(idle|walk|run|combo)/.test(pose); this.strike = /^combo/.test(pose) ? pose : null; if (!this.strike) this.struck = null; else if (this.struck !== pose) { this.struck = pose; this.actions[pose]?.reset(); this.current = null; }
+    this.clean(); if (this.away) { this.away = false; this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); }
+    super.animate(p, this.strike ? 'idle' : pose, time, tool); this.swim(dt, pose); this.draw(dt);
+    const fade = (n, on) => this[n] = Math.max(0, Math.min(1, (this[n] || 0) + (on ? dt * 2.6 : -dt * 5))), song = fade('song', pose === 'sing' && !this.sinking), told = fade('told', pose === 'tell' && stage.ready);
+    if (song > 0 && pose === 'sing') this.sing(time, dt, ss(song)); else if (this.props?.guitar) this.props.guitar.visible = false;
+    if (told > 0 && pose === 'tell') this.tell(time, dt, 1); else { if (this.props?.book) this.props.book.visible = false; this.tale = null; }
+    this.bed = 0; if (pose === 'pew') { if (Math.abs(p.x - 62.3) < 0.8 && p.z > 19 && p.z < 28) this.recline(time, dt); else this.lounge(time, dt); } else this.down = 0;
+    this.notes?.update(dt, song > 0.8, this.noteFrom); this.pictures?.update(dt, told > 0.5 && pose === 'tell', this.taleFrom);
+    this.place(pose === 'held' ? 'none' : REST.has(pose) ? 'ground' : this.drawn > 0.5 ? 'hand' : 'back');
+    this.sword.visible = this.at !== 'none'; this.loops.visible = this.at === 'back';
+    if (this.at === 'ground') { const r = this.root.rotation.y, x = this.root.position.x - Math.cos(r) * 0.95 + Math.sin(r) * 0.1, z = this.root.position.z + Math.sin(r) * 0.95 + Math.cos(r) * 0.1; this.sword.position.y = Math.max(height(x, z), deckY(x, z) ?? -99) - this.root.position.y + 1.13 * SIZE * 0.93; }
+    this.doing = pose; if (this.at === 'hand') this.grasp();
+    this.hang(Math.min(0.1, Math.max(0, time - t0)), pose); this.trail(dt, this.at === 'hand');
+  }
+  // fingers closed round the grip
+  grasp() { this.fist('Right', 1); }
+  fist(side, k) { for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const [i, a] of [[1, 1.0], [2, 1.35], [3, 0.8]]) { const b = this.bones[side + f + i], h = this.model.wear.bones[side + f + i]; b.quaternion.fromArray(h, 3).multiply(Q.setFromAxisAngle(A.set(1, 0, 0), a * k)); } }
+  hang(dt, pose) {
+    const hips = this.bones.Hips, s = this.person.scale.y; this.person.updateWorldMatrix(true, true); const M = hips.matrixWorld; hips.getWorldQuaternion(P);
+    const root = this.root.position, far = this.last ? this.last.distanceTo(root) : 9; this.last = (this.last || new THREE.Vector3()).copy(root); if (far > 2.5) this.still = true;
+    const legs = []; for (const S of ['Left', 'Right']) { const a = this.bones[S + 'UpperLeg'].getWorldPosition(new THREE.Vector3()), b = this.bones[S + 'LowerLeg'].getWorldPosition(new THREE.Vector3()), c = this.bones[S + 'Foot'].getWorldPosition(new THREE.Vector3()); legs.push([a, b, 0.118 * s, 0.108 * s], [b, c, 0.108 * s, 0.082 * s]); }
+    const floor = this.root.position.y + (this.bed || 0) + 0.02 * s, water = pose === 'river' || pose === 'tread', n = this.still ? 1 : Math.min(6, Math.max(1, Math.round(dt * 60))), h = dt / n, pull = [0, 0.17, 0.065, 0.03];
+    for (const c of this.strips) { c.goal = c.rest.map((v, j) => (c.goal?.[j] || new THREE.Vector3()).copy(v).applyMatrix4(M)); if (this.still) c.goal.forEach((g, j) => { c.now[j].copy(g); c.was[j].copy(g); }); }
+    this.still = false;
+    // falling: the air pushes, and the whole coat is carried along with him
+    const wind = this.wind; if (wind) for (const c of this.strips) for (let j = 0; j < 4; j++) { c.now[j].add(wind.carry); c.was[j].add(wind.carry); }
+    for (let step = 0; step < n && dt > 0; step++) {
+      for (const c of this.strips) {
+        c.now[0].copy(c.goal[0]);
+        for (let j = 1; j < 4; j++) {
+          const p = c.now[j], w = c.was[j]; A.copy(p).sub(w).multiplyScalar(0.93); if (A.length() > 0.25) A.setLength(0.25); w.copy(p); p.add(A); if (wind) p.addScaledVector(wind.push, h * h); else p.y -= (water ? 1 : 11) * h * h;
+          p.lerp(c.goal[j], 1 - Math.pow(1 - pull[j], h * 60));
+        }
+      }
+      for (let turn = 0; turn < 3; turn++) {
+        // cloth between two strips neither tears nor bunches up
+        for (let i = 0; i + 1 < this.strips.length; i++) { const a = this.strips[i], b = this.strips[i + 1]; if (a.left !== b.left) continue; for (let j = 1; j < 4; j++) { const r = a.rest[j].distanceTo(b.rest[j]) * s, d = A.copy(b.now[j]).sub(a.now[j]).length() || 1e-5, want = Math.max(r * 0.55, Math.min(r * 1.12, d)); A.multiplyScalar((d - want) / d * 0.5); a.now[j].add(A); b.now[j].sub(A); } }
+        for (const c of this.strips) for (let j = 1; j < 4; j++) {
+          const p = c.now[j];
+          for (const [a, b, ra, rb] of legs) { B.copy(b).sub(a); const k = Math.max(0, Math.min(1, C.copy(p).sub(a).dot(B) / B.lengthSq())), r = ra + (rb - ra) * k; C.copy(a).addScaledVector(B, k); D.copy(p).sub(C); const d = D.length(); if (d < r && d > 1e-5) p.addScaledVector(D, (r - d) / d); }
+          if (p.y < floor) p.y = floor;
+          const l = c.len[j - 1] * s; A.copy(p).sub(c.now[j - 1]); p.copy(c.now[j - 1]).addScaledVector(A, l / (A.length() || 1));
+        }
+      }
+    }
+    for (const c of this.strips) { R.copy(P).invert(); for (let j = 0; j < 3; j++) { A.copy(c.dir[j]).applyQuaternion(P); B.copy(c.now[j + 1]).sub(c.now[j]).normalize(); Q.setFromUnitVectors(A, B).multiply(P); c.bones[j].quaternion.copy(R).multiply(Q); R.copy(Q).invert(); } }
+  }
+}
+const make = p => models.luis ? new Hero(p) : new Figure(Object.assign(p, { painted: false, body: undefined }), 'god');
+// the drawn figure stands in until his own body has arrived
+const current = avatar => { if (models.luis && !(avatar.figure instanceof Hero)) { const old = avatar.figure; avatar.figure = new Hero(avatar.p); old.root.parent?.add(avatar.figure.root); old.root.removeFromParent(); } return avatar; };
+// how far he has gone forward t seconds into a combo, and how long it lasts
+const COMBOS = ['combo3', 'combo4'], lasts = c => models.luis?.clips.get(c)?.duration ?? 3;
+const advance = (c, t) => { const a = travel[c]; if (!a) return 0; const f = Math.max(0, Math.min(a.length - 1.001, t * 30)), i = Math.floor(f); return (a[i] + (a[i + 1] - a[i]) * (f - i)) * SIZE; };
+return { load, make, current, Hero, wet, COMBOS, lasts, advance, get ready() { return !!models.luis; } };
+})();
+// ---- src/render/arrival.js
+// How Luis arrives: out of the sky, head first at the lens, a backflip, one knee and a fist in the ground.
+const m_src_render_arrival_js = (() => {
+const { height } = m_src_sim_world_js, { Hero } = m_src_render_hero_js;
+const X = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion(), P = new THREE.Quaternion();
+const clamp = v => Math.max(0, Math.min(1, v)), ss = v => { v = clamp(v); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k, span = (t, a, b) => clamp((t - a) / (b - a));
+// when things happen, in seconds
+const T = { glint: 1.15, dive: 1.3, slow: 2.75, past: 3.85, cut: 3.95, slam: 4.05, look: 5.2, rise: 5.75, stand: 8.3, title: 7.6, out: 10.5, end: 11.9 };
+// limbs: [forward/back, turn, out]; negative x lifts a limb forward. e elbow, k knee, f foot (minus = toes pointed)
+const pose = (spine, chest, head, ra, re, la, le, rl, rk, rf, ll, lk, lf, fists = 0) => [spine, chest, head, ...ra, re, ...la, le, ...rl, rk, rf, ...ll, lk, lf, fists];
+const DIVE = pose(-0.16, -0.14, -1.02, [0.06, 0, 0.03], 0.04, [0.06, 0, -0.03], 0.04, [0.10, 0, -0.03], 0.10, -0.8, [0.16, 0, 0.03], 0.30, -0.8, 0.7);
+const REACH = pose(-0.10, -0.14, -0.86, [0.05, 0, 0.02], 0.05, [0.05, 0, -0.02], 0.05, [0.02, 0, -0.04], 0.12, -0.8, [0.18, 0, 0.04], 0.40, -0.8, 0.8);
+const KNEEL = pose(1.02, 0.24, 0.95, [-0.30, 0, -0.10], 0.10, [0.95, 0, 0.62], 0.22, [0.16, 0, -0.16], 1.62, 0.15, [-1.72, 0, 0.30], 1.70, 0, 1);
+const GAZE = pose(0.94, 0.22, -0.16, [-0.30, 0, -0.10], 0.10, [0.80, 0, 0.55], 0.25, [0.16, 0, -0.16], 1.62, 0.15, [-1.72, 0, 0.30], 1.70, 0, 1);
+const HALF = pose(0.40, 0.10, -0.06, [-0.05, 0, -0.22], 0.35, [0.25, 0, 0.32], 0.35, [0.10, 0, -0.10], 0.95, 0, [-0.95, 0, 0.18], 1.10, 0, 0.9);
+const STAND = pose(0.0, 0, 0.0, [0.04, 0, -0.16], 0.28, [0.04, 0, 0.16], 0.28, [-0.02, 0, -0.06], 0.05, 0, [-0.06, 0, 0.08], 0.08, 0, 0.7);
+const KEYS = [[0, DIVE], [T.slow, DIVE], [T.past, REACH], [T.cut - 0.0001, REACH], [T.cut, KNEEL], [T.slam, KNEEL], [T.look, KNEEL], [T.rise, GAZE], [mix(T.rise, T.stand, 0.5), HALF], [T.stand, STAND], [T.end, STAND]];
+
+// drawn by hand: a four-pointed spark, soft dust, and the broken ground
+const canvas = (n, draw) => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const spark = () => canvas(128, (g, n) => { g.translate(n / 2, n / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, n / 2); r.addColorStop(0, '#fffdf0'); r.addColorStop(0.12, '#ffe9a8cc'); r.addColorStop(0.4, '#f2b23322'); r.addColorStop(1, '#f2b23300'); g.fillStyle = r; g.fillRect(-n / 2, -n / 2, n, n); g.fillStyle = '#fff8dc'; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -n * 0.49); g.quadraticCurveTo(n * 0.025, -n * 0.03, n * 0.05, 0); g.lineTo(-n * 0.05, 0); g.quadraticCurveTo(-n * 0.025, -n * 0.03, 0, -n * 0.49); g.fill(); } });
+const cracks = gold => canvas(512, (g, n) => {
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; g.translate(n / 2, n / 2); g.lineCap = g.lineJoin = 'round';
+  if (!gold) { const r = g.createRadialGradient(0, 0, 0, 0, 0, n * 0.30); r.addColorStop(0, '#1a100add'); r.addColorStop(0.45, '#22160e88'); r.addColorStop(1, '#22160e00'); g.fillStyle = r; g.fillRect(-n / 2, -n / 2, n, n); }
+  const run = (x, y, a, len, w) => { const pts = [[x, y]]; let l = 0; while (l < len) { const s = 10 + rnd() * 16; a += (rnd() - 0.5) * 0.75; x += Math.cos(a) * s; y += Math.sin(a) * s; pts.push([x, y]); l += s; if (rnd() < 0.20 && len - l > 40) run(x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.5), (len - l) * 0.55, w * 0.6); }
+    for (let i = 1; i < pts.length; i++) { const k = 1 - i / pts.length; g.lineWidth = Math.max(0.8, w * k); g.strokeStyle = gold ? `rgba(255,${190 - i * 5},70,${0.95 * k})` : `rgba(20,11,6,${0.55 + 0.45 * k})`; g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...pts[i]); g.stroke(); } };
+  for (let i = 0; i < 13; i++) run(0, 0, i / 13 * Math.PI * 2 + rnd() * 0.3, n * (0.26 + rnd() * 0.2), gold ? 5 : 11);
+});
+const ALPHA = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+
+class Arrival {
+  // view: the world on screen; at: { x, z, f } where he lands and which way he looks
+  constructor(view, figure, at, { sound = () => {}, onImpact = () => {}, onDone = () => {}, calm = false, tr = s => s } = {}) {
+    Object.assign(this, { view, figure, at, sound, onImpact, onDone, t: calm ? T.slam - 0.12 : 0, calm, said: new Set(), shake: 0 });
+    this.y = height(at.x, at.z); this.fwd = new THREE.Vector3(Math.sin(at.f), 0, Math.cos(at.f)); this.side = new THREE.Vector3(Math.cos(at.f), 0, -Math.sin(at.f));
+    this.from = { pos: view.camera.position.clone(), q: view.camera.quaternion.clone(), fov: view.camera.fov }; this.tall = view.camera.aspect < 0.8 ? 1.22 : 1;
+    // filmed from the side that has the sun behind the lens
+    this.lens = this.side.dot(view.atmo.sunDir || this.side) >= 0 ? 1 : -1;
+    this.scene = new THREE.Group(); view.scene.add(this.scene); this.props();
+    const el = this.el = document.createElement('div'); el.id = 'arrival'; el.innerHTML = `<i class="bar"></i><i class="bar low"></i><i class="flash"></i><div class="name"><b translate="no">Luis Azevedo</b><svg viewBox="0 0 300 14" aria-hidden="true"><path d="M4 8 C 40 2, 70 13, 110 7 S 190 2, 226 8 S 280 11, 296 6"/></svg></div><span>${tr('Tap to skip')}</span>`;
+    document.body.append(el); document.body.classList.add('arriving'); requestAnimationFrame(() => el.classList.add('on'));
+    el.onclick = () => { if (this.t > 0.6) this.t = Math.max(this.t, T.out); };
+    Object.assign(figure.root.position, { x: at.x, y: this.y, z: at.z }); figure.root.rotation.y = at.f; figure.free();
+    // the usual camera waits where the last shot will hand over to it
+    view.rig.follow = null; Object.assign(view.rig.goal, { x: at.x, z: at.z, yaw: at.f + 0.25, pitch: 0.34, dist: 15 });
+  }
+  world(s, y, f) { return new THREE.Vector3(this.at.x, this.y + y, this.at.z).addScaledVector(this.side, s).addScaledVector(this.fwd, f); }
+
+  props() {
+    const S = this.scene; this.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark(), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false, toneMapped: false })); this.star.visible = false; S.add(this.star);
+    // the ground follows the slope of the land
+    const patch = (size, seg) => { const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(this.at.x + p.getX(i), this.at.z + p.getZ(i)) - this.y + 0.045); return g; };
+    const ground = patch(8.4, 18), flat = (map, blending, k) => { const m = new THREE.Mesh(ground, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending, polygonOffset: true, polygonOffsetFactor: -3 - k, polygonOffsetUnits: -3, opacity: 0 })); m.position.copy(this.world(0, 0, 0)); m.renderOrder = 2 + k; m.visible = false; S.add(m); return m; };
+    this.dark = flat(cracks(false), THREE.NormalBlending, 0); this.gold = flat(cracks(true), THREE.AdditiveBlending, 1);
+    // a wave of golden stitches runs outwards
+    const wave = geo => new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { r: { value: 0 }, a: { value: 0 }, half_: { value: 1 } }, vertexShader: 'varying vec2 vP; void main(){ vP = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec2 vP; uniform float r, a; void main(){ float d = length(vP), w = 0.030 + 0.05 * r; float band = smoothstep(w, 0.0, abs(d - r)); float k = atan(vP.y, vP.x) * 10.185916 + d * 9.0; float stitch = smoothstep(0.08, 0.22, fract(k)) * smoothstep(0.92, 0.72, fract(k)); float soft = smoothstep(0.24, 0.0, abs(d - r)) * 0.22; gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.16), vec3(1.0, 0.93, 0.7), band), (band * stitch + soft) * a); ${ALPHA} }` }));
+    this.wave = wave(patch(26, 36)); this.wave.position.copy(this.world(0, 0.03, 0)); this.wave.visible = false; this.wave.renderOrder = 4; S.add(this.wave);
+    this.boom = wave(new THREE.PlaneGeometry(2, 2)); this.boom.visible = false; this.boom.frustumCulled = false; S.add(this.boom);
+    this.puff = this.dust(150, 1); this.tap = this.dust(36, 0.42);
+    // stones thrown up by the blow
+    const N = 34, rnd = Math.random; this.stones = new THREE.InstancedMesh((g => { const p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const n = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); const k = seen[n] ||= 0.55 + Math.random() * 0.75; p.setXYZ(i, p.getX(i) * k * 1.25, p.getY(i) * k * 0.8, p.getZ(i) * k); } g.computeVertexNormals(); return g; })(new THREE.IcosahedronGeometry(0.075, 0)), new THREE.MeshStandardMaterial({ color: '#7a6248', roughness: 1, flatShading: true }), N); this.stones.castShadow = true; this.stones.visible = false; this.stones.frustumCulled = false; S.add(this.stones);
+    this.fly = Array.from({ length: N }, () => { const a = rnd() * 6.283, v = 1.6 + rnd() * 4.2; return { a, v, up: 3.2 + rnd() * 5.5, s: 0.3 + rnd() * rnd() * 1.5, w: 4 + rnd() * 9 }; });
+    // threads of light rushing past him in the dive
+    const M = 70; this.threads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.028, 0.028, 1), new THREE.MeshBasicMaterial({ color: '#ffdf96', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), M); this.threads.visible = false; this.threads.frustumCulled = false; S.add(this.threads);
+    this.lines = Array.from({ length: M }, () => ({ a: rnd() * 6.283, r: 0.9 + rnd() * rnd() * 7, z: rnd(), l: 1.5 + rnd() * 5 }));
+  }
+  dust(n, size) {
+    const g = new THREE.BufferGeometry(), v = new Float32Array(n * 3), s = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, low = i % 6, p = (low ? 5 + Math.random() * 9 : 2.2 + Math.random() * 3) * size; v.set([Math.cos(a) * p, (low ? 0.1 + Math.random() * 0.7 : 1.2 + Math.random() * 2.6) * size, Math.sin(a) * p], i * 3); s.set([Math.random(), 0.5 + Math.random()], i * 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(v, 3)); g.setAttribute('seed', new THREE.BufferAttribute(s, 2));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, big: { value: size }, px: { value: 600 }, tone: { value: new THREE.Color('#b59a76') } }, vertexShader: 'attribute vec2 seed; uniform float t, big, px; varying float vA; varying float vS; void main(){ float k = (1.0 - exp(-t * 2.6)) / 2.6; vec3 p = position * k + vec3(0.0, 0.10 + seed.x * 0.25 - 0.25 * t * t * step(2.0, position.y), 0.0); p.y = max(p.y, 0.08); vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = min(420.0, big * (0.5 + seed.y * 0.7) * (0.6 + 1.7 * min(1.0, t * 1.1)) * px / max(0.6, -q.z)); vA = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.15 + seed.x * 0.5, 0.9 + seed.x * 1.3, t)) * smoothstep(0.7, 2.4, -q.z); vS = seed.x; }', fragmentShader: `uniform vec3 tone; varying float vA; varying float vS; void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d = dot(c, c); if (d > 1.0) discard; gl_FragColor = vec4(tone * (0.72 + 0.4 * vS - 0.25 * c.y * -1.0 * 0.4), (1.0 - d) * (1.0 - d) * 0.15 * vA); ${ALPHA} }` }));
+    m.visible = false; m.frustumCulled = false; m.renderOrder = 5; this.scene.add(m); return m;
+  }
+  once(name, at, fn) { if (this.t >= at && !this.said.has(name)) { this.said.add(name); if (this.t < at + 0.6) fn(); } }
+
+  // ---- his body
+  channels(t) { let i = 0; while (i < KEYS.length - 2 && t >= KEYS[i + 1][0]) i++; const [a, A] = KEYS[i], [b, B] = KEYS[i + 1], k = ss(span(t, a, b)); return A.map((v, j) => mix(v, B[j], k)); }
+  hips(t) {
+    const f = this.figure, H = f.hip, low = H * 0.445; // where the hips are: [side, up, forward], and how far he is tipped
+    if (t < T.slam) { const k = span(t, T.cut, T.slam); return { at: [0, mix(4.2, low, k), mix(-1.6, 0, k)], tip: 0.35 * (1 - k) }; } // out of the lens and, bam, on the ground
+    const k = ss(span(t, T.rise, T.stand)); return { at: [0, mix(low, H, k) - (t < T.look ? 0.05 * Math.exp(-(t - T.slam) * 7) : 0), mix(0, 0.12, k)], tip: 0 };
+  }
+  act(dt) {
+    const f = this.figure, t = this.t, b = f.bones; f.level(0); f.isNear = true;
+    f.play('idle', 0); f.mixer.update(dt); f.book.visible = false; f.place('back'); f.sword.visible = f.loops.visible = true;
+    const back = ss(span(t, T.stand - 0.1, T.stand + 0.9)); // little by little the usual standing takes over
+    const calm = back > 0 ? Object.fromEntries(Object.entries(b).filter(([n, o]) => o.isBone && !n.startsWith('Coat')).map(([n, o]) => [n, o.quaternion.clone()])) : null;
+    f.root.position.set(this.at.x, this.y, this.at.z); f.root.rotation.y = this.at.f;
+    const D = this.dive(t), body = f.body; let tip, at;
+    if (D) { tip = D.tip; body.rotation.set(tip, 0, D.roll); const up = new THREE.Vector3(0, 1.16, 0.1).applyEuler(body.rotation); at = D.head.sub(up); }
+    else { const h = this.hips(t); tip = h.tip; at = new THREE.Vector3(...h.at); body.rotation.set(tip, 0, 0); }
+    body.position.copy(at).sub(new THREE.Vector3(0, f.hip, 0).applyEuler(body.rotation));
+    const c = this.channels(t); f.basis ||= new THREE.Quaternion(); f.root.updateWorldMatrix(true, false); body.updateWorldMatrix(true, false); body.getWorldQuaternion(f.basis);
+    const bend = (n, a) => b[n].quaternion.multiply(Q.setFromAxisAngle(X, a));
+    f.turn('Spine', c[0], 0, 0); bend('Chest', c[1]); bend('UpperChest', c[1]);
+    f.turn('RightUpperArm', c[3], c[4], c[5]); bend('RightLowerArm', c[6]); f.turn('LeftUpperArm', c[7], c[8], c[9]); bend('LeftLowerArm', c[10]);
+    f.turn('RightUpperLeg', c[11], c[12], c[13]); bend('RightLowerLeg', -c[14]); bend('RightFoot', c[15]); f.turn('LeftUpperLeg', c[16], c[17], c[18]); bend('LeftLowerLeg', -c[19]); bend('LeftFoot', c[20]);
+    f.turn('Head', c[2], 0.5 * this.lens * ss(span(t, T.look, T.rise)) * (1 - ss(span(t, T.stand - 0.6, T.stand + 0.4))), 0); f.person.updateWorldMatrix(true, true);
+    for (const s of ['Left', 'Right']) f.fist(s, c[21]);
+    // hands and feet that touch the ground stay on it
+    const S = f.person.scale.y, foot = ['UpperLeg', 'LowerLeg', 'Foot'], sole = 0.085 * S;
+    if (t >= T.slam) {
+      const k = ss(span(t, T.rise, T.stand)), step = ss(span(t, T.rise + 0.35, T.stand - 0.35)), hold = 1 - back;
+      this.plant('Left', this.world(mix(0.24, 0.13, step) * S, sole, mix(0.36, 0.10, ss(span(t, T.stand - 0.7, T.stand))) * S), foot, hold);
+      if (k > 0) this.plant('Right', this.world(-0.13 * S, sole + Math.sin(Math.PI * step) * 0.10 * S, mix(-0.40, 0.0, step) * S), foot, hold * ss(span(t, T.rise, T.rise + 0.5)));
+      const up = ss(span(t, T.rise - 0.1, T.rise + 0.55)); if (up < 1) { f.reach('Right', this.world(-0.15 * S, 0.115 * S, 0.40 * S), 1 - up); b.RightHand.quaternion.slerp(Q.fromArray(f.model.wear.bones.RightHand, 3), 1 - up); }
+    }
+    if (calm) for (const n in calm) b[n].quaternion.slerp(calm[n], back);
+    // the wind of the fall in his coat
+    const v = body.getWorldPosition(new THREE.Vector3()), gone = this.was ? v.clone().sub(this.was) : new THREE.Vector3(); this.was = v;
+    if (D) f.wind = { push: D.u.clone().multiplyScalar(26).add(new THREE.Vector3(Math.sin(t * 23) * 5, 0, Math.cos(t * 19) * 5)), carry: gone };
+    else if (t < T.slam) f.wind = { push: new THREE.Vector3(0, 24, 0), carry: gone };
+    else f.wind = t < T.slam + 0.42 ? { push: new THREE.Vector3(0, 15 * (1 - span(t, T.slam, T.slam + 0.42)) - 5, 0).addScaledVector(this.fwd, -9), carry: new THREE.Vector3() } : null;
+    f.hang(Math.min(dt, 0.05), 'film'); f.wind = null;
+    f.cloth.emissive.setScalar((D ? 0.34 : 0) + (D ? 0.34 : 0.10) + 0.20 * (1 - (this.view.atmo.day ?? 1)));
+    f.person.visible = t > T.dive - 0.1 && !(D && D.d < 0.75); // never seen from the inside
+  }
+  plant(side, to, names, w) { if (w > 0.01) this.figure.reach(side, to, w, names); }
+  // from high above, straight at the lens
+  dive(t) {
+    if (t >= T.cut) return null; const up = 1.06, u = new THREE.Vector3(0, Math.sin(up), -Math.cos(up)), eye = new THREE.Vector3(0, 0.75, 5.2);
+    const d = t < T.slow ? 130 * Math.pow(3.7 / 130, span(t, T.dive, T.slow)) : t < T.past ? mix(3.7, 1.95, 1 - (1 - span(t, T.slow, T.past)) ** 1.6) : mix(1.95, 0.80, span(t, T.past, T.cut) ** 1.5);
+    const roll = 0.10 * ss(span(t, T.slow, T.past)); // steady as an arrow
+    return { u: this.fwd.clone().multiplyScalar(-Math.cos(up)).add(new THREE.Vector3(0, Math.sin(up), 0)), head: eye.addScaledVector(u, d), tip: mix(2.42, 2.12, ss(span(t, T.slow, T.past))), roll, d };
+  }
+
+  // ---- the camera
+  face() { return this.figure.bones.Head.localToWorld(new THREE.Vector3(0, 0.105, 0.05)); }
+  shoot(dt) {
+    const c = this.view.camera, t = this.t, k = this.tall, home = { pos: c.position.clone(), q: c.quaternion.clone() }, face = this.face(); let look, fov = 46;
+    const eye = this.world(0, 0.75, 5.2); eye.y = Math.max(eye.y, height(eye.x, eye.z) + 0.5);
+    if (t < T.cut) {
+      const down = ss(span(t, 0, 0.95)), sky = this.dive(Math.max(t, T.dive)); c.position.lerpVectors(this.from.pos, eye, down);
+      const far = eye.clone().addScaledVector(sky.u, 30), low = this.world(0, 1.2, 0), tilt = ss(span(t, 0.45, 1.35)); look = low.lerp(far, tilt); if (t > T.dive + 0.2) look.lerp(face, ss(span(t, T.dive + 0.2, T.slow)));
+      c.lookAt(look); if (t < 0.6) c.quaternion.slerp(this.from.q, 1 - ss(span(t, 0, 0.6)));
+      fov = t < T.slow ? 58 : mix(58, 33, ss(span(t, T.slow, T.past - 0.15)));
+    } else {
+      // the landing, then up with him, closer and closer to the face
+      const hold = span(t, T.slam, T.look), near = ss(span(t, T.look + 0.2, T.stand + 0.8)), a = mix(0.62, 0.16, near) - 0.10 * hold, r = mix(mix(5.6, 4.7, ss(hold)) * k, 2.05, near), low = mix(0.62, 0, near);
+      const mid = this.world(0.05, 0.98, 0.35), tgt = mid.lerp(face, near); c.position.set(tgt.x, 0, tgt.z).addScaledVector(this.fwd, Math.cos(a) * r).addScaledVector(this.side, this.lens * Math.sin(a) * r); c.position.y = mix(this.y + low, face.y - 0.10, near); c.position.y = Math.max(c.position.y, height(c.position.x, c.position.z) + 0.4);
+      fov = mix(44, 29, near) - 2.2 * span(t, T.stand + 0.8, T.out); tgt.y += -0.10 * near; c.lookAt(tgt);
+    }
+    if (this.shake > 0.002 && !this.calm) { const s = this.shake, w = t * 41; c.position.x += Math.sin(w * 1.3) * s; c.position.y += Math.sin(w * 1.7 + 1) * s; c.rotateZ(Math.sin(w) * s * 0.10); this.shake *= Math.exp(-dt * 4.2); }
+    const out = ss(span(t, T.out, T.end)); if (out > 0) { c.position.lerp(home.pos, out); c.quaternion.slerp(home.q, out); }
+    const F = mix(fov, this.from.fov, out); if (Math.abs(c.fov - F) > 0.01) { c.fov = F; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+  }
+
+  // ---- sparks, dust and stones
+  effects(dt) {
+    const t = this.t, D = this.dive(t), c = this.view.camera, day = this.view.atmo.day ?? 1;
+    this.star.visible = false; const twinkle = (p, size, a) => { this.star.visible = a > 0.01; this.star.position.copy(p); this.star.scale.setScalar(size); this.star.material.opacity = a; this.star.material.rotation = t * 0.6; };
+    if (D && t > T.glint && t < T.slow) { const p = this.world(D.head.x, D.head.y, D.head.z), d = c.position.distanceTo(p); twinkle(p, d * 0.30 * Math.sin(Math.PI * span(t, T.glint, T.slow - 0.35)), Math.sin(Math.PI * span(t, T.glint, T.slow - 0.3))); }
+    const ting = span(t, T.stand + 0.75, T.stand + 1.55); if (ting > 0 && ting < 1) twinkle(this.figure.bones.Head.localToWorld(new THREE.Vector3(0.046, 0.115, 0.125)), 0.52 * Math.sin(Math.PI * ting), Math.sin(Math.PI * ting));
+    // breaking through the air
+    const b = span(t, T.dive + 0.62, T.dive + 1.25); this.boom.visible = !!D && b > 0 && b < 1; if (this.boom.visible) { this.boomAt ||= this.world(D.head.x, D.head.y, D.head.z); this.boom.position.copy(this.boomAt); this.boom.quaternion.copy(c.quaternion); this.boom.scale.setScalar(16); this.boom.material.uniforms.r.value = 0.1 + 0.75 * Math.sqrt(b); this.boom.material.uniforms.a.value = 1 - b; }
+    this.threads.visible = !!D && t > T.dive + 0.25; if (this.threads.visible) { const u = D.u, q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), u), a = new THREE.Vector3(1, 0, 0).applyQuaternion(q), e = new THREE.Vector3(0, 1, 0).applyQuaternion(q), m = new THREE.Matrix4(), sp = t < T.slow ? 34 : 5; this.run = (this.run || 0) + dt * sp; this.lines.forEach((l, i) => { const z = ((l.z * 40 + this.run) % 40) - 1; m.compose(c.position.clone().addScaledVector(u, z).addScaledVector(a, Math.cos(l.a) * l.r).addScaledVector(e, Math.sin(l.a) * l.r), q, new THREE.Vector3(1, 1, l.l * (t < T.slow ? 1 : 0.25))); this.threads.setMatrixAt(i, m); }); this.threads.instanceMatrix.needsUpdate = true; this.threads.material.opacity = 0.62 * ss(span(t, T.dive + 0.25, T.dive + 0.7)) * (1 - 0.6 * ss(span(t, T.slow, T.past))); }
+    const tone = 0.25 + 0.75 * day, px = this.view.renderer.domElement.height * 0.9; for (const [m, at, f] of [[this.puff, T.slam, 0.25]]) { const a = t - at; m.visible = a > 0 && a < 3.2; if (m.visible) { m.position.copy(this.world(0, 0, f)); m.material.uniforms.t.value = a; m.material.uniforms.px.value = px; m.material.uniforms.tone.value.set('#b59a76').multiplyScalar(tone); } }
+    const w = span(t, T.slam, T.slam + 0.95); this.wave.visible = w > 0 && w < 1; this.wave.material.uniforms.r.value = 0.02 + 0.92 * (1 - (1 - w) ** 2.2); this.wave.material.uniforms.a.value = 1.25 * (1 - w) ** 1.3;
+    const s = t - T.slam; this.dark.visible = this.gold.visible = s > 0; if (s > 0) { const g = Math.min(1, 0.35 + s * 9), fade = 1 - ss(span(t, T.out - 0.4, T.end)); this.dark.scale.set(g, 1, g); this.gold.scale.set(g, 1, g); this.dark.material.opacity = 0.92 * fade; this.gold.material.opacity = Math.exp(-s * 0.75) * (0.85 + 0.15 * Math.sin(t * 17)) * fade; }
+    this.stones.visible = s > 0 && s < 5; if (this.stones.visible) { const m = new THREE.Matrix4(), e = new THREE.Euler(); this.fly.forEach((o, i) => { const land = o.up / 6.6, q = Math.min(s, land * 0.97 + 0.02), y = Math.max(0.05, o.up * q - 6.6 * q * q + 0.12), r = 0.4 + o.v * q; m.compose(this.world(Math.cos(o.a) * r, y, 0.25 + Math.sin(o.a) * r), new THREE.Quaternion().setFromEuler(e.set(o.w * q, o.w * q * 0.7, 0)), new THREE.Vector3().setScalar(o.s * (1 - ss(span(s, 3.6, 4.9))))); this.stones.setMatrixAt(i, m); }); this.stones.instanceMatrix.needsUpdate = true; }
+  }
+
+  frame(dt) {
+    this.t += Math.min(dt, 0.1); const t = this.t, el = this.el;
+    this.once('wind', 0.1, () => this.sound('rise')); this.once('ting', T.glint, () => this.sound('glint')); this.once('rush', T.dive + 0.5, () => this.sound('rush')); this.once('pass', T.past - 0.05, () => { this.sound('pass'); el.classList.add('burst'); });
+    this.once('slam', T.slam, () => { this.sound('slam'); this.shake = 0.34; el.classList.remove('burst'); void el.offsetWidth; el.classList.add('hit'); this.onImpact(); try { navigator.vibrate?.([60, 40, 120]); } catch {} });
+    this.once('swell', T.look, () => this.sound('swell')); this.once('name', T.title, () => el.classList.add('named')); this.once('shine', T.stand + 0.8, () => this.sound('glint'));
+    this.once('leave', T.out, () => this.sound('leave')); if (t > T.out) el.classList.remove('named', 'on');
+    if (t >= T.end) { this.act(dt); this.stop(); return; }
+    this.act(dt); this.shoot(dt); this.effects(dt);
+  }
+  stop() {
+    if (this.over) return; this.over = true; this.sound('hush'); this.figure.person.visible = true; const c = this.view.camera, f = this.figure; c.fov = this.from.fov; c.updateProjectionMatrix(); f.wind = null; f.cloth.emissive.setScalar(0); f.lastTime = undefined; f.resting = null;
+    this.scene.removeFromParent(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } o.dispose?.(); });
+    document.body.classList.remove('arriving'); this.el.classList.remove('on', 'named'); const el = this.el; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 700); if (this.view.film === this) this.view.film = null; this.onDone();
+  }
+}
+// open ground near the middle of the camp, with room for the camera in front of him
+function spot(state, yaw = 0) {
+  const { SETTLEMENT, FOOT, riverX, RIVER_HALF } = m_src_sim_world_js, solid = m_src_sim_nav_js.SOLIDS || [], people = [...state.people, ...state.visitors].filter(p => !p.dead);
+  const room = (x, z) => { let d = Math.min(9, Math.abs(x - riverX(z)) - RIVER_HALF - 1); for (const b of state.buildings) d = Math.min(d, Math.hypot(b.x - x, b.z - z) - Math.hypot(...(FOOT[b.type] || [1.5, 1.5]))); for (const t of state.trees) d = Math.min(d, Math.hypot(t.x - x, t.z - z) - 1.6); for (const o of solid) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - o.r); return d; };
+  let best = null; for (let r = 0; r <= 26; r += 2.5) for (let i = 0; i < Math.max(1, r * 2); i++) {
+    const a = i / Math.max(1, r * 2) * 6.283, x = SETTLEMENT.x + Math.cos(a) * r, z = SETTLEMENT.z + Math.sin(a) * r, here = Math.min(5, room(x, z)) + Math.min(3, ...people.map(p => Math.hypot(p.x - x, p.z - z))); if (here < 3 || best && here + 5 + 1.5 - r * 0.08 < best.score) continue;
+    for (let j = 0; j < 8; j++) { const f = yaw + j * Math.PI / 4, ahead = Math.min(3, room(x + Math.sin(f) * 5, z + Math.cos(f) * 5)) + Math.min(2, room(x + Math.sin(f) * 4 + Math.cos(f) * 6, z + Math.cos(f) * 4 - Math.sin(f) * 6)), score = here + ahead + (j === 0 ? 1.5 : j === 1 || j === 7 ? 0.8 : 0) - r * 0.08; if (!best || score > best.score) best = { x, z, f: Math.atan2(Math.sin(f), Math.cos(f)), score }; }
+  }
+  return best && { x: +best.x.toFixed(2), z: +best.z.toFixed(2), f: +best.f.toFixed(3) };
+}
+// starts the scene if his own body is there; otherwise he simply stands there
+function begin(view, avatar, at, opts = {}) {
+  m_src_render_hero_js.current(avatar); if (!(avatar.figure instanceof Hero)) return null;
+  view.film?.stop(); return view.film = new Arrival(view, avatar.figure, at, { calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...opts });
+}
+return { begin, spot, Arrival, T };
+})();
 // ---- src/render/view.js
 const m_src_render_view_js = (() => {
 const { makeRng } = m_src_sim_world_js;
@@ -3790,10 +4333,12 @@ class View {
     this.cinematic(selectedId, opts.cinematic);
     this.rig.update(dt);
     this.stargaze(dt, selectedId, opts.cinematic);
+    // while he is arriving, the scene has the camera
+    const film = this.film; if (film) film.frame(dt);
     this.sky();
     const hour = (s.time % 1440) / 60;
     this.landmarks.night(hour >= 20 || hour < 6 ? 1 : hour >= 18 ? (hour - 18) / 2 : 0);
-    if (this.avatar) this.avatar.figure.animate(this.avatar.p, this.avatar.pose, time);
+    if (this.avatar && !film) this.avatar.figure.animate(this.avatar.p, this.avatar.pose, time);
     let k = 0;
     if (this.avatar) this.footShade.put(k++, this.avatar.figure.root.position.x, this.avatar.figure.root.position.z, 0.7);
     for (const fig of this.figures.values()) if (k < 80) this.footShade.put(k++, fig.root.position.x, fig.root.position.z, fig.baby ? 0.4 : 0.6);
@@ -5493,7 +6038,7 @@ Not enough materials yet=Ainda não há materiais suficientes
 Requires that development branch=Requer esse ramo de desenvolvimento
 You already have the maximum=Já tem o máximo
 Too far from the camp=Demasiado longe do acampamento
-You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
+You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Tap to skip=Toca para saltar|🛡️ Draw sword=🛡️ Tirar espada|Draw sword=Tirar espada|Put sword away=Guardar espada|⚔️ Attack=⚔️ Atacar|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
 That is the storage area=Essa é a zona do armazém
 Rocks or trees are in the way=Há rochas ou árvores no caminho
 Overlaps another structure=Fica em cima de outra construção
@@ -6250,6 +6795,7 @@ let theme = null, themeFailed = false;
 function gameMusic() {
   const wanted = prefs.music && !own;
   if (!wanted) { theme?.pause(); return; }
+  if (mute > 0.99) return;
   if (themeFailed) return compose();
   if (!theme) {
     theme = new Audio('music/the-pilgrimage.mp3'); theme.loop = true; theme.volume = .8;
@@ -6259,21 +6805,13 @@ function gameMusic() {
 }
 
 // called every frame by the game loop
-function update(state, listener, selectedId, running) {
+function update(state, listener, selectedId, running, view, guest) {
   if (!ctx || ctx.state !== 'running') return;
+  if (view?.film) filming = ctx.currentTime + 1;
+  tidy();
   gameMusic();
   ambience(state);
-  const raid = state.raid, id = raid ? 'raid' + raid.start : null;
-  if (id && !greeted.has(id)) {
-    greeted.add(id);
-    const at = ctx.currentTime + 0.05;
-    if (prefs.effects) {
-      if (raid.kind === 'wolves') for (let i = 0; i < 2; i++) tone(sfx, at + i * 0.9, 320, 1.3, 0.35, 'sine', 620, 0.35);
-      else if (raid.kind === 'bear') for (let i = 0; i < 3; i++) tone(sfx, at + i * 0.45, 130, 0.5, 0.5, 'sawtooth', 65, 0.08);
-      else for (let i = 0; i < 3; i++) tone(sfx, at + i * 0.4, 196, 0.35, 0.3, 'square', 196, 0.03);
-    }
-  }
-  for (const v of state.visitors) {
+  if (!guest) for (const v of state.visitors) {
     if (v.noticed || greeted.has(v.id)) continue;
     greeted.add(v.id);
     if (!prefs.effects) continue;
@@ -6281,21 +6819,7 @@ function update(state, listener, selectedId, running) {
     navigator.vibrate?.([120, 80, 120]);
   }
   if (!prefs.effects || !running) return;
-  const now = ctx.currentTime;
-  let played = 0;
-  for (const p of state.people) {
-    if (p.dead) continue;
-    const t = p.task;
-    let name = p.stage === 'baby' ? (p.attention < 35 ? 'cry' : null) : t && t.phase === 'work' ? TASK[t.id] : null;
-    if (!name || now < (timers.get(p.id) || 0)) continue;
-    // nearer to the middle of the screen is louder; far away is silent
-    const d = Math.hypot(p.x - listener.x, p.z - listener.z);
-    const v = p.id === selectedId ? 1 : Math.max(0, 1 - d / 45);
-    if (v < 0.05 || played > 2) continue;
-    const [every, play] = SOUNDS[name];
-    play(now + 0.02, v); played++;
-    timers.set(p.id, now + every * (0.9 + Math.random() * 0.2));
-  }
+  village(state, listener, selectedId, view);
 }
 
 // ---- the player's own music file, kept in this browser only ----
@@ -6330,7 +6854,7 @@ const dusk = loopOf('sounds/forest-night.mp3'), rainfall = loopOf('sounds/rain.m
 function fadeTo(a, target) {
   a.fade = (a.fade || 0) + Math.max(-.01, Math.min(.01, target - (a.fade || 0)));
   if (a.fade < .005 && !target) a.fade = 0;
-  a.volume = Math.max(0, Math.min(1, a.fade));
+  a.volume = Math.max(0, Math.min(1, a.fade * (1 - 0.94 * mute)));
   if (target && a.paused && !a.pending) { a.pending = true; a.play().catch(() => {}).finally(() => { a.pending = false; }); }
   else if (!a.fade && !a.paused) a.pause();
 }
@@ -6370,7 +6894,259 @@ function toggle(kind) {
   }
 }
 
-return { prefs, update, toggle, chooseMusic, defaultMusic, chooseNature, removeNature, hasOwnMusic: () => !!own, hasNature: () => ownNature };
+// ---- the arrival from the sky
+const ARRIVAL = {
+  rise: t => { swell(t, 2.4, 0.5, 260, 900); tone(sfx, t + 0.2, 55, 2.2, 0.35, 'sine', 82, 0.9); },
+  glint: t => { for (const [i, f] of [2093, 3136, 4186].entries()) tone(sfx, t + i * 0.05, f, 0.9 - i * 0.15, 0.10, 'sine', f * 1.002, 0.004); },
+  rush: t => { swell(t, 1.5, 0.9, 420, 2600); tone(sfx, t, 90, 1.3, 0.28, 'sawtooth', 210, 0.7); },
+  pass: t => { hiss(t, 0.55, 1.1, 'bandpass', 2800, 260); tone(sfx, t, 300, 0.5, 0.4, 'sine', 60); },
+  tap: t => { tone(sfx, t, 120, 0.25, 0.8, 'sine', 45); hiss(t, 0.2, 0.6, 'lowpass', 900, 200); },
+  flip: t => { swell(t, 0.42, 0.55, 500, 1700); swell(t + 0.36, 0.42, 0.5, 600, 1500); },
+  slam: t => { tone(sfx, t, 105, 1.5, 1.5, 'sine', 27, 0.004); tone(sfx, t, 58, 0.9, 0.9, 'triangle', 30, 0.004); hiss(t, 0.9, 1.4, 'lowpass', 2600, 90); hiss(t + 0.02, 0.10, 0.9, 'highpass', 1500); for (let i = 0; i < 16; i++) { const at = t + 0.25 + Math.random() * 1.3; hiss(at, 0.03 + Math.random() * 0.05, 0.05 + Math.random() * 0.22, 'bandpass', 700 + Math.random() * 2400); } },
+  swell: t => { for (const [i, f] of [73.42, 146.83, 220, 293.66, 369.99, 440].entries()) tone(sfx, t + i * 0.16, f, 4.4 - i * 0.3, 0.17 - i * 0.015, i < 2 ? 'triangle' : 'sine', f, 1.3); }
+};
+ARRIVAL.swish = (t, i, v) => { swell(t, 0.26, 0.55 * v, 700, 3000); tone(sfx, t + 0.06, 2600, 0.30, 0.035 * v, 'sine', 1900, 0.02); };
+ARRIVAL.pluck = (t, i, v) => { const C = CHORDS[Math.floor(i / 8) % 4], n = C[[0, 2, 3, 1, 2, 3, 2, 1][i % 8]] * (i % 8 ? 2 : 1); for (const [f, g] of i % 4 ? [[n, 1]] : [[C[0], 0.9], [C[1] * 2, 0.6], [C[2] * 2, 0.6]]) { tone(sfx, t, f, 1.1, 0.16 * g * v, 'triangle', f, 0.004); tone(sfx, t, f * 2, 0.4, 0.05 * g * v, 'sine', f * 2, 0.003); } };
+ARRIVAL.page = (t, i, v) => { hiss(t, 0.28, 0.16 * v, 'highpass', 2600, 5200); for (const [k, f] of [880, 1318.5, 1760].entries()) tone(sfx, t + 0.12 + k * 0.07, f, 0.8, 0.05 * v, 'sine', f, 0.01); };
+
+// ---- recorded sounds: every job, animal and event of the village (made with ElevenLabs, nobody says real words)
+// name: [how many versions, how loud]; where each one lies: [pack, from, length]. A pack is fetched the first time it is needed.
+const LIB = {"argue-f":[2,0.5],"argue-m":[2,0.5],"ask-m":[2,0.4],"bear":[2,1],"bell":[3,0.14],"berries":[2,0.3],"billy":[2,0.45],"blaze":[1,0.8],"boar":[2,0.6],"boil":[1,0.35],"bow":[3,0.5],"bowl":[2,0.25],"breath":[2,0.2],"bucket":[3,0.5],"bush":[3,0.35],"cast":[2,0.45],"catch":[3,0.5],"cheer":[3,0.5],"chew":[3,0.3],"choir":[2,0.4],"chop":[2,0.8],"church":[3,0.4],"coo":[2,0.32],"cough-f":[2,0.35],"cough-m":[2,0.35],"cry":[2,0.5],"dance":[1,0.55],"debris":[2,0.7],"dig":[2,0.4],"door":[2,0.4],"douse":[2,0.55],"draw":[2,0.6],"fanfare":[3,0.5],"feast":[2,0.35],"fell":[3,0.75],"fire":[2,0.4],"flip":[2,0.7],"giggle":[3,0.4],"glint":[2,0.35],"goat":[5,0.45],"grass":[3,0.13],"growl":[3,0.75],"gulp":[2,0.32],"harp":[3,0.5],"herbs":[2,0.35],"howl":[3,0.6],"hum":[2,0.3],"journey":[2,0.3],"kid":[3,0.42],"lasso":[1,0.45],"laugh-c":[2,0.35],"laugh-f":[2,0.35],"laugh-m":[3,0.35],"logs":[3,0.5],"lullaby-f":[3,0.35],"lullaby-m":[3,0.35],"mortar":[3,0.4],"munch":[3,0.38],"nail":[3,0.5],"page":[2,0.45],"pass":[2,1],"pick":[3,0.6],"plank":[3,0.2],"prayer":[3,0.25],"preach-f":[2,0.5],"preach-m":[2,0.5],"punch":[3,0.8],"river":[2,0.2],"rush":[2,0.8],"sack":[3,0.45],"seeds":[2,0.3],"sew":[2,0.25],"sheath":[2,0.5],"shout":[3,0.5],"sizzle":[2,0.4],"slam":[4,1.3],"snake":[3,0.5],"snip":[3,0.4],"snore":[3,0.3],"soft-f":[2,0.35],"soft-m":[2,0.35],"stones":[3,0.45],"straw":[2,0.45],"strum":[2,0.75],"swim":[2,0.4],"swish":[4,0.6],"tale-f":[2,0.5],"tale-hush":[2,0.5],"tale-m":[2,0.5],"tale-wow":[2,0.55],"talk-c":[2,0.4],"talk-f":[2,0.4],"talk-m":[2,0.4],"theme":[1,1.15],"thunder":[3,0.6],"toll":[1,0.6],"tune-f":[3,0.32],"tune-m":[1,0.32],"twinkle":[2,0.25],"waltz":[1,0.5],"wash":[3,0.4],"whittle":[2,0.35],"yawn-f":[3,0.3],"yawn-m":[1,0.3]}, AT = {"chop-1":["work",0,1689],"chop-2":["work",1689,1872],"pick-1":["work",3561,1872],"pick-2":["work",5433,1872],"pick-3":["work",7305,2055],"nail-1":["work",9360,1689],"nail-2":["work",11049,1507],"nail-3":["work",12556,1507],"fell-1":["work",14063,17049],"fell-2":["work",31112,18147],"fell-3":["work",49259,15221],"logs-1":["work",64480,4067],"logs-2":["work",68547,4615],"logs-3":["work",73162,3335],"stones-1":["work",76497,3518],"stones-2":["work",80015,3518],"stones-3":["work",83533,4798],"sack-1":["work",88331,2238],"sack-2":["work",90569,2238],"sack-3":["work",92807,2604],"berries-1":["work",95411,9552],"berries-2":["work",104963,10284],"straw-1":["work",115247,4798],"straw-2":["work",120045,4249],"seeds-1":["work",124294,5895],"seeds-2":["work",130189,6078],"dig-1":["work",136267,1689],"dig-2":["work",137956,4615],"herbs-1":["work",142571,6261],"herbs-2":["work",148832,3701],"bush-1":["work",152533,8821],"bush-2":["work",161354,9918],"bush-3":["work",171272,7724],"bow-1":["work",178996,2787],"bow-2":["work",181783,2787],"bow-3":["work",184570,2969],"cast-1":["work",187539,2238],"cast-2":["work",189777,2421],"catch-1":["work",192198,10284],"catch-2":["work",202482,10649],"catch-3":["work",213131,6809],"bucket-1":["work",219940,11929],"bucket-2":["work",231869,8272],"bucket-3":["work",240141,6078],"whittle-1":["work",246219,8272],"whittle-2":["work",254491,9187],"sew-1":["work",263678,10649],"sew-2":["work",274327,10101],"snip-1":["work",284428,1141],"snip-2":["work",285569,1141],"snip-3":["work",286710,1141],"mortar-1":["work",287851,18329],"mortar-2":["work",306180,17598],"mortar-3":["work",323778,15952],"lasso-1":["work",339730,5712],"grass-1":["work",345442,4798],"grass-2":["work",350240,4067],"grass-3":["work",354307,4432],"plank-1":["work",358739,2969],"plank-2":["work",361708,2787],"plank-3":["work",364495,2787],"wash-1":["home",0,18147],"wash-2":["home",18147,19244],"wash-3":["home",37391,19609],"swim-1":["home",57000,35518],"swim-2":["home",92518,35518],"chew-1":["home",128036,5347],"chew-2":["home",133383,5895],"chew-3":["home",139278,7724],"bowl-1":["home",147002,2604],"bowl-2":["home",149606,3884],"gulp-1":["home",153490,6261],"gulp-2":["home",159751,9735],"sizzle-1":["home",169486,63495],"sizzle-2":["home",232981,63495],"boil-1":["home",296476,63495],"fire-1":["home",359971,63495],"fire-2":["home",423466,63495],"douse-1":["home",486961,11381],"douse-2":["home",498342,6261],"munch-1":["home",504603,17049],"munch-2":["home",521652,16501],"munch-3":["home",538153,17232],"goat-1":["home",555385,8638],"goat-2":["home",564023,9369],"goat-3":["home",573392,8638],"goat-4":["home",582030,9004],"goat-5":["home",591034,7541],"billy-1":["home",598575,3518],"billy-2":["home",602093,6261],"kid-1":["home",608354,4981],"kid-2":["home",613335,6078],"kid-3":["home",619413,5529],"bell-1":["home",624942,4798],"bell-2":["home",629740,4249],"bell-3":["home",633989,5164],"river-1":["home",639153,63495],"river-2":["home",702648,63495],"snore-1":["home",766143,18147],"snore-2":["home",784290,15221],"snore-3":["home",799511,16501],"breath-1":["home",816012,18695],"breath-2":["home",834707,18512],"cry-1":["home",853219,19609],"cry-2":["home",872828,19061],"coo-1":["home",891889,9369],"coo-2":["home",901258,11747],"giggle-1":["home",913005,10284],"giggle-2":["home",923289,6627],"giggle-3":["home",929916,9187],"yawn-m-1":["home",939103,9735],"yawn-f-1":["home",948838,10284],"yawn-f-2":["home",959122,8638],"yawn-f-3":["home",967760,11747],"talk-m-1":["voices",0,15221],"talk-m-2":["voices",15221,15404],"talk-f-1":["voices",30625,17232],"talk-f-2":["voices",47857,17049],"talk-c-1":["voices",64906,12478],"talk-c-2":["voices",77384,14489],"ask-m-1":["voices",91873,17049],"ask-m-2":["voices",108922,15404],"soft-m-1":["voices",124326,10101],"soft-m-2":["voices",134427,10832],"soft-f-1":["voices",145259,9187],"soft-f-2":["voices",154446,11747],"argue-m-1":["voices",166193,15952],"argue-m-2":["voices",182145,15769],"argue-f-1":["voices",197914,11564],"argue-f-2":["voices",209478,14124],"laugh-m-1":["voices",223602,11381],"laugh-m-2":["voices",234983,11015],"laugh-m-3":["voices",245998,8089],"laugh-f-1":["voices",254087,6261],"laugh-f-2":["voices",260348,11015],"laugh-c-1":["voices",271363,11198],"laugh-c-2":["voices",282561,10649],"tale-m-1":["voices",293210,15952],"tale-m-2":["voices",309162,16867],"tale-f-1":["voices",326029,17232],"tale-f-2":["voices",343261,15952],"tale-wow-1":["voices",359213,16318],"tale-wow-2":["voices",375531,14307],"tale-hush-1":["voices",389838,15952],"tale-hush-2":["voices",405790,15404],"tune-m-1":["voices",421194,16501],"tune-f-1":["voices",437695,18695],"tune-f-2":["voices",456390,19244],"tune-f-3":["voices",475634,19244],"lullaby-m-1":["voices",494878,26924],"lullaby-m-2":["voices",521802,31495],"lullaby-m-3":["voices",553297,32775],"lullaby-f-1":["voices",586072,29118],"lullaby-f-2":["voices",615190,31312],"lullaby-f-3":["voices",646502,28935],"cough-m-1":["voices",675437,9369],"cough-m-2":["voices",684806,5529],"cough-f-1":["voices",690335,7724],"cough-f-2":["voices",698059,5347],"hum-1":["voices",703406,63495],"hum-2":["voices",766901,63495],"prayer-1":["rare",0,33689],"prayer-2":["rare",33689,33324],"prayer-3":["rare",67013,31495],"preach-m-1":["rare",98508,16135],"preach-m-2":["rare",114643,17598],"preach-f-1":["rare",132241,17964],"preach-f-2":["rare",150205,16684],"choir-1":["rare",166889,63495],"choir-2":["rare",230384,63495],"church-1":["rare",293879,28569],"church-2":["rare",322448,31678],"church-3":["rare",354126,28021],"feast-1":["rare",382147,63495],"feast-2":["rare",445642,63495],"cheer-1":["rare",509137,35518],"cheer-2":["rare",544655,32409],"cheer-3":["rare",577064,35518],"shout-1":["rare",612582,16135],"shout-2":["rare",628717,15952],"shout-3":["rare",644669,18695],"howl-1":["rare",663364,31129],"howl-2":["rare",694493,28204],"howl-3":["rare",722697,27472],"growl-1":["rare",750169,19792],"growl-2":["rare",769961,19609],"growl-3":["rare",789570,19792],"bear-1":["rare",809362,18695],"bear-2":["rare",828057,19061],"boar-1":["rare",847118,11564],"boar-2":["rare",858682,10832],"snake-1":["rare",869514,11747],"snake-2":["rare",881261,11747],"snake-3":["rare",893008,11381],"punch-1":["rare",904389,2421],"punch-2":["rare",906810,1507],"punch-3":["rare",908317,2421],"thunder-1":["rare",910738,27838],"thunder-2":["rare",938576,24912],"thunder-3":["rare",963488,29301],"blaze-1":["rare",992789,63495],"fanfare-1":["rare",1056284,11198],"fanfare-2":["rare",1067482,12295],"fanfare-3":["rare",1079777,12295],"harp-1":["rare",1092072,15221],"harp-2":["rare",1107293,14672],"harp-3":["rare",1121965,15587],"toll-1":["rare",1137552,18695],"door-1":["rare",1156247,4249],"door-2":["rare",1160496,7541],"twinkle-1":["rare",1168037,10284],"twinkle-2":["rare",1178321,10467],"slam-1":["luis",0,14855],"slam-2":["luis",14855,12478],"slam-3":["luis",27333,13575],"slam-4":["luis",40908,13758],"debris-1":["luis",54666,13392],"debris-2":["luis",68058,15038],"rush-1":["luis",83096,21438],"rush-2":["luis",104534,21438],"pass-1":["luis",125972,2604],"pass-2":["luis",128576,2787],"flip-1":["luis",131363,2787],"flip-2":["luis",134150,2787],"glint-1":["luis",136937,7175],"glint-2":["luis",144112,6992],"draw-1":["luis",151104,7541],"draw-2":["luis",158645,6627],"sheath-1":["luis",165272,5347],"sheath-2":["luis",170619,5164],"swish-1":["luis",175783,2238],"swish-2":["luis",178021,2604],"swish-3":["luis",180625,2055],"swish-4":["luis",182680,2421],"page-1":["luis",185101,8821],"page-2":["luis",193922,8089]}, packs = new Map();
+const grab = url => fetch('sounds/v/' + url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status));
+const bytes = name => { const a = AT[name]; if (!a) return grab(name + '.mp3'); if (!packs.has(a[0])) { const p = grab(a[0] + '.bin'); packs.set(a[0], p); p.catch(() => packs.delete(a[0])); } return packs.get(a[0]).then(b => b.slice(a[1], a[1] + a[2])); };
+const { riverX: bankX, deckY: deckAt } = m_src_sim_world_js;
+const files = new Map(), recent = new Map(), said = new Map(), held = new Map(), folk = new Map(), flock = new Map();
+let out = null, voices = 0, ear = null, quiet = 0, seenLog = null, seenRaid = null, seenBell = null, nextThunder = 0, nextWild = 0, seenBuildings = null;
+function bus() {
+  if (out) return out;
+  const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 4; press.release.value = 0.2;
+  out = ctx.createGain(); out.gain.value = 0.8; out.connect(press).connect(ctx.destination); return out;
+}
+function file(name) {
+  let c = files.get(name);
+  if (!c) {
+    files.set(name, c = { go: [] });
+    bytes(name).then(b => ctx.decodeAudioData(b))
+      .then(b => { c.b = b; for (const go of c.go) go(b); c.go = null; }).catch(() => { c.go = null; setTimeout(() => files.delete(name), 30000); });
+  }
+  return c;
+}
+// another version than last time; while that one is on its way, one that is already here
+function choose(name) {
+  const n = LIB[name][0], last = recent.get(name), k = n < 2 ? 1 : 1 + (last === undefined ? Math.floor(Math.random() * n) : (last + Math.floor(Math.random() * (n - 1))) % n), c = file(name + '-' + k);
+  recent.set(name, k);
+  if (!c.b) for (let i = 1; i <= n; i++) { const o = files.get(name + '-' + i); if (o?.b) return o; }
+  return c;
+}
+const playFile = (name, kind, v) => { const old = files.get(name); return old?.b ? play(kind, v, 0, { file: old, gap: 0 }) : (file(name), null); };
+const have = name => !!(LIB[name] && files.get(name + '-1')?.b);
+const ready = names => { if (ctx) for (const n of names) if (n === 'theme') file('theme-' + tune); else for (let i = 1; i <= (LIB[n]?.[0] || 0); i++) file(n + '-' + i); };
+// plays once. wait: for how many seconds it still makes sense if the file has to be fetched first
+function play(name, v = 1, pan = 0, { rate = 1, gap = 0.07, wait = 0, after = 0, file: given } = {}) {
+  if (!LIB[name] || !ctx || !prefs.effects || ctx.state !== 'running') return null;
+  v *= LIB[name][1]; const now = ctx.currentTime;
+  if (v < 0.012 || voices > 15 && !given || now - (said.get(name) ?? -9) < gap) return null;
+  const c = given || choose(name), h = { stop(soft = 0.06) { this.off = true; if (this.g) { const t = ctx.currentTime; this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(0, t, soft); this.s.stop(t + soft * 6); } } };
+  const go = b => {
+    if (h.off || !prefs.effects || ctx.currentTime - now > wait + 0.05) return;
+    const s = ctx.createBufferSource(), g = h.g = ctx.createGain(); h.s = s; s.buffer = b; s.playbackRate.value = rate; g.gain.value = v;
+    if (ctx.createStereoPanner && pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; s.connect(g).connect(p).connect(bus()); } else s.connect(g).connect(bus());
+    voices++; s.onended = () => { voices--; }; s.start(ctx.currentTime + after);
+  };
+  said.set(name, now); if (c.b) go(c.b); else if (wait && c.go) c.go.push(go); else return null;
+  return h;
+}
+// goes on for as long as it is asked for on every frame, then fades away; the ends are laid over each other so that no seam is heard
+function hold(name, v = 1, pan = 0, over = 0.6) {
+  if (!LIB[name] || !ctx || !prefs.effects || ctx.state !== 'running') return false;
+  const now = ctx.currentTime; let h = held.get(name);
+  if (!h) { h = { g: ctx.createGain(), next: 0, over, live: [], k: Math.floor(Math.random() * LIB[name][0]) }; h.g.gain.value = 0; if (ctx.createStereoPanner) { h.p = ctx.createStereoPanner(); h.g.connect(h.p).connect(bus()); } else h.g.connect(bus()); held.set(name, h); }
+  if (h.until < now) h.v = 0; h.until = now + 0.4; h.v = Math.max(h.at === now ? h.v : 0, v); if (h.v === v) h.pan = pan; h.at = now;
+  return !!file(name + '-' + (h.k % LIB[name][0] + 1)).b;
+}
+function tidy() {
+  const now = ctx.currentTime; let duck = 0;
+  for (const [name, h] of held) {
+    const on = h.until > now && prefs.effects, v = on ? h.v * LIB[name][1] : 0;
+    if (on && /^(dance|waltz|strum|choir|theme|journey)$/.test(name)) duck = Math.max(duck, Math.min(1, h.v * 1.4));
+    h.g.gain.setTargetAtTime(v, now, on ? 0.25 : 0.12); h.p?.pan.setTargetAtTime(h.pan || 0, now, 0.2);
+    if (!on && now > h.until + 0.9) { for (const s of h.live) try { s.stop(); } catch {} h.g.disconnect(); held.delete(name); continue; }
+    if (!on || now < h.next - 0.25) continue;
+    const c = file(name + '-' + (h.k % LIB[name][0] + 1)); if (!c.b) continue;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), at = Math.max(now, h.next), x = Math.min(h.over, c.b.duration / 4), first = !h.next || h.next < now, end = at + c.b.duration;
+    s.buffer = c.b; g.gain.setValueAtTime(first ? 1 : 0.0001, at); if (!first) g.gain.linearRampToValueAtTime(1, at + x); g.gain.setValueAtTime(1, end - x); g.gain.linearRampToValueAtTime(0.0001, end);
+    s.connect(g).connect(h.g); s.start(at); h.live = h.live.slice(-2).concat(s); h.next = end - x; h.k++;
+  }
+  // the game's music steps back while somebody plays
+  quiet += (Math.max(duck, now < themeEnds ? 0.9 : 0) - quiet) * 0.04;
+  // while he arrives everything else falls silent; afterwards it comes back little by little
+  const step = Math.min(0.1, now - (tidied || now)), still = now < filming; tidied = now; mute = Math.max(0, Math.min(1, mute + (still ? step / 0.8 : -step / 3)));
+  const k = (1 - 0.88 * quiet) * (1 - mute) ** 1.5; if (theme) theme.volume = 0.8 * k; if (own) own.volume = 0.35 * k; if (mute > 0.99) { theme?.pause(); own?.pause(); } else if (own?.paused && prefs.music && mute > 0) own.play().catch(() => {});
+}
+let themeEnds = 0, filming = 0, mute = 0, tidied = 0;
+
+// how loud and from which side something at x, z is heard: the ear is where the camera looks
+function hear(x, z, reach = 36) {
+  const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz); if (d > reach) return [0, 0];
+  return [ear.k * (1 - d / reach) ** 1.4, Math.max(-0.7, Math.min(0.7, (dx * ear.rx + dz * ear.rz) / 20))];
+}
+const pitch = id => 0.93 + (Math.abs(id * 37) % 16) / 100, any = a => a[Math.floor(Math.random() * a.length)];
+const due = (o, key, gap) => { const now = ctx.currentTime, t = o.next ||= {}; if (t[key] === undefined) { t[key] = now + Math.random() * Math.min(gap, 1.2); return false; } if (now < t[key]) return false; t[key] = now + gap * (0.85 + Math.random() * 0.3); return true; };
+const sexed = p => p.stage === 'child' ? 'c' : p.gender === 'female' ? 'f' : 'm', grown = p => p.gender === 'female' || p.stage === 'child' ? 'f' : 'm';
+
+// moments of a movement, as parts of its clip: the axe meets the trunk, a foot meets the ground
+const BEAT = { chopWood: [0.685], walk: [0.47, 0.97], run: [0.03, 0.53], carryWalk: [0.47, 0.97], carryRun: [0.03, 0.53] };
+function beat(o, f) {
+  const a = f?.current, c = a?.getClip?.(), marks = c && BEAT[c.name]; if (!marks) { o.clip = null; return null; }
+  const now = a.time / c.duration, was = o.clip === c.name ? o.part : now; o.clip = c.name; o.part = now;
+  return now !== was && marks.some(m => was < now ? was < m && now >= m : was < m || now >= m) ? c.name : null;
+}
+function step(o, f, x, z, v, pan, heavy) {
+  const b = beat(o, f); if (!b || b === 'chopWood' || v < 0.22) return b;
+  play(deckAt(x, z) !== null ? 'plank' : 'grass', v * (/un$/i.test(b) ? 1.3 : 0.9) * (heavy ? 1.2 : 1), pan, { rate: 0.9 + Math.random() * 0.2, gap: 0.05 });
+  return b;
+}
+
+// what somebody at work sounds like
+function atWork(s, p, t, o, f, hit, v, pan) {
+  const say = (name, gap, key = name, opt) => due(o, key, gap) && play(name, v, pan, { rate: pitch(p.id), ...opt }), sfxOf = (name, gap, key = name) => due(o, key, gap) && play(name, v, pan, { rate: 0.94 + Math.random() * 0.12 });
+  const swing = name => { if (f?.current?.getClip ? hit === 'chopWood' : due(o, name, 0.95)) play(name, v, pan, { rate: 0.94 + Math.random() * 0.12, gap: 0.03 }); };
+  switch (t.id) {
+    case 'wood': swing('chop'); break;
+    case 'stone': swing('pick'); break;
+    // short runs of blows with a breath between them
+    case 'build': o.blows ||= 4; if (due(o, 'nail', o.blows > 1 ? 0.5 : 1.5)) { o.blows = o.blows > 1 ? o.blows - 1 : 3 + Math.floor(Math.random() * 3); play('nail', v, pan, { rate: 0.88 + Math.random() * 0.2 }); } break;
+    case 'gather': sfxOf('berries', 1.9); break;
+    case 'straw': sfxOf('straw', 1.5); break;
+    case 'seeds': sfxOf(any(['seeds', 'berries']), 1.9, 'pick'); break;
+    case 'plant': sfxOf('dig', 1.6); break;
+    case 'herbs': sfxOf('herbs', 1.7); break;
+    case 'water': sfxOf('bucket', 3.6); break;
+    case 'fish': if (due(o, 'cast', o.cast ? 13 : 0.1)) { o.cast = 1; play('cast', v, pan); } break;
+    case 'swim': hold('swim', v, pan, 0.5); break;
+    case 'bathe': sfxOf('wash', 2.9); break;
+    case 'hunt': sfxOf('bush', 4.4); sfxOf('bow', 5.2); break;
+    case 'huntGoat': sfxOf('bow', 4.8); sfxOf(any(['goat', 'kid']), 5.6, 'prey'); break;
+    case 'capture': sfxOf('lasso', 3.6); sfxOf('goat', 4.4); break;
+    case 'explore': sfxOf('bush', 3.4); break;
+    case 'sleep': if (!o.yawned) { o.yawned = 1; play('yawn-' + grown(p), v, pan, { rate: p.stage === 'child' ? 1.25 : pitch(p.id), wait: 1 }); o.next = { ...o.next, breath: ctx.currentTime + 4 }; } else say(sexed(p) === 'm' && p.id % 2 ? 'snore' : 'breath', 4.2, 'breath'); break;
+    case 'eat': sfxOf(any(['chew', 'chew', 'bowl']), 1.9, 'meal'); break;
+    case 'drink': sfxOf('gulp', 1.8); break;
+    case 'cook': hold('sizzle', v, pan); sfxOf('bowl', 4.5); break;
+    case 'boil': hold('boil', v, pan); break;
+    case 'relax': if (!t.walking || t.t > 5) say('tune-' + (p.gender === 'female' ? 'f' : 'm'), 17, 'tune', { rate: p.stage === 'child' ? 1.2 : pitch(p.id) }); break;
+    case 'campfire': if (o.next?.laugh === undefined) due(o, 'laugh', 9); if (say('laugh-' + sexed(p), 15, 'laugh')) break; if (p.id % 4 === 0) say('talk-' + sexed(p), 6.5, 'talk'); break;
+    case 'dance': hold('dance', v, pan, 0.12); say('laugh-' + sexed(p), 14, 'laugh'); break;
+    case 'feast': hold('feast', v * 0.8, pan); if (t.role === 'eat') sfxOf(any(['chew', 'bowl', 'gulp']), 2.6, 'meal'); else { hold('dance', v * 0.8, pan, 0.12); say('laugh-' + sexed(p), 13, 'laugh'); } break;
+    case 'stories': if (p.id % 3 === 0) say(p.gender === 'female' ? 'tale-f' : any(['tale-m', 'tale-wow']), 3.6, 'tale'); else say('laugh-' + sexed(p), 16, 'laugh'); break;
+    case 'pray': sfxOf('prayer', 7.5); break;
+    case 'preach': say('preach-' + grown(p), 4.2, 'preach'); break;
+    case 'hymn': hold('choir', v, pan, 1.2); break;
+    case 'douse': case 'fightFire': sfxOf('douse', t.id === 'douse' ? 1.5 : 2.8); break;
+    case 'shear': sfxOf('snip', 0.85); break;
+    case 'clothes': sfxOf('sew', 2.2); break;
+    case 'bow': case 'arrows': sfxOf('whittle', 2); break;
+    case 'care': say('lullaby-' + grown(p), 6.5, 'song'); break;
+    case 'treat': sfxOf('mortar', 3.1); break;
+    case 'tend': sfxOf('munch', 3.4); break;
+    case 'defend': if (s.raid && Math.hypot(s.raid.x - p.x, s.raid.z - p.z) < 45) say('shout', 6, 'shout'); break;
+    case 'guest': if (!t.ok) break; if (t.kind === 'dance') hold('waltz', v, pan, 0.5); else say('talk-' + sexed(p), 5, 'talk'); break;
+    case 'joined': if (t.kind === 'story') say('laugh-' + sexed(p), 15, 'laugh'); else if (t.kind !== 'sing') { hold('dance', v, pan, 0.12); say('laugh-' + sexed(p), 14, 'laugh'); } break;
+    case 'social': together(s, p, t, o, v, pan); break;
+  }
+}
+// two people: they mumble in turns
+function together(s, p, t, o, v, pan) {
+  if (!t.lead) return;
+  const q = s.people.find(q => q.id === t.targetId); if (!q || q.task?.phase !== 'work') return;
+  if (t.type === 'couple') { hold('waltz', v, pan, 0.5); return; }
+  if (!due(o, 'turn', t.type === 'argue' ? 1.9 : t.type === 'chat' ? 2.9 : 4.6)) return;
+  const who = (o.turns = (o.turns || 0) + 1) % 2 ? p : q, k = sexed(who), opt = { rate: pitch(who.id) * (who.stage === 'child' && t.type === 'argue' ? 1.3 : 1) };
+  if (t.type === 'argue') play('argue-' + grown(who), v, pan, opt);
+  else if (t.type === 'chat') play(Math.random() < 0.16 ? 'laugh-' + k : k === 'c' ? 'talk-c' : any(['talk-', 'talk-', k === 'm' ? 'ask-' : 'talk-']) + k, v, pan, opt);
+  else if (Math.random() < 0.22) play(t.type === 'stars' ? 'twinkle' : 'laugh-' + k, v * 0.8, pan, opt);
+  else play('soft-' + grown(who), v, pan, opt);
+}
+
+// things that happen once, read from the camp log
+const NEWS = [[/ is finished!$/, 'fanfare'], [/have become a village/, 'cheer'], [/ was born! The baby/, 'harp'], [/are now a couple/, 'harp'], [/kid goat was born/, 'kid'], [/has died/, 'toll'], [/punched/, 'punch'], [/wild boar/, 'boar'], [/snake/, 'snake'],
+  [/joined your community/, 'cheer'], [/checked in at the hotel|would like to join/, 'door'], [/joined your herd|caught a goat/, 'goat'], [/arvest: /, 'straw'], [/driven off/, 'cheer'], [/demolished/, 'logs'], [/ moved\.$/, 'logs'], [/planned\. Assign/, 'logs'], [/ate \d+ food/, 'growl'], [/forest fire is out/, 'cheer'], [/is ill \(/, 'cough-m'], [/planted new trees/, 'dig']];
+function news(s) {
+  const log = s.log || [], last = log[log.length - 1]; if (seenLog === null || seenLog.s !== s) { seenLog = { s, last }; return; }
+  if (last === seenLog.last) return;
+  let i = log.length; while (i > 0 && log[i - 1] !== seenLog.last) i--; if (!i) i = log.length - 1; seenLog.last = last;
+  for (const e of log.slice(i).slice(-4)) for (const [re, name] of NEWS) if (re.test(e.text)) { play(name, 0.75, 0, { wait: 2, gap: 1 }); break; }
+}
+
+function village(s, L, selected, view) {
+  if (ctx.currentTime < filming) return; // all eyes on him
+  const e = view?.camera?.matrixWorld?.elements, far = view?.rig?.now?.dist ?? 40;
+  ear = { x: L.x, z: L.z, rx: e?.[0] ?? 1, rz: e?.[2] ?? 0, k: Math.min(1, 27 / Math.max(12, far)) ** 0.75 };
+  const now = ctx.currentTime, hour = Math.floor(s.time % 1440 / 60), night = hour >= 21 || hour < 6;
+  news(s);
+  for (const p of [...s.people, ...s.visitors]) {
+    if (p.dead) continue; let o = folk.get(p.id); if (!o) folk.set(p.id, o = {});
+    let [v, pan] = hear(p.x, p.z); if (p.id === selected && v) v = Math.max(v, 0.8 * ear.k);
+    const t = p.task, phase = t ? t.id + t.phase : '', f = view?.figures?.get(p.id), hit = v > 0 ? step(o, f, p.x, p.z, v, pan, t?.phase === 'return') : null;
+    if (phase !== o.phase) {
+      const was = o.phase; o.phase = phase; o.yawned = o.cast = o.blows = 0; if (o.next) o.next = { cough: o.next.cough, coo: o.next.coo };
+      if (was !== undefined && v) {
+        if (was === 'woodwork' && t?.phase === 'return') play('fell', v, pan, { wait: 1.5 });
+        if (was === 'fishwork' && p.carry?.fish) play('catch', v, pan, { wait: 1 });
+        if (/return$/.test(was) && p.lastHaul) play(p.lastHaul.wood ? 'logs' : p.lastHaul.stone ? 'stones' : p.lastHaul.water ? 'bucket' : 'sack', v, pan, { wait: 1 });
+        if (was === 'carework') play('giggle', v, pan, { wait: 1 });
+      }
+    }
+    if (!v) continue;
+    if (p.stage === 'baby') { if (p.attention < 35 ? due(o, 'cry', 4.4) : due(o, 'coo', 24)) play(p.attention < 35 ? 'cry' : any(['coo', 'giggle']), v, pan, { rate: pitch(p.id) }); continue; }
+    if (p.illness && p.illness.type !== 'injury' && due(o, 'cough', 16)) play('cough-' + grown(p), v, pan, { rate: pitch(p.id) });
+    if (p.punch > s.time && due(o, 'argue', 2.2)) play('argue-' + grown(p), v, pan, { rate: pitch(p.id) });
+    if (t?.phase === 'work') atWork(s, p, t, o, f, hit, v, pan);
+  }
+  // goats: in the pens, and wild ones in the mountains
+  for (const g of s.goats) {
+    let o = flock.get(g.id); if (!o) flock.set(g.id, o = { next: { baa: now + Math.random() * 9 } }); const [v, pan] = hear(g.x, g.z, 32); if (!v) continue;
+    if (due(o, 'baa', night ? 60 : 15)) play(g.id % 4 === 0 ? 'kid' : g.id % 5 === 0 ? 'billy' : 'goat', v, pan, { rate: pitch(g.id), gap: 0.8 });
+    if (!night && due(o, 'bell', 11)) play('bell', v, pan, { rate: pitch(g.id), gap: 0.6 });
+  }
+  if (s.wildGoats > 0 && now > nextWild) { nextWild = now + 9 + Math.random() * 10; const [v, pan] = hear(14, -55, 45); if (v && !night) play(any(['goat', 'billy', 'kid']), v * 0.8, pan, { rate: 0.9 + Math.random() * 0.2 }); }
+  // fires, the river, the church bell, thunder
+  for (const b of s.buildings) if (b.done && (b.lit || b.indoorFire)) { const [v, pan] = hear(b.x, b.z, 24); if (v) hold('fire', v * (b.lit ? 1 : 0.5), pan); }
+  { const w = [bankX(ear.z), ear.z], [v, pan] = hear(w[0], w[1], 30); if (v) hold('river', v, pan, 1); }
+  let near = null, best = 40; for (const t of s.trees) if (t.burn) { const d = Math.hypot(t.x - ear.x, t.z - ear.z); if (d < best) { best = d; near = t; } } if (near) { const [v, pan] = hear(near.x, near.z, 42); hold('blaze', v, pan, 1); }
+  const bell = s.buildings.find(b => b.type === 'church' && b.done), stroke = Math.floor(s.time / 1440) * 24 + hour; if (seenBell === null) seenBell = stroke; if (stroke !== seenBell) { seenBell = stroke; if (bell && (hour === 8 || hour === 12 || hour === 18)) play('church', 0.35 + 0.65 * hear(bell.x, bell.z, 70)[0], hear(bell.x, bell.z, 70)[1], { wait: 2 }); }
+  if (s.env?.rain) { nextThunder ||= now + 6 + Math.random() * 20; if (now > nextThunder) { nextThunder = now + 25 + Math.random() * 40; play('thunder', 0.5 + Math.random() * 0.5, Math.random() - 0.5, { rate: 0.85 + Math.random() * 0.25, wait: 3 }); } } else nextThunder = 0;
+  // wolves and bears
+  const r = s.raid; if (r) { const o = seenRaid?.start === r.start ? seenRaid : seenRaid = { start: r.start }; const [v, pan] = hear(r.x, r.z, 60); if (due(o, 'call', r.kind === 'bear' ? 8 : 10)) play(r.kind === 'bear' ? 'bear' : v > 0.5 ? 'growl' : 'howl', Math.max(0.3, v), pan, { wait: 2 }); }
+  // Luis
+  const a = view?.avatar, body = a?.figure; if (body?.root && !view.film) { const at = body.root.position, [v, pan] = hear(at.x, at.z); if (v) step(folk.get('luis') || folk.set('luis', {}).get('luis'), body, at.x, at.z, Math.min(1, v * 1.15), pan, true); }
+  if (folk.size > 300) folk.clear(); if (flock.size > 200) flock.clear();
+}
+
+// ---- Luis: the arrival, the sword, the guitar and the book
+const LUIS = ['slam', 'debris', 'rush', 'pass', 'flip', 'glint', 'theme', 'draw', 'sheath', 'swish', 'page', 'tale-m', 'tale-wow', 'tale-hush'];
+let taleVoice = null, themeOn = null, tune = 1;
+function recorded(name, i, v) {
+  if (name === 'ready') { ready(LUIS); return true; }
+  if (name === 'hush') { filming = 0; themeOn?.stop(0.12); themeOn = null; themeEnds = 0; return true; }
+  if (name === 'leave') { themeOn?.stop(0.35); themeOn = null; return true; }
+  if (name === 'strum') return hold('strum', v, 0, 0.35);
+  if (name === 'journey') return hold('journey', v, 0, 1.2);
+  if (name === 'stamp') return !!play('logs', v * 0.5, 0, { rate: 0.7 });
+  if (name === 'dance') return hold('dance', v, 0, 0.12);
+  if (name === 'swim') return hold('swim', v, 0, 0.5);
+  if (name === 'pluck') return held.has('strum') && have('strum');
+  if (name === 'tale') { taleVoice?.stop(); taleVoice = null; const k = ['tale-m', 'tale-m', 'tale-wow', 'tale-wow', 'tale-m', 'tale-hush', 'tale-wow', 'tale-wow', 'tale-m', 'tale-m', 'tale-wow'][i]; if (k) taleVoice = play(k, v, 0, { rate: [0.90, 0.98, 1, 0.86, 0.91, 0.94, 1.02, 1.06, 0.90, 0.98, 0.95][i], wait: 0.4, gap: 0 }); return true; }
+  if (name === 'rise') { filming = ctx.currentTime + 2; ready(LUIS); themeOn?.stop(); themeOn = null; themeEnds = 0; return false; }
+  // the great theme waits until he has landed: it begins when the camera moves in on him
+  if (name === 'swell') { themeOn?.stop(); themeOn = playFile('theme-' + tune, 'theme', v); themeEnds = themeOn ? ctx.currentTime + 6 : 0; return !!themeOn; }
+  if (name === 'slam') { const ok = play('slam', v); if (ok) play('debris', v, 0, { after: 0.3 }); return !!ok; }
+  return LIB[name] ? !!play(name, v, 0, { wait: files.get(name + '-1')?.b ? 0 : 0.5, rate: name === 'swish' ? 0.92 + Math.random() * 0.16 : 1 }) : false;
+}
+
+const arrival = (name, i = 0, v = 1) => { if (!ctx || !prefs.effects || ctx.state !== 'running') return; try { if (recorded(name, i, v)) return; } catch (err) { console.warn(err); } try { ARRIVAL[name]?.(ctx.currentTime + 0.01, i, v); } catch {} };
+
+return { LIB, play, held, unlock, arrival, prefs, update, toggle, chooseMusic, defaultMusic, chooseNature, removeNature, hasOwnMusic: () => !!own, hasNature: () => ownNature };
 })();
 
 const m_src_ui_hud_js = (() => {
@@ -7282,7 +8058,7 @@ function start(state) {
     if (byId(state, g.selected)?.dead) g.selected = living(state)[0]?.id;
     hostFrame(g, dt);
     g.view.render(dt, now / 1000, g.selected, { cinematic: g.cinematic });
-    m_src_ui_audio_js.update(state, g.view.rig.target, g.selected, !!g.speed && !blocked);
+    m_src_ui_audio_js.update(state, g.view.rig.target, g.selected, !!g.speed && !blocked, g.view);
     g.bubbles.update(state, g.view, now, !g.speed || !!blocked);
     if ((ui += dt) > 0.25 && !g.hud.holding) {
       ui = 0;
@@ -7328,8 +8104,9 @@ setInterval(() => game?.save(false), 30000);
 addEventListener('visibilitychange', () => { if (document.hidden) game?.save(false); });
 addEventListener('pagehide', () => game?.save(false));
 window.wildroots = { get game() { return game; } };
+m_src_render_hero_js.Hero.onSound = (name, i, at) => { const v = game?.view || window.wildroots.god?.view, d = v ? v.camera.position.distanceTo(at) : 20; if (d < 60) m_src_ui_audio_js.arrival(name, i, Math.min(1, 14 / d)); };
 let paintedDone = false, entry = 0;
-const paintedReady = m_src_render_painted_js.load().then(() => { paintedDone = true; }).catch(err => console.warn('Painted villagers could not load', err)); // until then, and if it fails, the drawn ones stay
+const paintedReady = m_src_render_painted_js.load().then(() => GOD ? m_src_render_hero_js.load().catch(err => console.warn('Luis could not load', err)) : 0).then(() => { paintedDone = true; }).catch(err => console.warn('Painted villagers could not load', err)); // until then, and if it fails, the drawn ones stay
 
 // ---- visits: the game master may knock on an open camp, and the player decides whether to let them in
 const topicFor = uid => `wildroots:camp:${uid}`;
@@ -7369,6 +8146,7 @@ const host = { uid: null, ch: null, busy: false, beat: 0, guest: null, asking: n
 const hideAsk = () => { clearTimeout(host.asking?.timer); host.asking = null; $('visit-ask')?.remove(); };
 function dropGuest(told) {
   if (host.guest && told) game?.hud.toast('Your visitor has left', 'good');
+  game?.view?.film?.stop();
   if (game?.view?.avatar) { game.view.scene.remove(game.view.avatar.figure.root); game.view.avatar = null; }
   host.guest = null;
   $('visit-bar')?.remove(); $('guest-card')?.remove();
@@ -7376,9 +8154,11 @@ function dropGuest(told) {
 }
 function answer(sid, ok) {
   hideAsk();
-  send(host.ch, 'answer', { sid, ok });
+  const land = ok && game ? m_src_render_arrival_js.spot(game.state, game.view.rig.now.yaw) : null;
+  send(host.ch, 'answer', { sid, ok, land });
   if (!ok || !game) return;
-  host.guest = { sid, p: godPerson(), seen: Date.now() };
+  host.guest = { sid, p: godPerson(), seen: Date.now(), land };
+  if (land) Object.assign(host.guest.p, { x: land.x, z: land.z, face_dir: land.f });
   Object.assign(host.guest, { tx: host.guest.p.x, tz: host.guest.p.z, walking: false });
   sendWorld();
   const bar = panel('visit-bar', 'top:calc(env(safe-area-inset-top) + 64px)');
@@ -7395,8 +8175,8 @@ const carriedOnes = s => living(s).filter(p => p.carried);
 
 // ---- what the visitor is doing, and who joins in
 const DANCES = ['dance', 'disco', 'twirl'];
-const ACTS = ['dance', 'story', 'sing', 'stars', 'sit', 'swim'];
-const actPose = a => !a ? null : a.k === 'dance' ? DANCES[a.style] : a.k === 'story' ? 'tell' : a.k === 'sing' ? 'sing' : a.k === 'swim' ? 'pool' : a.k === 'stars' ? 'stargaze' : 'pew';
+const ACTS = ['dance', 'story', 'sing', 'stars', 'sit', 'swim', 'attack'];
+const actPose = a => !a ? null : a.k === 'dance' ? DANCES[a.style] : a.k === 'story' ? 'tell' : a.k === 'sing' ? 'sing' : a.k === 'swim' ? 'pool' : a.k === 'stars' ? 'stargaze' : a.k === 'attack' ? m_src_render_hero_js.COMBOS[a.style] || 'combo3' : 'pew';
 const joiners = () => game ? living(game.state).filter(p => p.task?.id === 'joined') : [];
 function endParty() { for (const p of joiners()) p.task = null; }
 function partyFrame(g, dt) {
@@ -7486,6 +8266,7 @@ const hostEvents = {
     if (host.guest?.sid === sid) return;
     dropGuest(); hideAsk();
     const box = panel('visit-ask', 'top:30%');
+    m_src_render_hero_js.load().catch(() => {}); // fetched while they decide
     box.innerHTML = '<p style="margin:4px 0 10px">A very special guest 😎 would like to come in</p><p style="margin:0 0 10px;font-weight:400;font-size:12px;opacity:.8">They will see your camp while they are here.</p><button type="button" data-yes>Let them in</button> <button type="button" data-no>Not now</button>';
     translate(box);
     box.querySelector('[data-yes]').onclick = () => answer(sid, true);
@@ -7522,7 +8303,7 @@ const hostEvents = {
     Object.assign(v, { tx: x, tz: z, walking: !!m.w, seen: Date.now(), speed: finite(m.s, 8) || 4.5 });
     v.path = Array.isArray(m.path) ? m.path.slice(0, 20).map(n => ({ x: finite(n?.[0]), z: finite(n?.[1]) })) : [];
     v.p.face_dir = finite(m.f, 7);
-    v.act = ACTS.includes(m.a?.k) ? { k: m.a.k, style: [0, 1, 2].includes(m.a.style) ? m.a.style : 0 } : null;
+    v.armed = !!m.s2; v.act = ACTS.includes(m.a?.k) ? { k: m.a.k, style: [0, 1, 2].includes(m.a.style) ? m.a.style : 0 } : null;
     if (Math.hypot(x - v.p.x, z - v.p.z) > 3) { v.p.x = x; v.p.z = z; }
   },
   bye(m) { if (host.asking?.sid === m.sid) hideAsk(); if (fromGuest(m)) dropGuest(true); },
@@ -7591,15 +8372,25 @@ function hostSend() {
   }
   if (m.at || m.ids) send(host.ch, 'tick', m);
 }
+// the scene starts as soon as his body has arrived; after ten seconds without it he is simply there
+function arriveHere(g, v) {
+  if (!v.land || v.came) return;
+  v.waiting ??= Date.now(); const root = g.view.avatar.figure.root; root.visible = false;
+  if (!m_src_render_hero_js.ready && Date.now() - v.waiting < 10000) return;
+  v.came = true; root.visible = true;
+  if (!m_src_render_hero_js.ready || document.hidden) return;
+  document.querySelector('.modal [data-close], .modal .x')?.click();
+  m_src_render_arrival_js.begin(g.view, g.view.avatar, v.land, { tr, sound: m_src_ui_audio_js.arrival, onImpact: () => { for (const p of living(g.state)) if (Math.hypot(p.x - v.land.x, p.z - v.land.z) < 22 && p.task?.id !== 'sleep') { p.emote = { icon: '😮', until: g.state.time + 9 }; if (!p.task || p.task.phase === 'work') p.face_dir = Math.atan2(v.land.x - p.x, v.land.z - p.z); } } });
+}
 function hostFrame(g, dt) {
   const v = host.guest;
   if (!v) return;
-  if (!g.view.avatar) { g.view.avatar = { p: v.p, pose: 'idle', figure: new m_src_render_people_js.Figure(v.p, 'god') }; g.view.scene.add(g.view.avatar.figure.root); }
+  if (!g.view.avatar) { g.view.avatar = { p: v.p, pose: 'idle', figure: m_src_render_hero_js.make(v.p) }; g.view.scene.add(g.view.avatar.figure.root); }
   const path = v.path || [], p = v.p;
   if (path.length) {
     // a corner we are already past is skipped, so nobody steps backwards
     while (path.length > 1 && Math.hypot(path[1].x - p.x, path[1].z - p.z) < Math.hypot(path[1].x - path[0].x, path[1].z - path[0].z)) path.shift();
-    let step = v.speed * dt;
+    let step = v.speed * (m_src_render_hero_js.wet(p) ? 0.5 : 1) * dt;
     while (path.length && step > 0) {
       const to = path[0], dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
       if (d > 0.001) p.face_dir = Math.atan2(dx, dz);
@@ -7614,6 +8405,8 @@ function hostFrame(g, dt) {
   const meeting = meetFrame(g), held = carriedOnes(g.state);
   for (const p of held) Object.assign(p, inArms(v.p, p), { face_dir: v.p.face_dir });
   partyFrame(g, dt);
+  m_src_render_hero_js.current(g.view.avatar);
+  arriveHere(g, v); g.view.avatar.figure.drawSword?.(!!v.armed);
   g.view.avatar.pose = held.length ? carryPose(held[0], v.walking) : v.walking ? 'walk' : actPose(v.act) || meeting || 'idle';
 }
 setInterval(hostTick, 3000);
@@ -7638,7 +8431,9 @@ function startGod() {
   let state, view, walking, flag, path = [], goal = null, shape = '';
   let visit = null; // { sid, uid, camp, ch, live, seen }
 
-  const walkTo = point => { path = walking.route(p.x, p.z, point.x, point.z); goal = path[path.length - 1] || null; view.rig.follow = 'god'; };
+  // near by he walks; only a long way makes him run
+  let pace = 3;
+  const FAR = 15, walkTo = point => { const running = path.length > 0 && pace > 5; path = walking.route(p.x, p.z, point.x, point.z); goal = path[path.length - 1] || null; view.rig.follow = 'god'; let far = 0, at = p; for (const n of path) { far += Math.hypot(n.x - at.x, n.z - at.z); at = n; } pace = far > (running ? FAR * 0.6 : FAR) ? 7 : 3; };
   const shapeOf = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done]), s.trees.length]);
 
   function show(next) {
@@ -7660,7 +8455,7 @@ function startGod() {
       if (hit) { rise(); if (self()) self().dip = false; walkTo(hit.point); markActs(); }
     }, () => {});
     walking = m_src_sim_nav_js.godNav(state);
-    view.avatar = { p, pose: 'idle', figure: new m_src_render_people_js.Figure(p, 'god') };
+    view.avatar = { p, pose: 'idle', figure: m_src_render_hero_js.make(p) };
     view.scene.add(view.avatar.figure.root);
     flag = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), new THREE.MeshBasicMaterial({ color: '#63e6ff', side: THREE.DoubleSide, transparent: true, depthWrite: false }));
     flag.rotation.x = -Math.PI / 2; view.scene.add(flag);
@@ -7748,11 +8543,11 @@ function startGod() {
     const mine = m => visit === v && m.sid === v.sid;
     try {
       v.ch = await openChannel(camp.user_id, {
-        answer(m) { if (!mine(m) || v.live) return; v.seen = Date.now(); if (!m.ok) leave('They said not now.'); else message('They are letting you in…'); },
+        answer(m) { if (!mine(m) || v.live) return; v.seen = Date.now(); if (!m.ok) leave('They said not now.'); else { v.land = m.land && { x: finite(m.land.x), z: finite(m.land.z), f: finite(m.land.f, 7) }; message('They are letting you in…'); } },
         world(m) {
           if (!mine(m) || !m.state?.people) return;
           v.seen = Date.now();
-          if (!v.live) { v.live = true; list.hidden = true; show(prepare(m.state)); drawBar(); }
+          if (!v.live) { v.live = true; list.hidden = true; show(prepare(m.state)); drawBar(); if (v.land) land(v.land); }
           else merge(m.state, true);
         },
         tick(m) { if (mine(m) && v.live) { v.seen = Date.now(); patch(m); } },
@@ -7763,6 +8558,8 @@ function startGod() {
       send(v.ch, 'knock', { sid: v.sid });
     } catch (err) { console.warn(err); if (visit === v) leave('Could not reach that world.'); }
   }
+  // the same scene as the camp sees
+  function land(at) { const me = self(); if (me) { clearTimeout(me.later); Object.assign(me, { armed: false, act: null, seat: null, hearth: null, stood: null, dip: false, strikeAt: 0, again: false, changed: true }); markActs(); } Object.assign(p, { x: at.x, z: at.z, face_dir: at.f }); path = []; goal = null; Object.assign(view.rig.now, { x: at.x, z: at.z }); view.rig.target.set(at.x, 1.5, at.z); m_src_render_arrival_js.begin(view, view.avatar, at, { tr, sound: m_src_ui_audio_js.arrival, onDone: () => { view.rig.follow = 'god'; } }); }
   function leave(why) {
     const v = visit;
     if (!v) return;
@@ -7831,7 +8628,16 @@ function startGod() {
   function doAct(k) {
     const me = self();
     if (!me) return;
+    clearTimeout(me.later);
+    if (me.armed && k !== 'sword' && k !== 'attack') { if (me.act) rise(); me.armed = false; me.strikeAt = 0; me.again = false; me.changed = true; markActs(); me.later = setTimeout(() => { if (self() === me) doAct(k); }, 640); return; }
     if (k === 'bench') { const seat = nearest(seats()); if (seat) sitOn(seat); else toast('There is no free bench yet'); return; }
+    if (k === 'sword' || k === 'attack') {
+      const armed = k === 'attack' || !me.armed; me.changed = true;
+      if (k === 'attack' && me.act?.k === 'attack') { me.again = true; return; }
+      if (me.act || me.seat) { putDown(); rise(); } putDown(); me.meeting = null;
+      if (k === 'attack') { path = []; goal = null; me.strikeAt = performance.now() + (me.armed ? 0 : 680); }
+      me.armed = armed; markActs(); return;
+    }
     if (k === 'fire') {
       const b = nearest(unlit());
       if (!b) { toast('No fire to light (a fireplace needs a chimney)'); return; }
@@ -7855,14 +8661,15 @@ function startGod() {
     if ($('god-acts')) return;
     const bar = panel('god-acts', 'bottom:calc(env(safe-area-inset-bottom) + 14px)');
     bar.style.cssText += ';display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;width:94vw;max-width:460px';
-    bar.innerHTML = [['dance', '💃 Dance'], ['story', '📖 Story'], ['sing', '🎵 Sing'], ['stars', '✨ Stars'], ['swim', '🏊 Swim'], ['bench', '🪑 Bench'], ['fire', '🔥 Fire']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
+    bar.innerHTML = [['dance', '💃 Dance'], ['story', '📖 Story'], ['sing', '🎵 Sing'], ['stars', '✨ Stars'], ['bench', '🪑 Bench'], ['fire', '🔥 Fire'], ['sword', '🛡️ Draw sword'], ['attack', '⚔️ Attack']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
     translate(bar);
     bar.onclick = e => { const b = e.target.closest('[data-k]'); if (b) doAct(b.dataset.k); };
   }
   function markActs() {
     const me = self();
     for (const b of $('god-acts')?.querySelectorAll('[data-k]') || []) {
-      const k = b.dataset.k, on = k === me?.act?.k || k === 'bench' && !!me?.seat || k === 'swim' && !!me?.dip;
+      const k = b.dataset.k, on = k === me?.act?.k || k === 'bench' && !!me?.seat || k === 'swim' && !!me?.dip || k === 'sword' && !!me?.armed;
+      if (k === 'sword') { const s = [...b.childNodes].reverse().find(n => n.nodeType === 3 && n.textContent.trim() || n.nodeType === 1 && !n.classList.contains('ic') && n.textContent.trim()), t = tr(me?.armed ? 'Put sword away' : 'Draw sword'); if (s && !/🛡/.test(s.textContent) && s.textContent.trim() !== t) s.textContent = t; }
       b.style.outline = on ? '3px solid #ffd76a' : 'none';
     }
   }
@@ -7889,6 +8696,19 @@ function startGod() {
       p.x = me.stood.x + (x - me.stood.x) * ease; p.z = me.stood.z + (z - me.stood.z) * ease;
       p.face_dir = Math.atan2(-Math.sin(a) * 3.4, Math.cos(a) * 3.8);
     } else if (me.dip && me.act) me.dip = false;
+    if (me.armed) { // the river is near, or his arms are needed: away with it
+      const ahead = path.length ? 3.2 : 0, W = m_src_render_hero_js.wet;
+      if (W(p) || ahead && W({ x: p.x + Math.sin(p.face_dir) * ahead, z: p.z + Math.cos(p.face_dir) * ahead }) || visit?.meeting || visit?.carry || visit?.reach || me.seat || me.hearth || me.act && me.act.k !== 'attack') { me.armed = false; me.strikeAt = 0; me.changed = true; markActs(); }
+    }
+    view.avatar.figure.drawSword?.(!!me.armed);
+    if (me.strikeAt && performance.now() >= me.strikeAt) { me.strikeAt = 0; if (!path.length && !me.act) { me.combo = 1 - (me.combo ?? 1); me.act = { k: 'attack', style: me.combo, t: 0, at: performance.now(), gone: 0 }; me.changed = true; markActs(); } }
+    if (me.act?.k === 'attack') {
+      // each strike carries him forward, as far as the way is clear
+      const H = m_src_render_hero_js, a = me.act, c = H.COMBOS[a.style], now = performance.now(); a.t += Math.min(0.1, (now - a.at) / 1000); a.at = now;
+      const go = H.advance(c, a.t), step = go - a.gone, x = p.x + Math.sin(p.face_dir) * step, z = p.z + Math.cos(p.face_dir) * step; a.gone = go;
+      if (step > 0 && !walking.blocked(p.x + Math.sin(p.face_dir) * (step + 0.5), p.z + Math.cos(p.face_dir) * (step + 0.5))) { p.x = x; p.z = z; }
+      if (a.t > H.lasts(c) - 0.12) { me.act = null; me.changed = true; if (me.again) { me.again = false; doAct('attack'); } markActs(); }
+    }
     if (me.hearth) {
       const b = state.buildings.find(b => b.id === me.hearth);
       const near = b && Math.hypot(b.x - p.x, b.z - p.z) < 5.5;
@@ -7971,7 +8791,7 @@ function startGod() {
   const frame = now => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
     if (!visit?.live) state.time += dt / REAL_SECONDS_PER_MINUTE;
-    let step = (path.length > 2 ? 7 : 4.5) * dt;
+    let step = pace * (m_src_render_hero_js.wet(p) ? 0.5 : 1) * dt;
     const walk = path.length > 0;
     while (path.length && step > 0) {
       const to = path[0], dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
@@ -8006,6 +8826,7 @@ function startGod() {
     if (view.rig.follow === 'god') view.rig.focus(p.x, p.z);
     view.render(dt, now / 1000, undefined, { cinematic: false });
     view.ring.visible = view.marker.visible = false;
+    m_src_ui_audio_js.update(state, view.rig.target, undefined, true, view, true);
     requestAnimationFrame(frame);
   };
   addEventListener('visibilitychange', () => { if (!document.hidden && visit?.live) visit.seen = Date.now(); });
@@ -8020,13 +8841,13 @@ function startGod() {
     else if (!quiet) $('god-wait')?.remove();
     // a new route goes at once; while walking a few times a second is plenty, since they walk it too
     const fresh = goal !== sentGoal || v.changed;
-    if (v.live && (fresh || now - told > (path.length || v.act?.k === 'swim' ? 300 : 900))) {
+    if (v.live && (fresh || now - told > (v.act?.k === 'attack' ? 120 : path.length || v.act?.k === 'swim' ? 300 : 900))) {
       told = now; sentGoal = goal; v.changed = false;
-      send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0, s: path.length > 2 ? 7 : 4.5, path: path.slice(0, 20).map(n => [round(n.x), round(n.z)]), a: v.act && { k: v.act.k, style: v.act.style } });
+      send(v.ch, 'pos', { sid: v.sid, x: p.x, z: p.z, f: p.face_dir, w: path.length > 0, s: pace, path: path.slice(0, 20).map(n => [round(n.x), round(n.z)]), a: v.act && { k: v.act.k, style: v.act.style }, s2: !!v.armed });
     }
   }, 100);
   requestAnimationFrame(frame);
-  window.wildroots.god = { p, walkTo, knock, get state() { return state; }, get view() { return view; }, get path() { return path; }, get visit() { return visit; } };
+  window.wildroots.god = { land, p, walkTo, knock, get state() { return state; }, get view() { return view; }, get path() { return path; }, get visit() { return visit; } };
 }
 // ---- new version notice: GitHub Pages stamps every deploy with a new Last-Modified date
 const RESUME = 'wildroots-resume';
