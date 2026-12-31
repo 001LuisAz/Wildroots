@@ -2653,8 +2653,8 @@ const ETHNICITIES = {
   pacific:       { label: 'Pacific Islander', skins: ['#a5704a','#8f5c3b','#bc865c'], hair: ['#140e0c','#33211a','#5a3420','#8d8d8d'] },
 };
 const HAIR_COLORS = ['#121010','#2a1a12','#4a2e1d','#6b4226','#a0522d','#c99a4e','#e3c985','#8d8d8d'];
-const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls','buzz','slicked back','bald'];
-const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald','buzz','slicked back','locs'] };
+const HAIR_STYLES = ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','spiky','topknot','mohawk','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls','buzz','slicked back','side part','messy','undercut','bowl cut','bald'];
+const HAIR_BY_GENDER = { female: ['short','long','bun','curly','ponytail','bob','pigtails','braid','afro','space buns','twin braids','side braid','crown braid','high ponytail','waves','pixie','flower crown','half up','locs','long curls'], male: ['short','short','long','curly','ponytail','afro','spiky','topknot','mohawk','bald','buzz','slicked back','locs','side part','messy','undercut','bowl cut','bun'] };
 const BEARDS = ['none','stubble','moustache','goatee','short beard','full','long beard'];
 const OUTFITS = { female: ['dress','skirt','tunic','overalls','shirt','vest'], male: ['tunic','shirt','overalls','vest','coat','fur vest'] };
 // people saved before outfits existed still get one of their own
@@ -2884,7 +2884,7 @@ const adopt = async (name, file, moves) => { const clips = new Map(models.male.c
 async function load(base = 'characters/') {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => loader.loadAsync(base + f + '.glb', e => { came[f] = Math.min(SIZE[f] || 0, e.loaded); tell(); }).then(g => { came[f] = SIZE[f] || 0; tell(); return g; });
   // how much of the villagers has arrived, for the loading screen
-  const SIZE = {"blue-boy": 972780, "green-woman": 994612, "grey-woman": 950984, "man-moves": 535716, "man-wardrobe": 4223936, "rest-moves": 247860, "shepherd-girl": 1117020, "smock-man": 1000336, "stripe-boy": 1037156, "woman-moves": 94392, "woman-teal": 1101380, "women-wardrobe": 5369488}, came = {}, all = Object.values(window.playLuis || new URLSearchParams(location.search).has('god') ? Object.assign(SIZE, {'luis-moves': 161420, 'luis-sword': 569268, 'luis': 2008944}) : SIZE).reduce((a, b) => a + b), tell = () => { heard = Date.now(); window.meadow?.part(Object.values(came).reduce((a, b) => a + b, 0) / all); };
+  const SIZE = {"blue-boy": 979796, "green-woman": 994612, "grey-woman": 950984, "man-moves": 535716, "man-wardrobe": 4438056, "rest-moves": 247860, "shepherd-girl": 1118788, "smock-man": 904120, "stripe-boy": 1026416, "woman-moves": 94392, "woman-teal": 1101380, "women-wardrobe": 5431704}, came = {}, all = Object.values(window.playLuis || new URLSearchParams(location.search).has('god') ? Object.assign(SIZE, {'luis-moves': 161420, 'luis-sword': 569268, 'luis': 2008944}) : SIZE).reduce((a, b) => a + b), tell = () => { heard = Date.now(); window.meadow?.part(Object.values(came).reduce((a, b) => a + b, 0) / all); };
   fetchOne = get;
   const files = Object.entries(BODIES), [moves, wardrobe, hers, closet, rests, ...bodies] = await Promise.all(['man-moves', 'man-wardrobe', 'woman-moves', 'women-wardrobe', 'rest-moves', ...files.map(f => f[1])].map(get));
   const clips = new Map(moves.animations.map(c => [c.name, c]));
@@ -2904,7 +2904,7 @@ async function load(base = 'characters/') {
   // the women stand, walk and run in their own way
   const own = new Map(clips), info2 = { ...info, speeds: { ...info.speeds, ...hers.scene.children[0].userData.speeds } }; for (const c of hers.animations) own.set(c.name, c); hurry(own);
   const shared = await unpack(closet);
-  for (let i = 0; i < files.length; i++) { const n = files[i][0], she = CAST.female.includes(n); models[n] = fitted(await unpack(bodies[i]), moves.scene, she ? own : clips, she ? info2 : info); if (she) models[n].shared = shared; }
+  for (let i = 0; i < files.length; i++) { const n = files[i][0], she = CAST.female.includes(n); models[n] = fitted(await unpack(bodies[i]), moves.scene, she ? own : clips, she ? info2 : info); models[n].shared = she || CAST.girl.includes(n) ? shared : models.male; }
   shared.rest = Object.fromEntries(CAST.female.map(n => [n, models[n].rest]));
 }
 // a body with its own joints: the same bones, set where this person's joints are
@@ -2936,19 +2936,29 @@ async function unpack(file) {
 }
 
 // ---- what each man looks like
-const HAIR = { short: 'short', bald: null, buzz: 'buzz', 'slicked back': 'slick', long: 'long', curly: 'curly', ponytail: 'ponytail', afro: 'afro', spiky: 'spiky', topknot: 'topknot', bun: 'topknot', mohawk: 'mohawk', locs: 'locs' };
-const BEARD = { stubble: ['stubble'], moustache: ['chin', 'beard_moustache'], goatee: ['chin', 'beard_goatee'], 'short beard': ['beard_short'], full: ['beard_full'], 'long beard': ['beard_full', 'beard_longbeard'] };
+const HAIR = { short: 'short', 'side part': 'sidepart', messy: 'messy', undercut: 'undercut', 'bowl cut': 'bowl', bald: null, buzz: 'buzz', 'slicked back': 'slick', long: 'long', curly: 'curly', ponytail: 'ponytail', afro: 'afro', spiky: 'spiky', topknot: 'topknot', bun: 'bun', mohawk: 'mohawk', locs: 'locs' };
+const BEARD = { stubble: ['stubble'], moustache: ['chin', 'beard_moustache'], goatee: ['chin', 'beard_goatee'], 'short beard': ['chin', 'beard_short'], full: ['chin', 'beard_full'], 'long beard': ['chin', 'beard_full', 'beard_longbeard'] };
 const DRESS = { tunic: ['embroidered', 'belted', 'tunic'], shirt: ['striped', 'checked', 'plain'], overalls: ['overalls', 'overalls2'], vest: ['waistcoat', 'vest'], coat: ['coat'], 'fur vest': ['fur'], warm: ['wintercoat'] };
 const pickFrom = (list, n) => list[Math.abs(n) % list.length];
 // the face goes with the skin: deep, fair, or older
 const light = hex => { const n = parseInt((hex || '#c99').slice(1), 16); return ((n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 const womanOf = p => light(p.skin) < 0.5 ? 'green' : /^#(8d8d8d|6b6b6b)$/i.test(p.hair) ? 'grey' : pickFrom(light(p.skin) < 0.66 ? ['green', 'teal', 'grey'] : ['teal', 'grey', 'teal'], (p.seed ?? p.id ?? 0) + (p.name || '').length);
 const YOUNG = new Set([...CAST.girl, ...CAST.boy]);
+// these keep the clothes they were drawn in, but wear any hair
+const DRAWN = new Set(['smock', ...YOUNG]);
+const ownHair = p => YOUNG.has(bodyOf(p)) && (p.hairStyle === 'own' || !!p.painted);
 const bodyOf = p => models[p.body] && YOUNG.has(p.body) === (p.stage === 'child') ? p.body : p.stage === 'child' ? pickFrom(CAST[p.gender === 'female' ? 'girl' : 'boy'], (p.seed ?? p.id ?? 0) * 2 + (p.name || '').length) : p.gender === 'female' ? womanOf(p) : pickFrom(CAST.male, (p.seed ?? p.id ?? 0) * 2 + (p.name || '').length);
 const HERS = { short: 'short', long: 'long', bun: 'bun', curly: 'curls', ponytail: 'ponytail', bob: 'bob', pigtails: 'pigtails', braid: 'braid', afro: 'afro', spiky: 'pixie', topknot: 'topbun', mohawk: 'pixie', 'space buns': 'space', 'twin braids': 'twin', 'side braid': 'sidebraid', 'crown braid': 'crown', 'high ponytail': 'high', waves: 'waves', pixie: 'pixie', 'flower crown': 'long', 'half up': 'halfup', locs: 'locs', 'long curls': 'bigcurls', buzz: 'pixie', 'slicked back': 'bun', bald: 'pixie' };
 const dressOf = p => p.clothes && !p.chosen ? 'warm' : m_src_data_js.outfitOf(p);
 function lookOf(p) {
   const body = bodyOf(p), m = models[body], own = m.wear.look;
+  if (DRAWN.has(body)) {
+    const base = own.filter(n => n !== 'hair' && n !== 'band' && n !== 'chin'), cut = p.painted ? 'short' : p.hairStyle;
+    if (ownHair(p)) return [...base, 'skull_' + body, 'crown_' + body, 'hair', 'band'];
+    if (p.gender === 'female') return [...base, 'skull_' + body, 'crown_' + body, 'hair_' + (HERS[cut] || 'waves'), ...(cut === 'flower crown' ? ['flowers'] : [])];
+    const h = cut in HAIR ? HAIR[cut] : 'messy', beard = body !== 'smock' ? [] : [...new Set(['chin', ...(BEARD[p.painted ? 'full' : p.beard] || [])])];
+    return [...base, 'skull_' + body, ...(h || body !== 'smock' ? ['crown_' + body, ...(h && h !== 'buzz' ? ['hair_' + h] : [])] : ['bald_' + body]), ...(beard.includes('stubble') ? beard.filter(n => n !== 'chin') : beard)];
+  }
   if (m.shared && !p.painted) {
     const sets = m.shared.wear.outfits, set = pickFrom(sets[dressOf(p)] || sets.dress, p.variant ?? Math.abs(p.seed ?? p.id ?? 0) + (p.name || '').length);
     return ['head', 'lids', 'mouth', 'skull_' + body, 'crown_' + body, 'hair_' + (HERS[p.hairStyle] || 'waves'), ...(p.hairStyle === 'flower crown' ? ['flowers'] : []), ...set, 'shoes'];
@@ -2957,7 +2967,7 @@ function lookOf(p) {
   if (p.gender === 'female') return ['head', 'lids', 'mouth', 'arms', 'legs', 'hair', 'dress', 'apron', 'white', 'shoes'];
   const id = Math.abs(p.seed ?? p.id ?? 0), hair = p.hairStyle in HAIR ? HAIR[p.hairStyle] : 'long';
   const dress = p.clothes && !p.chosen ? pickFrom(['wintercoat', 'fur'], p.outfit === 'fur vest' ? 1 : 0) : pickFrom(DRESS[m_src_data_js.outfitOf(p)] || DRESS.tunic, p.variant ?? id);
-  return [hair === 'short' ? 'head' : 'headbare', hair ? 'hair_' + hair : 'scalp', ...(BEARD[p.stage === 'child' ? 'none' : p.beard] || ['chin']), ...models.male.wear.outfits[dress], 'shoes', 'hands', 'eyes', 'mouth'];
+  return ['headbare', 'scalp', ...(hair && hair !== 'buzz' ? ['crown_male'] : []), ...(hair ? ['hair_' + hair] : []), ...(BEARD[p.stage === 'child' ? 'none' : p.beard] || ['chin']), ...models.male.wear.outfits[dress], 'shoes', 'hands', 'eyes', 'mouth'];
 }
 // hair is made on one head and clothes on one body; this moves each point to where it belongs on another
 function fitting(ref, body, shared, rest) {
@@ -2986,7 +2996,7 @@ function sew(names, level, body) {
   if (sewn.has(key)) return sewn.get(key);
   // from her own things first, then from the wardrobe the women share, which is taken in to fit her
   const find = (n, from, two) => { const a = from.wear.alias[n], o = from.parts[(a ? a[0] : n) + '@' + level]; return o && { g: o.geometry, slot: (a ? a[2] : o.userData.slot) + (two ? 8 : 0), cell: from.wear.cells[a ? a[1] : o.userData.cell], moves: o.userData.moves, fit: two ? fitting(o.userData.ref, body, shared, rest) : null }; };
-  const mixed = shared && names.some(n => n.startsWith('skull_')), list = names.map(n => mixed && find(n, shared, true) || find(n, { parts, wear })).filter(Boolean);
+  const mixed = shared && names.some(n => n.startsWith('skull_')), mine = DRAWN.has(body), list = names.map(n => mine && find(n, { parts, wear }) || mixed && find(n, shared, true) || !mine && find(n, { parts, wear })).filter(Boolean);
   const n = list.reduce((s, l) => s + l.g.attributes.position.count, 0), m = list.reduce((s, l) => s + l.g.index.count, 0);
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), ji = new Uint8Array(n * 4), jw = new Uint8Array(n * 4), part = new Uint8Array(n), index = n > 65535 ? new Uint32Array(m) : new Uint16Array(m);
   const shapes = level || !list.some(l => l.moves) ? [] : ['blink', 'smile', 'frown', 'surprise', 'anger', 'mouthOpen'], deltas = shapes.map(() => new Float32Array(n * 3));
@@ -3041,6 +3051,11 @@ const NONE = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));
 const SKIRT = ['#7a4a3c', '#4f5f7d', '#6b7d4c', '#8d5a7a', '#a8784a', '#4a6b66', '#7a3f48', '#8a8068'];
 function tintsFor(p, look) {
   const body = bodyOf(p), m = models[body], U = m.wear.usual;
+  if (DRAWN.has(body)) {
+    const { tints, usual } = ownColours(p, U), plain = p.painted || !p.chosen && Math.abs(p.seed ?? p.id ?? 0) % 5 < 1, one = new THREE.Vector3(1, 1, 1);
+    const g = greyTints({ ...p, gender: 'male', hair: plain && ownHair(p) ? hexOf(U.hair) : p.painted ? '#9a7d6c' : p.hair }, look);
+    return { tints, usual, tints2: [tints[0], ...g.slice(1, 6), one, one] };
+  }
   if (m.shared && !p.painted) {
     const id = Math.abs(p.seed ?? p.id ?? 0), S = m.shared.wear.skin, lin = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace), me = lin(S[body]), her = lin(S.teal), s = new THREE.Color(p.skin), keep = 0.72;
     const skin = new THREE.Vector3(...['r', 'g', 'b'].map(k => Math.max(0.4, Math.min(1.12, s[k] / me[k] * keep + 1 - keep)))); skin.y = Math.min(skin.y, skin.x * 1.12); skin.z = Math.min(skin.z, skin.x * 1.15);
@@ -3102,7 +3117,7 @@ class Painted extends Figure {
     this.bones = {}; let first = null;
     this.person.traverse(o => { if (o.isBone || /Grip$/.test(o.name)) this.bones[o.name] = o; if (o.isSkinnedMesh) first = o; });
     this.skeleton = first.skeleton; this.home = first.parent; first.removeFromParent();
-    this.look = lookOf(p); this.kindOf = bodyOf(p) === 'male' ? 'male' : 'other'; this.skirt = this.look.some(n => /^(skirt|dress)/.test(n)); this.cloth = tintable(m.sheet, tintsFor(p, this.look), p.painted ? null : m.shared);
+    this.look = lookOf(p); this.kindOf = bodyOf(p) === 'male' ? 'male' : 'other'; this.skirt = this.look.some(n => /^(skirt|dress)/.test(n)); this.cloth = tintable(m.sheet, tintsFor(p, this.look), p.painted && !DRAWN.has(this.bodyName) ? null : m.shared);
     this.levels = [null, null, null]; this.level(1);
 { // no two men are built quite the same
       const n = this.id * 7 + 3, tall = p.stage === 'child' ? 0.66 : 0.94 + (Math.abs(n) % 11) / 90, wide = 0.93 + (Math.abs(n * 5) % 9) / 60;
@@ -3326,19 +3341,21 @@ const begin = camera => { eye = camera.position; nearLeft = NEAR_MAX; frame++; }
 const make = (p, kind) => has(p) && kind !== 'god' && kind !== 'raider' ? new Painted(p, kind) : new Figure(p, kind);
 const keyFor = p => has(p) ? Painted.keyFor(p) : Figure.keyFor(p);
 // which clothes there are to choose from, and what colours a person is wearing now
-const choices = p => { const m = models[bodyOf(p)], own = !m?.shared && m?.wear.look; return own ? [] : p.gender === 'female' ? Object.entries(m.shared.wear.outfits).map(([k, v]) => [k, v.length]) : Object.entries(DRESS).map(([k, v]) => [k, v.length]); };
-const NATURAL = { teal: { hairStyle: 'waves', outfit: 'dress', variant: 0 }, grey: { hairStyle: 'short', outfit: 'shirt', variant: 2 }, green: { hairStyle: 'long curls', outfit: 'warm', variant: 0 } };
+const choices = p => { const m = models[bodyOf(p)], own = DRAWN.has(bodyOf(p)); return own ? [] : p.gender === 'female' ? Object.entries(m.shared.wear.outfits).map(([k, v]) => [k, v.length]) : Object.entries(DRESS).map(([k, v]) => [k, v.length]); };
+const styles = p => { const list = [...new Set(m_src_data_js.HAIR_BY_GENDER[p.gender])]; return YOUNG.has(bodyOf(p)) ? ['own', ...list.filter(h => h !== 'bald')] : list; };
+const hexOf = a => '#' + a.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+const NATURAL = { smock: { hairStyle: 'short', beard: 'full', hair: '#9a7d6c' }, blue: { hairStyle: 'own' }, stripe: { hairStyle: 'own' }, shepherd: { hairStyle: 'own' }, teal: { hairStyle: 'waves', outfit: 'dress', variant: 0 }, grey: { hairStyle: 'short', outfit: 'shirt', variant: 2 }, green: { hairStyle: 'long curls', outfit: 'warm', variant: 0 } };
 // before the first change: hold on to the face, and write down the look they already have
 function settle(p) {
   if (p.chosen) return;
-  const body = bodyOf(p), m = models[body], U = m.wear.usual, id = Math.abs(p.seed ?? p.id ?? 0), hex = a => '#' + a.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
-  if (U && (p.painted || !m.shared && id % 5 < 1)) { p.hair = hex(U.hair); p.cloth = hex(U.top); if (U.bottom) p.bottom = hex(U.bottom); }
+  const body = bodyOf(p), m = models[body], U = m.wear.usual, id = Math.abs(p.seed ?? p.id ?? 0);
+  if (U && (p.painted || DRAWN.has(body) && id % 5 < 1)) { if (U.hair && (!DRAWN.has(body) || ownHair(p))) p.hair = hexOf(U.hair); p.cloth = hexOf(U.top); if (U.bottom) p.bottom = hexOf(U.bottom); }
   if (p.painted && NATURAL[body]) Object.assign(p, NATURAL[body]);
-  else if (m.shared) { const k = dressOf(p), n = (m.shared.wear.outfits[k] || m.shared.wear.outfits.dress).length; p.outfit = k; p.variant ??= (id + (p.name || '').length) % n; }
+  else if (m.shared && !DRAWN.has(body)) { const k = dressOf(p), n = (m.shared.wear.outfits[k] || m.shared.wear.outfits.dress).length; p.outfit = k; p.variant ??= (id + (p.name || '').length) % n; }
   else if (body === 'male') { if (p.clothes) { p.outfit = p.outfit === 'fur vest' ? 'fur vest' : 'warm'; p.variant = 0; } else { p.outfit = m_src_data_js.outfitOf(p); p.variant ??= id % (DRESS[p.outfit] || DRESS.tunic).length; } }
   p.seed = id; p.body = body; p.painted = false; p.chosen = 1;
 }
-return { heard: () => heard, load: base => loaded = load(base), loaded: () => loaded, fetchOne: f => fetchOne(f), adopt,  make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, settle, CAST, MEN: ['male', 'smock'] };
+return { heard: () => heard, load: base => loaded = load(base), loaded: () => loaded, fetchOne: f => fetchOne(f), adopt,  make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, styles, settle, CAST, MEN: ['male', 'smock'] };
 })();
 
 // ---- src/render/stage.js
@@ -5973,7 +5990,7 @@ Wells and infrastructure. Construction work is 30% faster.=Poços e infraestrutu
 Organised farming. Harvests are 50% larger.=Cultivo organizado. Colheitas 50% maiores.
 A healer's house. Illness passes twice as fast.=Uma casa de curandeiro. As doenças passam em metade do tempo.
 Collect wood=Apanhar madeira|Gather berries & fruit=Apanhar bagas e fruta|Cut straw=Cortar palha|Collect seeds=Apanhar sementes|Plant trees=Plantar árvores|Hunt=Caçar|Explore=Explorar|Collect water=Recolher água|Fish=Pescar|Swim=Nadar|Bathe=Tomar banho|Collect stones=Apanhar pedras|Search medicinal herbs=Procurar ervas medicinais|Hunt goats=Caçar cabras|Capture a goat=Capturar uma cabra|Sleep=Dormir|Eat=Comer|Drink=Beber|Construct=Construir|Cook meals=Cozinhar|Boil water=Ferver água|Relax in nature=Relaxar na natureza|Campfire gathering=Convívio à fogueira|Dance=Dançar|Tell stories=Contar histórias|Put out campfire=Apagar a fogueira|Fight forest fire=Combater o incêndio|Make wool clothing=Fazer roupa de lã|Craft a bow=Fazer um arco|Craft arrows=Fazer flechas|Care for baby=Cuidar do bebé|Treat the sick=Tratar os doentes|Tend goats=Tratar das cabras|Defend settlement=Defender o acampamento|Meeting a traveller=Encontro com um viajante
-Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|✂️ Change look=✂️ Mudar visual|Hair=Cabelo|Jobs=Tarefas|Pause=Pausa|Normal speed=Velocidade normal|Fast=Rápido|Very fast=Muito rápido|Beds=Camas|Babies born=Bebés nascidos|Trees planted=Árvores plantadas|Trees felled=Árvores cortadas|Satisfaction=Satisfação|Graphics=Gráficos|Sound=Som|Help=Ajuda|People=Pessoas|wool clothes=roupa de lã|Beard=Barba|Clothes=Roupa|Face=Rosto|Face shape=Formato do rosto|Person=Pessoa|Child=Criança|Main colour=Cor principal|Skirt colour=Cor da saia|Trousers colour=Cor das calças|Apron, vest or scarf=Avental, colete ou cachecol|No beard=Sem barba|Undo=Desfazer|🎲 Surprise me=🎲 Surpreende-me|Done=Pronto|Whole body=Corpo inteiro|Close up=De perto|Turn around=Rodar|With apron=Com avental|Flowery=Florido|Checked=Aos quadrados|Embroidered=Bordado|Checked skirt=Saia aos quadrados|Striped shirt=Camisa às riscas|Flowery skirt=Saia florida|With shawl=Com xaile|Plain=Liso|Pinafore=Jardineira de saia|Checked shirt=Camisa aos quadrados|With scarf=Com cachecol|Striped=Às riscas|With skirt=Com saia|Dotted shirt=Camisa às pintas|Jacket=Casaco|Fur vest=Colete de pele|Jacket and scarf=Casaco e cachecol|Wool shawl=Xaile de lã|With belt=Com cinto|Plain shirt=Camisa lisa|Short=Curto|Long=Comprido|Long coat=Casaco comprido|Winter coat=Casaco de inverno|Warm clothes=Roupa quente|Waistcoat=Colete|Dress=Vestido|Skirt=Saia|Tunic=Túnica|Overalls=Jardineiras|Shirt=Camisa|Coat=Casaco|Children keep their own hairstyle. You can change its colour.=As crianças mantêm o seu penteado. Podes mudar a cor.|This face keeps its own hair and beard. Pick another face to try other styles.=Este rosto mantém o seu cabelo e barba. Escolhe outro rosto para experimentar outros estilos.|These clothes keep their cut. You can change the colours.=Esta roupa mantém o seu corte. Podes mudar as cores.|Change look=Mudar visual|Beard and moustache=Barba e bigode|Outfit=Fato|none=nenhum|stubble=barba curta|moustache=bigode|goatee=pera|full=barba cheia|long beard=barba comprida|dress=vestido|skirt=saia e blusa|tunic=túnica|overalls=jardineiras|shirt=camisa|vest=colete|bob=à tigela|pigtails=totós|braid=trança|afro=afro|spiky=espetado|topknot=puxo|mohawk=crista|buzz=rapado|slicked back=para trás|short beard=barba aparada|coat=casaco|fur vest=colete de pele|👀 See=👀 Ver|Dance together=Dançar juntos|Go camping together=Acampar juntos
+Chat=Conversar|Argue=Discutir|Talk privately=Conversar a sós|Walk together=Passear juntos|Spend time alone=Passar tempo a dois|Watch the stars=Ver as estrelas|✂️ Change look=✂️ Mudar visual|Hair=Cabelo|Jobs=Tarefas|Pause=Pausa|Normal speed=Velocidade normal|Fast=Rápido|Very fast=Muito rápido|Beds=Camas|Babies born=Bebés nascidos|Trees planted=Árvores plantadas|Trees felled=Árvores cortadas|Satisfaction=Satisfação|Graphics=Gráficos|Sound=Som|Help=Ajuda|People=Pessoas|wool clothes=roupa de lã|Beard=Barba|Clothes=Roupa|Face=Rosto|Face shape=Formato do rosto|Person=Pessoa|Child=Criança|Main colour=Cor principal|Skirt colour=Cor da saia|Trousers colour=Cor das calças|Apron, vest or scarf=Avental, colete ou cachecol|No beard=Sem barba|Own hair=Cabelo próprio|Undo=Desfazer|🎲 Surprise me=🎲 Surpreende-me|Done=Pronto|Whole body=Corpo inteiro|Close up=De perto|Turn around=Rodar|With apron=Com avental|Flowery=Florido|Checked=Aos quadrados|Embroidered=Bordado|Checked skirt=Saia aos quadrados|Striped shirt=Camisa às riscas|Flowery skirt=Saia florida|With shawl=Com xaile|Plain=Liso|Pinafore=Jardineira de saia|Checked shirt=Camisa aos quadrados|With scarf=Com cachecol|Striped=Às riscas|With skirt=Com saia|Dotted shirt=Camisa às pintas|Jacket=Casaco|Fur vest=Colete de pele|Jacket and scarf=Casaco e cachecol|Wool shawl=Xaile de lã|With belt=Com cinto|Plain shirt=Camisa lisa|Short=Curto|Long=Comprido|Long coat=Casaco comprido|Winter coat=Casaco de inverno|Warm clothes=Roupa quente|Waistcoat=Colete|Dress=Vestido|Skirt=Saia|Tunic=Túnica|Overalls=Jardineiras|Shirt=Camisa|Coat=Casaco|Children keep their own hairstyle. You can change its colour.=As crianças mantêm o seu penteado. Podes mudar a cor.|This face keeps its own hair and beard. Pick another face to try other styles.=Este rosto mantém o seu cabelo e barba. Escolhe outro rosto para experimentar outros estilos.|These clothes keep their cut. You can change the colours.=Esta roupa mantém o seu corte. Podes mudar as cores.|Change look=Mudar visual|Beard and moustache=Barba e bigode|Outfit=Fato|none=nenhum|stubble=barba curta|moustache=bigode|goatee=pera|full=barba cheia|long beard=barba comprida|dress=vestido|skirt=saia e blusa|tunic=túnica|overalls=jardineiras|shirt=camisa|vest=colete|bob=à tigela|pigtails=totós|braid=trança|afro=afro|spiky=espetado|topknot=puxo|mohawk=crista|buzz=rapado|slicked back=para trás|side part=risco ao lado|messy=despenteado|undercut=rapado dos lados|bowl cut=corte à tigela|short beard=barba aparada|coat=casaco|fur vest=colete de pele|👀 See=👀 Ver|Dance together=Dançar juntos|Go camping together=Acampar juntos
 👋 Greet=👋 Cumprimentar|Greet=Cumprimentar|Share food=Partilhar comida|Trade wood for herbs=Trocar madeira por ervas|Insult=Insultar|Invite to join=Convidar a ficar
 Forest=Floresta|River=Rio|Mountain=Montanha|Camp=Acampamento|Soil=Solo|Progress=Progresso|🎵 Music=🎵 Música|🔊 Sounds=🔊 Sons|📁 My own music=📁 A minha música|Game music=Música do jogo|New version available=Há uma versão nova|Update=Atualizar|🚪 Log out=🚪 Terminar sessão|Could not load your cloud save. Check your connection.=Não foi possível carregar o jogo da conta. Verifique a ligação.|Try again=Tentar de novo|Play the copy on this device=Jogar a cópia deste dispositivo|progress=progresso|Village=Aldeia
 Spring=Primavera|Summer=Verão|Autumn=Outono|Winter=Inverno
@@ -6587,7 +6604,7 @@ return { portrait };
 const m_src_ui_dressing_js = (() => {
 const photos = m_src_ui_photo_js, painted = m_src_render_painted_js;
 const { translate, tr } = m_src_ui_i18n_js;
-const { HAIR_BY_GENDER, HAIR_STYLES, BEARDS, FACES, ETHNICITIES } = m_src_data_js;
+const { BEARDS, FACES, ETHNICITIES } = m_src_data_js;
 const HAIR = ['#121010', '#2a1a12', '#4a2e1d', '#6b4226', '#8a3b22', '#a0522d', '#b5562b', '#c99a4e', '#d9a55a', '#e3c985', '#6b6b6b', '#8d8d8d', '#d8d5cc'];
 const CLOTH = ['#c0544a', '#8e3b46', '#d9822b', '#d9b13b', '#6f9a4a', '#4f6b3c', '#3f8f88', '#4a76b0', '#39527a', '#7d64a8', '#c96b8b', '#8a6a46', '#6e6248', '#5c5a50', '#e6dcc3'];
 const EARTH = ['#4a3626', '#6e5a3c', '#8a6a46', '#5c5a50', '#3f3a38', '#39424f', '#4f5f7d', '#4d5540', '#6b7d4c', '#7a4a3c', '#7a3f48', '#8d5a7a', '#4a6b66', '#a8784a', '#c9bfa6'];
@@ -6633,11 +6650,9 @@ function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
   function options() {
     const now = wearing(); asked = [];
     if (tab === 'hair') {
-      const list = own() ? [] : [...new Set([...HAIR_BY_GENDER[p.gender], ...HAIR_STYLES])].filter(h => HAIR_BY_GENDER[p.gender].includes(h));
-      return dots('Hair colour', 'hair', HAIR, now.hair) + (list.length ? `<div class="dr-grid">${list.map(h => card({ hairStyle: h }, 'hair', h, h === now.hairStyle)).join('')}</div>`
-        : child() ? '<p class="dr-note">Children keep their own hairstyle. You can change its colour.</p>' : '<p class="dr-note">This face keeps its own hair and beard. Pick another face to try other styles.</p>');
+      return dots('Hair colour', 'hair', HAIR, now.hair) + `<div class="dr-grid">${painted.styles(now).map(h => card({ hairStyle: h }, 'hair', h === 'own' ? 'Own hair' : h, h === now.hairStyle)).join('')}</div>`;
     }
-    if (tab === 'beard') return dots('Hair colour', 'hair', HAIR, now.hair) + (own() ? '<p class="dr-note">This face keeps its own hair and beard. Pick another face to try other styles.</p>' : `<div class="dr-grid">${BEARDS.map(b => card({ beard: b }, 'beard', b === 'none' ? 'No beard' : b, b === (now.beard || 'none'))).join('')}</div>`);
+    if (tab === 'beard') return dots('Hair colour', 'hair', HAIR, now.hair) + `<div class="dr-grid">${BEARDS.map(b => card({ beard: b }, 'beard', b === 'none' ? 'No beard' : b, b === (now.beard || 'none'))).join('')}</div>`;
     if (tab === 'clothes') {
       const sets = painted.choices(now), look = painted.lookOf(now), more = look.some(n => /apron|vest|fur|shawl|scarf|sash|coat|braces/.test(n)), names = KINDS[p.gender];
       return dots('Main colour', 'cloth', CLOTH, now.cloth) + (now.outfit === 'dress' ? '' : dots(look.some(n => n.startsWith('skirt')) ? 'Skirt colour' : 'Trousers colour', 'bottom', EARTH, now.bottom)) + (more && !own() ? dots('Apron, vest or scarf', 'extra', [...CLOTH.slice(0, 11), '#6b4a30', '#4c5a3c', '#b9a98d', '#e9dfca'], now.extra) : '')
@@ -6672,8 +6687,9 @@ function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
     if (d.do === 'turn') { L.turn += Math.PI / 2; return; }
     if (d.do === 'undo') { const h = past.get(p); if (h?.length) { const was = h.pop(); for (const k of FIELDS) if (was[k] === undefined) delete p[k]; else p[k] = was[k]; show(); onChange(p); draw(); } return; }
     if (d.do === 'surprise') {
-      const c = { hair: pick(HAIR), cloth: pick(CLOTH), bottom: pick(EARTH), extra: pick(CLOTH) };
-      if (!own()) { const [k, n] = pick(painted.choices(p)); Object.assign(c, { hairStyle: pick(HAIR_BY_GENDER[p.gender]), outfit: k, variant: Math.floor(Math.random() * n) }); if (man()) c.beard = Math.random() < 0.35 ? 'none' : pick(BEARDS); }
+      const c = { hair: pick(HAIR), cloth: pick(CLOTH), bottom: pick(EARTH), extra: pick(CLOTH), hairStyle: pick(painted.styles(p)) };
+      if (!own()) { const [k, n] = pick(painted.choices(p)); Object.assign(c, { outfit: k, variant: Math.floor(Math.random() * n) }); }
+      if (man()) c.beard = Math.random() < 0.35 ? 'none' : pick(BEARDS);
       L.turn = Math.round(L.turn / (Math.PI * 2)) * Math.PI * 2 + 0.3; change(c);
     }
   };
