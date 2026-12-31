@@ -317,9 +317,82 @@ td { border-bottom: 1px solid #ffffff17; padding: 7px 4px; } td .ic { width: 19p
 @media (max-height: 520px) and (min-width: 801px) { #hud.has-side #actions { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .toast, .bubble { animation: none; } }
 
+/* ---- the loading screen: a goat family crosses the cloth and the forest is stitched in behind them */
+#meadow { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: grid; grid-template-rows: auto auto auto; align-content: center; padding-bottom: 3vh; box-sizing: border-box; justify-items: center; background: radial-gradient(circle at 32% 21%, #f7f1e160 0 1.4px, #0000 2.6px),radial-gradient(circle at 63% 11%, #f7f1e1c0 0 1px, #0000 2.6px),radial-gradient(circle at 53% 20%, #f7f1e1c0 0 1.8px, #0000 2.6px),radial-gradient(circle at 70% 25%, #f7f1e1c0 0 1px, #0000 2.6px),radial-gradient(circle at 35% 15%, #f7f1e160 0 1.4px, #0000 2.6px),radial-gradient(circle at 36% 14%, #f7f1e180 0 1.4px, #0000 2.6px),radial-gradient(circle at 82% 25%, #f7f1e160 0 1.4px, #0000 2.6px),radial-gradient(circle at 87% 26%, #f2d58ac0 0 1px, #0000 2.6px),radial-gradient(circle at 33% 32%, #f7f1e1c0 0 1.8px, #0000 2.6px),radial-gradient(circle at 40% 2%, #f7f1e160 0 1.8px, #0000 2.6px),radial-gradient(circle at 41% 34%, #f7f1e180 0 1.4px, #0000 2.6px),radial-gradient(circle at 78% 20%, #f7f1e180 0 1px, #0000 2.6px),radial-gradient(circle at 31% 21%, #f7f1e1c0 0 1px, #0000 2.6px),radial-gradient(circle at 7% 31%, #f2d58a80 0 1.8px, #0000 2.6px),radial-gradient(circle at 70% 32%, #f2d58a80 0 1px, #0000 2.6px),radial-gradient(circle at 88% 14%, #f7f1e180 0 1px, #0000 2.6px),radial-gradient(circle at 83% 30%, #f7f1e1c0 0 1.4px, #0000 2.6px),radial-gradient(circle at 57% 22%, #f2d58a60 0 1px, #0000 2.6px),radial-gradient(circle at 43% 8%, #f7f1e160 0 1px, #0000 2.6px),radial-gradient(circle at 37% 17%, #f7f1e180 0 1px, #0000 2.6px),radial-gradient(circle at 39% 31%, #f7f1e1c0 0 1.4px, #0000 2.6px),radial-gradient(circle at 91% 7%, #f7f1e160 0 1.8px, #0000 2.6px), radial-gradient(ellipse at 50% 42%, #2b3b6d99, #131c3600 62%), url(ui/cloth.webp) 0 0/46px 46px #1d294a; transition: opacity .5s; }
+#meadow.off { opacity: 0; pointer-events: none; } #meadow[hidden] { display: none; }
+#meadow .t { position: absolute; background-image: url(ui/meadow.webp); background-repeat: no-repeat; }
+#meadow .name { position: relative; grid-row: 1; align-self: end; opacity: 0; transition: opacity .6s; } #meadow.art .name { opacity: 1; }
+#meadow .land { position: relative; grid-row: 2; width: 100%; opacity: 0; transition: opacity .4s; } #meadow.art .land { opacity: 1; }
+#meadow .say { grid-row: 3; margin: 46px 16px 0; text-align: center; font: 700 19px 'Alegreya Sans', sans-serif; color: var(--ink); text-shadow: 0 1px 3px #0c1226; } #meadow .say b { display: block; font-size: 30px; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; color: var(--accent); }
+#meadow .chalk { position: absolute; left: 0; right: 0; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, #b7c3e24d 0 9px, #0000 9px 17px); }
+#meadow .cut { position: absolute; left: 0; bottom: 0; width: 100%; height: 14px; overflow: hidden; border-radius: 0 8px 8px 0; } #meadow .cut, #meadow .yarn, #meadow .herd { transition: transform .3s linear; will-change: transform; }
+#meadow .yarn { position: absolute; inset: 2px 0; border-radius: 0 5px 5px 0; background: linear-gradient(#ffffff38, #fff0 38%, #0000 55%, #00000045), repeating-linear-gradient(118deg, #f6c659 0 4px, #f2b233 4px 8px, #b87a18 8px 10px); }
+#meadow .grow { transform: scale(.2, 0); opacity: 0; transform-origin: 50% 100%; } #meadow .grow.up { transform: none; opacity: 1; transition: transform .75s cubic-bezier(.25, 1.7, .45, 1), opacity .15s; }
+#meadow .far { filter: brightness(.5) saturate(.75) hue-rotate(18deg); }
+#meadow .herd { position: absolute; left: 0; bottom: 8px; } #meadow .goat { position: absolute; bottom: 0; width: 1em; height: 1em; } #meadow .goat > div { position: absolute; inset: 0; animation: goat-bob .42s ease-in-out infinite alternate; } #meadow .goat .t { animation: goat-step .84s ease-in-out infinite alternate; }
+#meadow .goat .g_body { animation: none; } #meadow .goat .g_ff, #meadow .goat .g_nh { animation-delay: -.84s; } #meadow .goat .g_head, #meadow .goat .g_kid { animation: goat-nod .84s ease-in-out infinite alternate; }
+#meadow .kid > div { animation: kid-hop .3s cubic-bezier(.3, .1, .5, 1) infinite alternate; } #meadow .kid .t { animation-duration: .6s; } #meadow .kid .g_ff, #meadow .kid .g_nh { animation-delay: -.6s; } #meadow .kid.k2 > div { animation-delay: -.2s; } #meadow .kid.k2 { filter: brightness(.62) sepia(1) saturate(1.7) hue-rotate(-12deg); }
+#meadow.done .goat > div { animation: goat-joy .34s cubic-bezier(.2, .6, .4, 1) infinite alternate; }
+@keyframes goat-step { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } } @keyframes goat-bob { from { transform: translateY(0) rotate(-.8deg); } to { transform: translateY(-.022em) rotate(.8deg); } } @keyframes goat-nod { from { transform: rotate(-3.5deg); } to { transform: rotate(3deg); } }
+@keyframes kid-hop { from { transform: translateY(0) rotate(2deg); } to { transform: translateY(-.13em) rotate(-3deg); } } @keyframes goat-joy { from { transform: translateY(0); } to { transform: translateY(-.2em) rotate(3deg); } }
+@media (max-height: 480px) { #meadow .say { margin-top: 12px; } #meadow .say b { display: inline; font-size: 21px; margin-right: 9px; } }
+@media (prefers-reduced-motion: reduce) { #meadow .goat > div, #meadow .goat .t { animation: none !important; } #meadow .grow { transform: none; } #meadow .grow.up { transition: opacity .4s; } }
 </style>
 </head>
 <body>
+  <div id="meadow" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Wildroots"><div class="name"></div><div class="land"></div><p class="say"><b>0%</b><span>Loading your camp…</span></p></div>
+  <script>try { if ((localStorage.getItem('wildroots-lang') || navigator.language).startsWith('pt')) document.querySelector('#meadow span').textContent = 'A carregar o acampamento…'; } catch {}
+// The loading screen, on its own so it shows before the game's code has arrived. window.meadow: show(text), part(0…1), finish(then), hide().
+(() => {
+  const M = {"W": 940, "H": 1424, "pos": {"oak": [0, 0, 339, 377], "name": [0, 381, 879, 371], "pine": [0, 756, 185, 345], "pine3": [189, 756, 138, 312], "g_head": [331, 756, 204, 226], "pine2": [539, 756, 112, 206], "g_body": [0, 1105, 290, 191], "g_kid": [294, 1105, 177, 181], "g_nh": [475, 1105, 78, 158], "heart2": [557, 1105, 105, 152], "heart": [666, 1105, 129, 149], "g_nf": [799, 1105, 74, 146], "g_ff": [0, 1300, 63, 124], "g_fh": [67, 1300, 68, 106], "fern": [139, 1300, 89, 103], "tuft": [232, 1300, 88, 65]}, "box": {"g_body": [241, 241, 932, 695], "g_head": [48, 27, 534, 565], "g_kid": [48, 135, 470, 565], "g_nf": [298, 538, 474, 885], "g_ff": [217, 586, 367, 882], "g_nh": [692, 508, 878, 885], "g_fh": [595, 626, 757, 878], "pine": [6, 14, 191, 359], "pine2": [18, 9, 130, 215], "pine3": [2, 11, 140, 323], "oak": [7, 1, 346, 378], "heart": [0, 6, 129, 155], "heart2": [7, 5, 112, 157], "tuft": [8, 14, 96, 79], "fern": [9, 6, 98, 109], "name": [15, 18, 1037, 449]}}, root = document.getElementById('meadow'), q = s => root.querySelector(s), land = q('.land'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, front0 = 0, front1 = 0, long = 0, shown = 0, goal = .06, real = 0, items = [], timer = 0, over = false;
+  const tile = (n, k, unit, cls = '') => { const [x, y, w, h] = M.pos[n], e = document.createElement('i'); e.className = 't ' + (n === 'name' ? 'word' : n) + ' ' + cls; e.style.cssText = `width:${w * k}${unit};height:${h * k}${unit};background-size:${M.W * k}${unit} ${M.H * k}${unit};background-position:${-x * k}${unit} ${-y * k}${unit};`; return e; };
+  const HIP = { g_ff: [312, 640], g_nf: [402, 620], g_fh: [668, 655], g_nh: [785, 610], g_head: [400, 420], g_kid: [400, 420] };
+  const goat = (px, right, kid) => {
+    const g = document.createElement('div'), b = document.createElement('div'); g.className = 'goat' + (kid ? ' kid k' + kid : ''); g.style.cssText = `font-size:${px}px;right:${right}px;transform:scaleX(-1);margin-bottom:${-px * .085}px`; g.append(b);
+    for (const n of ['g_ff', 'g_fh', 'g_body', 'g_nh', 'g_nf', kid ? 'g_kid' : 'g_head']) {
+      const e = tile(n, 1 / .42 / 960, 'em'), [x, y, x2, y2] = M.box[n], o = HIP[n]; e.style.left = x / 960 + 'em'; e.style.top = y / 960 + 'em'; if (o) e.style.transformOrigin = (o[0] - x) / (x2 - x) * 100 + '% ' + (o[1] - y) / (y2 - y) * 100 + '%'; b.append(e);
+    }
+    return g;
+  };
+  const FOREST = ['pine2', 'heart', 'oak', 'tuft', 'pine', 'pine3', 'heart2', 'pine2', 'fern', 'oak', 'pine3', 'heart', 'pine', 'tuft'], SIZE = { pine: 172, pine2: 142, pine3: 104, oak: 150, heart: 50, heart2: 54, tuft: 25, fern: 34 }, UNDER = ['tuft', 'fern', 'tuft', 'heart', 'fern'];
+  const lay = () => {
+    W = innerWidth; const low = innerHeight < 480, k = low ? .72 : Math.min(1.35, Math.max(.9, W / 620)), H = Math.round(186 * k); land.style.height = H + 'px'; land.textContent = ''; items = [];
+    const put = (n, x, y, h, z) => { const t = M.pos[n], e = tile(n, h / t[3], 'px', 'grow'), w = t[2] * h / t[3]; e.style.left = x - w / 2 + 'px'; e.style.bottom = y + 'px'; e.style.zIndex = z; land.append(e); items.push({ e, x }); };
+    let x = -6 * k, i = 0; while (x < W + 40) { const n = FOREST[i % FOREST.length], h = SIZE[n] * k * (1 - (i * 7 % 5) * .035); put(n, x, n.startsWith('p') || n === 'oak' ? 9 : 5, h, n.startsWith('p') || n === 'oak' ? 1 : 2); x += ({ oak: 66, pine: 58, pine2: 48, pine3: 40 }[n] || 34) * k; i++; }
+    // a second, darker row further off makes it a forest
+    x = 20 * k; i = 0; while (x < W + 40) { const n = ['pine3', 'pine', 'pine2', 'pine3', 'pine2'][i % 5]; put(n, x, 11, [112, 150, 128, 98, 138][i % 5] * k, 0); items[items.length - 1].e.classList.add('far'); x += [31, 40, 35, 29, 38][i % 5] * k; i++; }
+    const c = document.createElement('div'); c.className = 'chalk'; const cut = document.createElement('div'); cut.className = 'cut'; cut.style.zIndex = 3; const y = document.createElement('div'); y.className = 'yarn'; cut.append(y); land.append(c, cut);
+    x = 22 * k; i = 0; while (x < W) { const n = UNDER[i % UNDER.length]; if (Math.abs(x - W / 2) > 34 * k || n !== 'heart') put(n, x, -(n === 'heart' ? 46 : 30) * k * (low ? .6 : 1), SIZE[n] * k * .72, 5); x += (60 + i * 37 % 34) * k; i++; }
+    const big = 104 * k, h = document.createElement('div'); h.className = 'herd'; h.style.zIndex = 4; h.append(goat(big * .5, big * 1.62, 2), goat(big * .57, big * .98, 1), goat(big, 0)); land.append(h);
+    long = big; front0 = Math.min(W * .3, big * 1.3); front1 = W - Math.max(10, W * .04);
+    const nw = Math.min(W * .84, 470, innerHeight * (low ? .55 : .75)), nm = q('.name'), nt = tile('name', nw / M.pos.name[2], 'px'); nm.textContent = ''; nm.style.cssText = `width:${nw}px;height:${M.pos.name[3] * nw / M.pos.name[2]}px;margin-bottom:${low ? 4 : 26 * k}px`; nm.append(nt);
+    draw();
+  };
+  const draw = () => {
+    const f = front0 + (front1 - front0) * shown, t = f - long * .2; land.querySelector('.herd').style.transform = `translateX(${f}px)`; land.querySelector('.cut').style.transform = `translateX(${t - W}px)`; land.querySelector('.yarn').style.transform = `translateX(${W - t}px)`;
+    for (const i of items) if (!i.up && (shown >= 1 || i.x < f - long * .6)) { i.up = true; i.e.classList.add('up'); }
+    const p = Math.round(shown * 100); q('b').textContent = p + '%'; root.setAttribute('aria-valuenow', p);
+  };
+  const tick = () => {
+    // before the villagers start arriving, and while they are being unpacked, she keeps ambling a little
+    goal = Math.max(goal, .06 + real * .86); const lead = real >= 1 ? .985 : Math.min(.92, goal + .05), step = goal > shown ? Math.min(.055, .008 + (goal - shown) * .3) : (lead - shown) * .02;
+    if (step > .0002) { shown = Math.min(.985, shown + step); draw(); }
+  };
+  const go = () => { if (!timer) timer = setInterval(tick, 280); };
+  const pic = new Image(); pic.onload = () => root.classList.add('art'); pic.src = 'ui/meadow.webp';
+  addEventListener('resize', () => { if (!root.hidden && innerWidth !== W) lay(); });
+  window.meadow = {
+    get open() { return !root.hidden && !root.classList.contains('off'); },
+    show(text) { if (text) q('span').textContent = text; if (window.meadow.open && !over) return; over = false; root.classList.remove('off', 'done'); root.hidden = false; lay(); go(); },
+    part(v) { real = Math.max(real, Math.min(1, v)); },
+    // 100 %, a jump for joy, then the game; it stays on top until hide()
+    finish(then) { clearInterval(timer); timer = 0; over = true; shown = 1; const s = land.querySelectorAll('.cut, .yarn, .herd'); s.forEach(e => { e.style.transition = 'transform .55s ease-in-out'; }); draw(); setTimeout(() => root.classList.add('done'), still ? 0 : 520); setTimeout(then, still ? 200 : 950); },
+    hide() { clearInterval(timer); timer = 0; if (root.hidden) return; root.classList.add('off'); setTimeout(() => { if (root.classList.contains('off')) root.hidden = true; }, 520); }
+  };
+  lay(); go();
+})();
+</script>
   <div id="view"></div>
   <div id="hud"></div>
   <div id="menu"></div>
@@ -2797,8 +2870,11 @@ const models = {}; // 'male' -> { full, crowd, far, clips }
 let frame = 0, nearLeft = NEAR_MAX, eye = null;
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Quaternion();
 
+let heard = 0;
 async function load(base = 'characters/') {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => loader.loadAsync(base + f + '.glb');
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => loader.loadAsync(base + f + '.glb', e => { came[f] = Math.min(SIZE[f] || 0, e.loaded); tell(); }).then(g => { came[f] = SIZE[f] || 0; tell(); return g; });
+  // how much of the villagers has arrived, for the loading screen
+  const SIZE = {"blue-boy": 972780, "green-woman": 994612, "grey-woman": 950984, "man-moves": 535716, "man-wardrobe": 4223936, "rest-moves": 247860, "shepherd-girl": 1117020, "smock-man": 1000336, "stripe-boy": 1037156, "woman-moves": 94392, "woman-teal": 1101380, "women-wardrobe": 5369488}, came = {}, all = Object.values(SIZE).reduce((a, b) => a + b), tell = () => { heard = Date.now(); window.meadow?.part(Object.values(came).reduce((a, b) => a + b, 0) / all); };
   const files = Object.entries(BODIES), [moves, wardrobe, hers, closet, rests, ...bodies] = await Promise.all(['man-moves', 'man-wardrobe', 'woman-moves', 'women-wardrobe', 'rest-moves', ...files.map(f => f[1])].map(get));
   const clips = new Map(moves.animations.map(c => [c.name, c]));
   for (const c of rests.animations) clips.set(c.name, c);
@@ -3250,7 +3326,7 @@ function settle(p) {
   else if (body === 'male') { if (p.clothes) { p.outfit = p.outfit === 'fur vest' ? 'fur vest' : 'warm'; p.variant = 0; } else { p.outfit = m_src_data_js.outfitOf(p); p.variant ??= id % (DRESS[p.outfit] || DRESS.tunic).length; } }
   p.seed = id; p.body = body; p.painted = false; p.chosen = 1;
 }
-return { load, make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, settle, CAST, MEN: ['male', 'smock'] };
+return { heard: () => heard, load, make, keyFor, begin, Painted, models, sewn, has, bodyOf, lookOf, choices, settle, CAST, MEN: ['male', 'smock'] };
 })();
 
 // ---- src/render/view.js
@@ -7075,11 +7151,16 @@ $('menu').addEventListener('langchange', () => {
 // A signed-in player with a camp goes straight back into it; the new-game screen is only for accounts without one.
 const LAST_USER = 'wildroots-last-user';
 let settled = false;
-const holding = html => { $('menu').hidden = false; $('menu').innerHTML = html; $('account').hidden = true; };
-const loading = () => holding(`<p class="fatal">${tr('Loading your camp…')}</p>`);
+const holding = html => { if (html) meadow.hide(); $('menu').hidden = false; $('menu').innerHTML = html; $('account').hidden = true; };
+const loading = () => { holding(''); meadow.show(tr('Loading your camp…')); };
+// the loading screen lifts once the world has been drawn behind it
+const lift = () => requestAnimationFrame(() => requestAnimationFrame(() => meadow.hide()));
+// wait while the villagers are still arriving: at most 20 seconds without a sign of them, or a minute in all
+const patience = () => new Promise(done => { const t0 = Date.now(), t = setInterval(() => { if (Date.now() - Math.max(t0, m_src_render_painted_js.heard()) > 20000 || Date.now() - t0 > 60000) { clearInterval(t); done(); } }, 500); });
 const whenReady = go => {
-  const mine = ++entry; if (paintedDone) return go();
-  loading(); Promise.race([paintedReady, new Promise(done => setTimeout(done, 20000))]).then(() => { if (mine === entry) go(); });
+  const mine = ++entry, on = () => { if (mine === entry) { go(); lift(); } };
+  if (paintedDone && !meadow.open) return go();
+  loading(); Promise.race([paintedReady, patience()]).then(() => { if (mine === entry) meadow.finish(on); });
 };
 const enter = () => { const s = savedCamp(); if (user && s) whenReady(() => { if (!game) start(structuredClone(savedCamp() || s)); }); else { entry++; menu(); } };
 
@@ -7238,7 +7319,8 @@ function stop() {
 function menu() {
   $('menu').hidden = false;
   const saved = savedCamp();
-  showCreator($('menu'), { onStart: defs => start(newState(defs)), onContinue: saved ? () => start(structuredClone(saved)) : null });
+  showCreator($('menu'), { onStart: defs => { const s = newState(defs); whenReady(() => start(s)); }, onContinue: saved ? () => whenReady(() => start(structuredClone(saved))) : null });
+  meadow.hide();
   drawAccount();
 }
 
@@ -7976,7 +8058,7 @@ setInterval(checkForUpdate, 120000);
 addEventListener('visibilitychange', checkForUpdate);
 setTimeout(checkForUpdate, 5000);
 
-if (GOD) startGod(); else {
+if (GOD) whenReady(startGod); else {
 let resume = false;
 try { resume = !!sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); } catch {}
 let returning = false;
