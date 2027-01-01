@@ -364,6 +364,16 @@ body.arriving > *:not(#view):not(#arrival):not(script):not(canvas) { opacity: 0 
 #rosterbar { position: fixed; z-index: 4; cursor: grab; touch-action: none; border-radius: 9px; background: #141d3a80; } #rosterbar i { position: absolute; border-radius: 8px; background: var(--accent, #f2b233); box-shadow: 0 1px 4px #0a102480; } #rosterbar:active { cursor: grabbing; }
 #babies .crib { width: 64px !important; height: 64px !important; overflow: visible; }
 #babies .card.vis { overflow-y: auto; overscroll-behavior: contain; max-width: calc(100vw - 74px); } #babies .visrow { padding: 4px 0; } #babies .visrow img { width: 46px; height: 46px; flex: none; }
+.who { position: relative; } .who .rings { position: absolute; left: 31px; top: 30px; width: 27px; height: 20px; z-index: 2; filter: drop-shadow(0 1px 2px #0a1024b0); pointer-events: none; } .who .txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kin .rings { width: 26px; height: 19px; vertical-align: -.25em; margin-right: 6px; } p.kin { margin: 0 0 6px; }
+.rename { display: grid; gap: 10px; } .rename label { display: grid; gap: 4px; font-weight: 600; } .rename input { font-size: 17px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+#dressing .dr-name { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 130px); } #dressing .dr-name button { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 0; background: var(--weave, #2a3560); font-size: 18px; flex: none; }
+#dressing .dr-rename { position: absolute; z-index: 4; left: 12px; right: 12px; bottom: 12px; max-width: 360px; display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #f7ecd0; color: #3b3320; box-shadow: 0 8px 26px #1b240f80; } #dressing .dr-rename[hidden] { display: none; } #dressing .dr-rename button { color: #fff; background: #2f3f7c; border: 0; border-radius: 10px; min-height: 42px; min-width: 46px; } #dressing .dr-rename button.dr-done { background: #c9402f; }
+.dr-rename label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; font-weight: 600; } .dr-rename input { font-size: 16px; padding: 9px 10px; min-width: 0; background: #fffaf0; color: #2b2415; border: 1px solid #cdbf97; border-radius: 9px; } .dr-rename p { margin: 0; color: #a8321f; font-weight: 600; } .dr-rename p:empty { display: none; } .dr-rename div { display: flex; gap: 8px; } .dr-rename div .dr-done { flex: 1; }
+@media (max-width: 800px) { .who .rings { left: 29px; top: 33px; } }
+#hud.has-modal #toasts { visibility: hidden; }
+.news h3 { margin: 10px 0 6px; } .news ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 7px; } .news li { display: flex; gap: 11px; align-items: flex-start; padding: 9px 11px; border-radius: 12px; background: #ffffff12; } .news li > i { font-style: normal; font-size: 22px; flex: none; width: 30px; text-align: center; } .news li > i .ic { width: 30px; height: 30px; } .news b { display: block; } .news small { display: block; opacity: .85; font-size: 14px; line-height: 1.35; }
+.news + .primary { position: sticky; bottom: -4px; width: 100%; min-height: 46px; box-shadow: 0 14px 0 4px var(--panel, #1b2443); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -550,6 +560,8 @@ function emojiSprite(icon) {
 return { mat, mesh, dress, addBox, addSoft, addHead, addCyl, addCone, addBall, group, emojiSprite };
 })();
 
+// a house with walls and a door; the tall ones are closed, and whoever sleeps there is indoors
+const solidHouse = b => !!b && (b.type === 'stonehut' || tallHouse(b)), tallHouse = b => !!b && (b.type === 'palazzo3' || b.type === 'palazzo4');
 // ---- src/sim/world.js
 const m_src_sim_world_js = (() => {
 // Geography shared by the simulation and the renderer. x = east, z = south.
@@ -562,6 +574,8 @@ const riverX = z => 36 + Math.sin(z * 0.045) * 9 + Math.sin(z * 0.11) * 3;
 const RIVER_HALF = 6;
 // a Roman bridge, square to the river, leads to a mansion on the far bank
 const BRIDGE = { x: 43.3, z: 34, rot: -0.2506, len: 22, half: 1.7 };
+// and another one further north, for the whole village
+const BRIDGE2 = { x: riverX(-26), z: -26, rot: Math.atan(0.405 * Math.cos(-26 * 0.045) + 0.33 * Math.cos(-26 * 0.11)), len: 22, half: 1.7 }, BRIDGES = [BRIDGE, BRIDGE2];
 const MANSION = { x: 70, z: 66, rot: -1.8214 };
 // the hotel, also over the bridge, its door turned towards the foot of it
 const HOTEL = { x: 70, z: 33, rot: -Math.PI / 2 };
@@ -569,10 +583,14 @@ const HOTEL_DOOR = { x: HOTEL.x - 5.6, z: HOTEL.z };
 // its pool opens straight into the river on the west side
 const POOL = { x0: 49.5, x1: 60.5, z0: 18, z1: 29 };
 function deckY(x, z) {
-  const c = Math.cos(BRIDGE.rot), n = Math.sin(BRIDGE.rot), dx = x - BRIDGE.x, dz = z - BRIDGE.z, along = dx * c - dz * n, across = dx * n + dz * c;
-  if (Math.abs(along) > BRIDGE.len / 2 || Math.abs(across) > BRIDGE.half) return null;
-  return 0.12 + 1.6 * Math.sin((along / BRIDGE.len + 0.5) * Math.PI);
+  for (const B of BRIDGES) {
+    const c = Math.cos(B.rot), n = Math.sin(B.rot), dx = x - B.x, dz = z - B.z, along = dx * c - dz * n, across = dx * n + dz * c;
+    if (Math.abs(along) <= B.len / 2 && Math.abs(across) <= B.half) return 0.12 + 1.6 * Math.sin((along / B.len + 0.5) * Math.PI);
+  }
+  return null;
 }
+// the land across the river where the village may grow: north of the resort
+const farLand = (x, z) => x > riverX(z) + RIVER_HALF + 2 && x < 101 && z > -39 && z < -19;
 
 function height(x, z) {
   let h = Math.sin(x * 0.07) * Math.cos(z * 0.06) * 0.7;
@@ -581,6 +599,7 @@ function height(x, z) {
   h *= Math.min(1, Math.max(0, (Math.hypot(x - MANSION.x, z - MANSION.z) - 16) / 10)); // level ground for the mansion
   h *= Math.min(1, Math.max(0, (Math.hypot(x - HOTEL.x, z - HOTEL.z) - 14) / 8));
   h *= Math.min(1, Math.max(0, Math.hypot(Math.max(0, 52 - x, x - 104), Math.max(0, -16 - z, z - 92)) / 9)); // the resort
+  h *= Math.min(1, Math.max(0, (Math.hypot(x - BRIDGE2.x, z - BRIDGE2.z) - 15) / 8)); // level at both ends of the second bridge
   // mountain range in the north
   const m = Math.max(0, (-z - 45) / 55);
   h += m * m * 38 + m * (Math.sin(x * 0.13) * 3 + Math.cos(z * 0.17 + x * 0.05) * 3);
@@ -628,12 +647,12 @@ function makeTrees(seed, count = 300) {
 const turn = (x, z, rot = 0) => [x * Math.cos(rot) + z * Math.sin(rot), z * Math.cos(rot) - x * Math.sin(rot)];
 const spotAt = (b, x, z) => { const [dx, dz] = turn(x, z, b.rot || 0); return { x: b.x + dx, z: b.z + dz }; };
 // half width and half depth of the ground each building takes
-const FOOT = { church: [5.6, 8.2], campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
+const FOOT = { church: [5.6, 8.2], campfire: [3, 3], hall: [5.3, 4.3], saloon: [8.2, 6.2], hut: [3.3, 2.7], stonehut: [4.5, 3.6], palazzo3: [4.8, 4], palazzo4: [4.8, 4], pen: [4.2, 4.2], garden: [2.6, 2.2], field: [5.6, 4.6], wheat: [3.6, 2.8], rack: [2, 0.7], palisade: [1.8, 2.4], well: [1.6, 1.6], clinic: [3.2, 2.5] };
 
 const inResort = (x, z) => x > riverX(z) + 7 && x < 104 && z > -16 && z < 92;
 // what stands in the way there, from the hotel's front door: [along the river, towards it, radius or half sizes]
 const RESORT = [[0, -15, 10.6, 5.6], [-19.5, -15, 8.7, 5], [19.5, -15, 8.7, 5], [0, -6.6, 4.4, 3.2], [-10.6, -10.4, 2.6], [10.6, -10.4, 2.6], [-28.6, -11.6, 2.4], [28.6, -11.6, 2.4], [15.5, 11, 3.2], [-27, 1.5, 3.7], [-28, 13.5, 5.4], [-1, 11.4, 1.4], [10.3, 5, 1.2, 0.5], [13.6, 3.95, 1.2, 0.5], [17.2, 3.95, 1.2, 0.5], [20.6, 5, 1.2, 0.5], [-18.6, 11, 1.5, 1.4], [-18.6, 14.6, 1.5, 1.4], [-18.6, 18.2, 1.5, 1.4], [4.2 + 2.75 * 0.248, 14.9 + 2.75 * 0.969, 0.6], [4.2 - 2.75 * 0.248, 14.9 - 2.75 * 0.969, 0.6], [17, -4.6, 0.7], [-17, -4.6, 0.7]];
-return { inResort, RESORT, BRIDGE, MANSION, HOTEL, HOTEL_DOOR, POOL, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
+return { farLand, BRIDGES, BRIDGE2, inResort, RESORT, BRIDGE, MANSION, HOTEL, HOTEL_DOOR, POOL, deckY, turn, spotAt, FOOT, SETTLEMENT, FIRE_SPOT, STORE_SPOT, SIZE, riverX, RIVER_HALF, height, zoneAt, makeRng, makeTrees };
 })();
 
 // ---- src/render/realism.js
@@ -1474,7 +1493,7 @@ return { surface, skin, material, terrain, river, boulder, rockMaterial, foliage
 // ---- src/sim/nav.js
 // Collisions and path finding. Everything solid is stamped on a grid; walkers route around it.
 const m_src_sim_nav_js = (() => {
-const { SIZE, STORE_SPOT, turn, FOOT, riverX, RIVER_HALF, BRIDGE, MANSION, HOTEL, POOL } = m_src_sim_world_js;
+const { SIZE, STORE_SPOT, turn, FOOT, riverX, RIVER_HALF, BRIDGE, BRIDGE2, BRIDGES, MANSION, HOTEL, POOL } = m_src_sim_world_js;
 const CELL = 0.5, N = Math.ceil(SIZE * 2 / CELL), BODY = 0.35;
 // Rocks and bushes, registered by the scenery so what you see is exactly what blocks.
 const SOLIDS = [];
@@ -1489,6 +1508,7 @@ const PARTS = {
   campfire: [[0, 0, 1.1], [0, -4.4, 1.2, 0.3], [4.4, 0, 0.3, 1.2], [-4.4, 0, 0.3, 1.2]],
   hut: [[0, -2.35, 3.1, 0.15], [-3, -0.7, 0.15, 1.7], [3, -0.7, 0.15, 1.7], [-3, 2.3, 0.2], [3, 2.3, 0.2], [2.1, 1.3, 0.45]],
   stonehut: [[0, -3.1, 4.3, 0.17], [-4.2, -0.9, 0.17, 2.2], [4.2, -0.9, 0.17, 2.2], [-3.05, 3.1, 1.15, 0.2], [3.05, 3.1, 1.15, 0.2], [3.45, 2.35, 0.42]],
+  palazzo3: [[0, 0, 4.55, 3.75]], palazzo4: [[0, 0, 4.55, 3.75]],
   saloon: [[0, 0, 1], [0, -6, 8.1, 0.2], [-8, -2, 0.2, 4], [8, -2, 0.2, 4], [-8, 6, 0.3], [8, 6, 0.3], [0, -3.6, 4.2, 0.55]],
   fireplace: [[-2.3, -1.7, 0.65, 0.45]],
   hall: [[0, 0, 1], [0, -4, 5.1, 0.2], [-5, -1.25, 0.2, 2.75], [5, -1.25, 0.2, 2.75], [-5, 4, 0.3], [5, 4, 0.3]],
@@ -1515,7 +1535,7 @@ function build(s, god) {
   };
   const circle = (x, z, r) => stamp(x, z, r, r, true);
   const under = o => s.buildings.some(b => { if (!FOOT[b.type]) return false; const [x, z] = turn(o.x - b.x, o.z - b.z, -(b.rot || 0)); return Math.abs(x) < FOOT[b.type][0] + o.r * 0.5 && Math.abs(z) < FOOT[b.type][1] + o.r * 0.5; });
-  const onLandmark = o => Math.hypot(o.x - MANSION.x, o.z - MANSION.z) < 17 || Math.hypot(o.x - HOTEL.x, o.z - HOTEL.z) < 14 || Math.hypot(o.x - BRIDGE.x, o.z - BRIDGE.z) < 13 || m_src_sim_world_js.inResort(o.x, o.z);
+  const onLandmark = o => Math.hypot(o.x - MANSION.x, o.z - MANSION.z) < 17 || Math.hypot(o.x - HOTEL.x, o.z - HOTEL.z) < 14 || BRIDGES.some(B => Math.hypot(o.x - B.x, o.z - B.z) < 13) || m_src_sim_world_js.inResort(o.x, o.z);
   for (const o of SOLIDS) if (!under(o) && !onLandmark(o)) circle(o.x, o.z, o.r);
   for (const t of s.trees) { const r = treeRadius(t); if (r) circle(t.x, t.z, r); }
   // a wall of a building that has been turned
@@ -1527,11 +1547,11 @@ function build(s, god) {
     }
   };
   for (const b of s.buildings) {
-    if (!b.done) continue;
+    if (!b.done && !(b.progress > 0.04)) continue;
     const rot = b.rot || 0;
     for (const [x, z, a, d] of PARTS[b.type] || []) { const [ox, oz] = turn(x, z, rot); d === undefined ? circle(b.x + ox, b.z + oz, a) : turned(b.x + ox, b.z + oz, a, d, rot); }
   }
-  stamp(STORE_SPOT.x, STORE_SPOT.z, 2.3, 1.5, false);
+  stamp(STORE_SPOT.x, STORE_SPOT.z, 2.5, 1.7, false);
   turned(HOTEL.x, HOTEL.z, 9, 3.6, HOTEL.rot);
   for (const [x, z, a, d] of m_src_sim_world_js.RESORT) d === undefined ? circle(HOTEL.x - z, HOTEL.z + x, a) : turned(HOTEL.x - z, HOTEL.z + x, a, d, HOTEL.rot);
   stamp((POOL.x0 + POOL.x1) / 2, (POOL.z0 + POOL.z1) / 2, (POOL.x1 - POOL.x0) / 2 + 0.6, (POOL.z1 - POOL.z0) / 2 + 0.4, false);
@@ -1540,14 +1560,13 @@ function build(s, god) {
     const [ox, oz] = turn(x, z, MANSION.rot);
     d === undefined ? circle(MANSION.x + ox, MANSION.z + oz, a) : turned(MANSION.x + ox, MANSION.z + oz, a, d, MANSION.rot);
   }
-  const bc = Math.cos(BRIDGE.rot), bs = Math.sin(BRIDGE.rot), east = s.buildings.some(b => b.x > riverX(b.z));
+  // the parapets, and the deep middle of the river: villagers bathe and swim on their own side and cross by a bridge; in god mode you swim across
+  const turnOf = BRIDGES.map(B => [Math.cos(B.rot), Math.sin(B.rot)]);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = (i + 0.5) * CELL - SIZE, z = (j + 0.5) * CELL - SIZE, dx = x - BRIDGE.x, dz = z - BRIDGE.z;
-    const along = Math.abs(dx * bc - dz * bs), across = Math.abs(dx * bs + dz * bc), water = Math.abs(x - riverX(z)) < RIVER_HALF - 0.6 && z > -45;
-    // in god mode you swim across, or take the bridge; villagers have no use for the bridge or the far bank
-    const shut = god ? (along < BRIDGE.len / 2 - 0.5 && across > 1.25 && across < 2.2) || false
-      : (along < BRIDGE.len / 2 + 0.3 && across < 2.4) || (!east && x > riverX(z) + 3 && z > -45);
-    if (shut) grid[j * N + i] = 1;
+    const x = (i + 0.5) * CELL - SIZE, z = (j + 0.5) * CELL - SIZE; let deck = false, shut = false;
+    BRIDGES.forEach((B, k) => { const dx = x - B.x, dz = z - B.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) return; const [c, n] = turnOf[k], along = Math.abs(dx * c - dz * n), across = Math.abs(dx * n + dz * c); if (along < B.len / 2 - 0.5 && across > 1.25 && across < 2.2) shut = true; else if (along < B.len / 2 && across <= 1.25) deck = true; });
+    if (!god && !deck) { const w = x - riverX(z); if (w > 0.4 && w < 2.2) shut = true; }
+    if (shut) grid[j * N + i] = 1; else if (deck) grid[j * N + i] = 0;
   }
 
   const inside = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
@@ -1637,7 +1656,7 @@ function build(s, god) {
 
 const cache = new WeakMap();
 function navFor(s) {
-  const key = `${solidsVersion}|${s.treeVersion}|${s.buildings.length}|${s.buildings.filter(b => b.done).map(b => [b.id, b.type, b.x, b.z, b.rot || 0]).join()}`;
+  const key = `${solidsVersion}|${s.treeVersion}|${s.buildings.length}|${s.buildings.filter(b => b.done || b.progress > 0.04).map(b => [b.id, b.type, b.x, b.z, b.rot || 0]).join()}`;
   let c = cache.get(s);
   if (!c || c.key !== key) { c = { key, ...build(s) }; cache.set(s, c); }
   return c;
@@ -1657,7 +1676,7 @@ function makeRiver() { return m_src_render_real_js.river(); }
 
 // Instanced vegetation: a few draw calls for hundreds of plants.
 function makeForest(scene, trees) {
-  const real = m_src_render_real_js, n = trees.length, models = real.treeModels(), mats = real.foliageMaterials();
+  const real = m_src_render_real_js, n = trees.length + m_src_sim_environment_js.MORE, models = real.treeModels(), mats = real.foliageMaterials();
   const bark = real.material('bark', '#8a6a4c', {}, [2, 3]);
   const inst = (geo, material) => {
     const m = new THREE.InstancedMesh(geo, material, n);
@@ -1670,8 +1689,11 @@ function makeForest(scene, trees) {
   ];
   const stumps = inst(models.stump, bark), shade = real.shadowSet(scene, n);
   const d = new THREE.Object3D(), c = new THREE.Color();
+  const earth = (() => { const P = [], I = [], R = 7, S = 18; for (let j = 0; j <= R; j++) for (let i = 0; i < S; i++) { const a = i / S * 6.283, q = j / R * 1.15 * (1 + 0.09 * Math.sin(i * 2.7)), x = Math.cos(a) * q, z = Math.sin(a) * q; P.push(x, (1 - (j / R) ** 2) * (0.15 + 0.05 * Math.sin(x * 11)) - (j === R ? 0.05 : 0), z); } for (let j = 0; j < R; j++) for (let i = 0; i < S; i++) { const a = j * S + i, b = j * S + (i + 1) % S; I.push(a, b, a + S, b, b + S, a + S); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })();
+  const MOST = m_src_sim_environment_js.MORE, beds = new THREE.InstancedMesh(earth, new THREE.MeshStandardMaterial({ color: '#5d4029', roughness: 1, side: THREE.DoubleSide }), MOST), sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.035, 0.9, 6).translate(0.34, 0.45, 0), mat('#a9814e'), MOST);
+  for (const m of [beds, sticks]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); } sticks.castShadow = true;
   return function update(state) {
-    const count = [0, 0]; let stumpCount = 0;
+    const count = [0, 0]; let stumpCount = 0, bedCount = 0;
     const lost = (100 - state.env.forest) / 100;
     state.trees.forEach((t, i) => {
       if (t.st === 'gone') { shade.put(i, t.x, t.z, 0); return; }
@@ -1680,6 +1702,7 @@ function makeForest(scene, trees) {
       const s = t.s * grow;
       shade.put(i, t.x, t.z, t.st === 'stump' ? 0.6 : s * 1.7);
       d.position.set(t.x, y - 0.05, t.z); d.rotation.set(0, i * 2.39, 0);
+      if (t.st === 'plot') { shade.put(i, t.x, t.z, 0); d.position.y = y; d.scale.setScalar(0.85 + t.s * 0.2); d.updateMatrix(); if (bedCount < MOST) { beds.setMatrixAt(bedCount, d.matrix); sticks.setMatrixAt(bedCount++, d.matrix); } return; }
       if (t.st === 'stump') { d.scale.setScalar(t.s); d.updateMatrix(); stumps.setMatrixAt(stumpCount++, d.matrix); return; }
       const k = t.k ? 1 : 0, kind = kinds[k], j = count[k]++;
       d.scale.setScalar(s); d.updateMatrix();
@@ -1690,7 +1713,7 @@ function makeForest(scene, trees) {
       kind.wood.setColorAt(j, c.set(t.burn ? '#3a2a22' : '#ffffff'));
     });
     kinds.forEach((kind, k) => { for (const m of [kind.wood, kind.leaves]) { m.count = count[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } });
-    stumps.count = stumpCount; stumps.instanceMatrix.needsUpdate = true;
+    stumps.count = stumpCount; stumps.instanceMatrix.needsUpdate = true; beds.count = sticks.count = bedCount; beds.instanceMatrix.needsUpdate = sticks.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -2385,6 +2408,57 @@ const makers = {
     lantern(g, 1.78, 2.15, 3.42); flags(g, 0, 3.75, 3); bush(g, -4.2, 3.75, 0.36, 5, 0); tall(g, 4.35, 3.8, 0.95, 3); rocks(g, [[-4.75, -2.6, 0.7], [-4.8, 1.8, 0.5], [4.8, -1.7, 0.65], [4.75, 2.5, 0.45]]);
   };
 
+  // Renaissance town houses: a rusticated ground floor with arches, tall windows under pediments, string courses, a deep cornice and a tiled roof.
+  // The one with four floors ends in an open gallery.
+  const WALLS = ['#f0c089', '#e59a78', '#eebf6e', '#d9a79a'].map(c => fresh('plaster', { color: c })), TRIM = fresh('ashlar', { color: '#f4ead2' }), RUST = fresh('ashlar', { color: '#d8c7a4' }), DARK = A.clayOf('#3a2f2a');
+  const palazzo = (g, out, n) => {
+    const wall = WALLS[out.tone || 0], W = 9, D = 7.4, F = 2.75, G0 = 3.3, x0 = W / 2, z0 = D / 2, sides = [[0, W, z0, 0], [Math.PI, W, z0, 0], [H, D, x0, 1], [-H, D, x0, 1]];
+    slab(g, 'ashlar', 0, 0.09, 0, 9.7, 0.18, 8.1, { turn: 0, m: RUST });
+    // the ground floor in big blocks, with grooves between the courses
+    slab(g, 'ashlar', 0, 1.7, 0, W - 0.1, 3.1, D - 0.1, { m: RUST }); for (let i = 0; i < 5; i++) slab(g, 'ashlar', 0, 0.45 + i * 0.6, 0, W + 0.1, 0.53, D + 0.1, { m: RUST });
+    const at = (ry, off, y, out_) => [Math.sin(ry) * out_ + Math.cos(ry) * off, y, Math.cos(ry) * out_ - Math.sin(ry) * off];
+    const box = (ry, off, y, d, w, h, t, m = TRIM) => { const [x, , z] = at(ry, off, y, d); return slab(g, 'ashlar', x, y, z, w, h, t, { ry, m }); };
+    const arch = (ry, off, y, d, rad, t = 0.17) => { const [x, , z] = at(ry, off, y, d), o = put(g, new THREE.TorusGeometry(rad, t, 6, 14, Math.PI), TRIM, x, y, z); o.rotation.y = ry; o.scale.z = 0.8; return o; };
+    const pic = (ry, name, off, y, d, h, o) => { const [x, , z] = at(ry, off, y, d); return part(g, name, x, y, z, h, ry, { lit: true, ...o }); };
+    for (const [ry, L, d] of sides) {
+      const front = ry === 0, back = ry === Math.PI, wide = front || back, spots = wide ? [-3.1, 3.1] : [-2.1, 2.1];
+      if (front) { pic(ry, 'grand', 0, 0.16, d + 0.1, 2.5); for (const k of [-1.28, 1.28]) { box(ry, k, 1.35, d + 0.12, 0.3, 2.4, 0.3); box(ry, k, 2.6, d + 0.14, 0.42, 0.16, 0.38); } box(ry, 0, 2.82, d + 0.16, 3, 0.24, 0.42); } else if (wide) pic(ry, 'door', 0, 0.16, d + 0.1, 2.2);
+      for (const k of spots) { pic(ry, 'tall', k, 0.62, d + 0.1, 2.05); arch(ry, k, 1.95, d + 0.1, 0.78); for (const e of [-0.78, 0.78]) box(ry, k + e, 1.26, d + 0.09, 0.24, 1.4, 0.2); box(ry, k, 2.76, d + 0.17, 0.3, 0.42, 0.28); box(ry, k, 0.56, d + 0.14, 1.9, 0.13, 0.32); }
+    }
+    for (let f = 1; f < n; f++) {
+      const y = G0 + (f - 1) * F, top = f === n - 1, gallery = top && n === 4;
+      slab(g, 'ashlar', 0, y, 0, W + 0.5, 0.2, D + 0.5, { turn: 0, m: TRIM }); slab(g, 'ashlar', 0, y - 0.13, 0, W + 0.26, 0.12, D + 0.26, { turn: 0, m: TRIM });
+      if (gallery) { slab(g, 'plaster', 0, y + F / 2, 0, W - 2, F, D - 2, { m: wall }); } else slab(g, 'plaster', 0, y + F / 2, 0, W, F, D, { m: wall });
+      for (const [ry, L, d] of sides) {
+        const wide = L === W, spots = wide ? [-3.4, -1.7, 0, 1.7, 3.4] : [-2.3, 0, 2.3];
+        if (gallery) { // round arches on columns, all the way around
+          const c = wide ? 6 : 5, gap = (L - 0.5) / c; for (let i = 0; i <= c; i++) { const o = -L / 2 + 0.25 + i * gap, [x, , z] = at(ry, o, 0, d - 0.25); addCyl(g, TRIM, x, y + 0.95, z, 0.26, 1.5); addBox(g, TRIM, x, y + 0.2, z, 0.4, 0.2, 0.4); addBox(g, TRIM, x, y + 1.76, z, 0.42, 0.16, 0.42); if (i < c) arch(ry, o + gap / 2, y + 1.82, d - 0.25, gap / 2 - 0.1, 0.11); }
+          for (let i = 0; i < c; i++) { const o = -L / 2 + 0.25 + (i + 0.5) * gap; box(ry, o, y + 0.78, d - 0.25, gap - 0.2, 0.1, 0.2); for (const e of [-0.36, -0.12, 0.12, 0.36]) { const [x, , z] = at(ry, o + e, 0, d - 0.25); addCyl(g, TRIM, x, y + 0.45, z, 0.1, 0.6); } }
+          for (const k of wide ? [-2.2, 0, 2.2] : [-1.4, 1.4]) pic(ry, 'tall', k, y + 0.2, d - 0.95, 1.9); box(ry, 0, y + F - 0.16, d - 0.25, L, 0.32, 0.4, wall); continue;
+        }
+        for (const [i, k] of spots.entries()) {
+          pic(ry, 'tall', k, y + 0.48, d + 0.03, 1.66); for (const e of [-0.6, 0.6]) box(ry, k + e, y + 1.3, d + 0.03, 0.14, 1.7, 0.14); box(ry, k, y + 0.42, d + 0.1, 1.5, 0.11, 0.3); box(ry, k, y + 2.2, d + 0.08, 1.46, 0.13, 0.28);
+          const [x, , z] = at(ry, k, 0, d + 0.12); if (f === 1 && i % 2 === 0) { const t = new THREE.Shape(); t.moveTo(-0.76, 0); t.lineTo(0.76, 0); t.lineTo(0, 0.36); const e = new THREE.ExtrudeGeometry(t, { depth: 0.16, bevelEnabled: false }); put(g, e, TRIM, x, y + 2.26, z).rotation.y = ry; } else if (f === 1) arch(ry, k, y + 2.16, d + 0.1, 0.62, 0.09).scale.y = 0.55; else box(ry, k, y + 2.02, d + 0.14, 0.2, 0.34, 0.22);
+        }
+      }
+      // dressed stones up the corners
+      if (!gallery) for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 6; i++) { const big = i % 2; slab(g, 'ashlar', sx * (x0 - (big ? 0.24 : 0.14)), y + 0.3 + i * 0.44, sz * (z0 - (big ? 0.14 : 0.24)), big ? 0.62 : 0.42, 0.4, big ? 0.42 : 0.62, { m: TRIM }); }
+      if (f === 1) { // the balcony over the door
+        slab(g, 'ashlar', 0, y + 0.16, z0 + 0.55, 3.5, 0.18, 1.1, { turn: 0, m: TRIM }); for (const k of [-1.3, 1.3]) { slab(g, 'ashlar', k, y - 0.16, z0 + 0.42, 0.28, 0.46, 0.7, { m: TRIM }); } slab(g, 'ashlar', 0, y + 0.98, z0 + 1.0, 3.5, 0.12, 0.2, { m: TRIM }); for (const k of [-1.68, 1.68]) { slab(g, 'ashlar', k, y + 0.6, z0 + 1.0, 0.2, 0.84, 0.22, { m: TRIM }); slab(g, 'ashlar', k, y + 0.98, z0 + 0.5, 0.18, 0.12, 0.95, { m: TRIM }); }
+        for (let i = 0; i < 11; i++) { addCyl(g, TRIM, -1.4 + i * 0.28, y + 0.58, z0 + 1.0, 0.12, 0.72); addBall(g, TRIM, -1.4 + i * 0.28, y + 0.5, z0 + 1.0, 0.18, 0.24, 0.18); } band(g, 'garland', 0, y + 0.66, z0 + 1.13, 3.3, 0.42); for (const k of [-1.25, 1.25]) bush(g, k, z0 + 0.72, 0.2, 6, k > 0 ? 0 : 3, y + 0.3);
+      }
+    }
+    // the cornice on its little brackets, and the roof
+    const Y = G0 + (n - 1) * F; slab(g, 'ashlar', 0, Y + 0.06, 0, W + 0.4, 0.2, D + 0.4, { turn: 0, m: TRIM }); slab(g, 'ashlar', 0, Y + 0.36, 0, W + 1.3, 0.16, D + 1.3, { turn: 0, m: TRIM });
+    for (let i = 0; i < 17; i++) for (const k of [-1, 1]) addBox(g, TRIM, -4.5 + i * 0.5625, Y + 0.22, k * (z0 + 0.36), 0.2, 0.18, 0.46); for (let i = 0; i < 14; i++) for (const k of [-1, 1]) addBox(g, TRIM, k * (x0 + 0.36), Y + 0.22, -3.6 + i * 0.5538, 0.46, 0.18, 0.2);
+    A.hip(g, 'tiles', 0, Y + 0.44, 0, W + 1.5, 1.85, D + 1.5);
+    for (const [x, z] of [[-2.7, -1.3], [2.9, -0.9]]) { slab(g, 'ashlar', x, Y + 1.75, z, 0.72, 1.7, 0.72, { m: wall }); slab(g, 'ashlar', x, Y + 2.62, z, 0.92, 0.14, 0.92, { turn: 0, m: TRIM }); for (const e of [-0.17, 0.17]) addCyl(g, '#a8593a', x + e, Y + 2.84, z, 0.22, 0.34); }
+    for (const k of [-1.72, 1.72]) lantern(g, k, 2.15, z0 + 0.3, 1.15);
+    for (const k of [-1.75, 1.75]) flowerpot(g, k, z0 + 0.55, k > 0 ? 0 : 2); slab(g, 'ashlar', 0, 0.07, z0 + 0.62, 2.9, 0.14, 0.7, { turn: 0, m: TRIM }); flags(g, 0, z0 + 1.25, 2, 0.62, 1.1);
+    for (const k of [-1, 1]) { bush(g, k * 4.6, z0 + 0.35, 0.34, 6, k > 0 ? 3 : 1); bush(g, k * (x0 + 0.4), -1, 0.3, 4, 2); }
+  };
+  makers.palazzo3 = (g, out) => palazzo(g, out, 3); makers.palazzo4 = (g, out) => palazzo(g, out, 4);
+
   makers.hall = (g, out) => {
     slab(g, 'boards', 0, 0.08, 0, 10.4, 0.15, 8.4, { turn: true }); ring(g, 5.3, 4.25, (x, z) => z > 3 && Math.abs(x) < 4.4, 0.62);
     for (let i = 0; i < 6; i++) { const y = 0.36 + i * 0.41; log(g, 0, y, -4, 10.9, 0.44); for (const x of [-5, 5]) log(g, x, y + 0.02, -1.25, 6.1, 0.44, { ry: H }); }
@@ -2552,7 +2626,7 @@ function makeBuilding(scene, b) {
   const root = group(scene, b.x, height(b.x, b.z), b.z);
   root.rotation.y = b.rot || 0;
   const solid = group(root), out = { root, solid };
-  makers[b.type](solid, out);
+  out.tone = Math.abs(b.id) % 4; makers[b.type](solid, out);
   const site = group(root);
   const [w, d] = m_src_sim_world_js.FOOT[b.up?.to || b.type] || [1.8, 1.4];
   for (const x of [-w, w]) for (const z of [-d, d]) addCyl(site, '#e0b354', x, 0.6, z, 0.14, 1.2);
@@ -2831,7 +2905,8 @@ function makeLandmarks(scene) {
   const guests = n => { if (n !== shown) count.paint(shown = n); };
   guests(0); for (const o of [...grounds.children]) if (o.position.x > 56 && o.position.z > 42) o.removeFromParent();
   dressLandmarks({ bridge, home, hotel, grounds, water, glass, plate }); tag.position.y = 28; tag.scale.set(4.6, 2.3, 1); const resort = makeResort(scene, { hotel, grounds, water });
-  return { bridge, hotel, guests, live: resort.live, night(dark) { resort.night(dark); glass.emissiveIntensity = dark * 0.9; lamp.emissiveIntensity = 0.4 + dark * 1.4; } };
+  const B2 = m_src_sim_world_js.BRIDGE2, bridge2 = bridge.clone(); bridge2.position.set(B2.x, 0, B2.z); bridge2.rotation.y = B2.rot; scene.add(bridge2);
+  return { bridge2, bridge, hotel, guests, live: resort.live, night(dark) { resort.night(dark); glass.emissiveIntensity = dark * 0.9; lamp.emissiveIntensity = 0.4 + dark * 1.4; } };
 }
 
 return { flames, makeBuilding, makeLandmarks };
@@ -3317,9 +3392,10 @@ const outfitOf = p => p.outfit || OUTFITS[p.gender][(p.id || 0) % OUTFITS[p.gend
 const FACES = ['round','oval','square'];
 const CLOTH_COLORS = ['#c0544a','#d9822b','#d9b13b','#6f9a4a','#3f8f88','#4a76b0','#7d64a8','#c96b8b','#8a6a46','#7b5b3a','#6e6248','#e6dcc3'];
 const NAMES = {
-  female: ['Ana','Mira','Lena','Noor','Ayla','Iris','Kaia','Rosa','Sana','Tessa','Yuna','Zuri','Beatriz','Inês','Freya','Nia'],
-  male: ['Rui','Teo','Kofi','Aran','Davi','Ilan','Mateo','Niko','Omar','Ravi','Sami','Tiago','Kenji','Luca','Amir','Bento'],
+  female: 'Ana Mira Lena Noor Ayla Iris Kaia Rosa Sana Tessa Yuna Zuri Beatriz Inês Freya Nia Clara Leonor Marta Joana Sofia Alice Helena Carmo Lua Amara Imani Zola Aisha Layla Samira Yasmin Mei Sakura Hana Linh Priya Anika Indira Lila Valentina Camila Ximena Luna Paloma Elena Olga Nadia Ingrid Saga Astrid Maeve Chiara Bianca Livia Daphne Thalia Moana Leilani Aroha Nayeli Ayelen Filipa Matilde Teresa Graça Vera Rute Salomé Madalena Benedita Carlota Íris Jasmim'.split(' '),
+  male: 'Rui Teo Kofi Aran Davi Ilan Mateo Niko Omar Ravi Sami Tiago Kenji Luca Amir Bento Duarte Afonso Simão Vasco Gaspar Jorge Hugo Nuno Dinis Xavier Jabari Kwame Tendai Idris Malik Yusuf Karim Tariq Hiro Ren Minho Bao Arjun Dev Rohan Kiran Diego Andrés Joaquín Emilio Pablo Ivan Lars Erik Soren Finn Callum Marco Enzo Dario Nikos Stavros Koa Tane Keanu Inti Nahuel Martim Salvador Lourenço Tomás Vicente Gil Artur Benedito Matias Leandro Otávio'.split(' '),
 };
+const SURNAMES = 'Silva Santos Ferreira Pereira Oliveira Costa Martins Sousa Gomes Lopes Marques Almeida Ribeiro Carvalho Teixeira Moreira Correia Mendes Nunes Vieira Monteiro Cardoso Rocha Neves Coelho Cruz Cunha Pires Ramos Reis Simões Antunes Matos Fonseca Morais Barbosa Tavares Pinto Figueiredo Leal Serra Prado Vale Ribeira Salgueiro Carvalhal Oliva Montes Rosário Nogueira Pinheiro Castanho Loureiro Figueira Macedo Brito Faria Seixas Sampaio Queirós Mensah Diallo Okafor Haddad Nasser Tanaka Nakamura Chen Sharma Patel Rossi Conti Novak Larsen Moreau Keller Duarte Torres Vega Molina Quispe Kealoha'.split(' ');
 
 const RES = {
   wood: ['🪵','Wood'], stone: ['🪨','Stone'], straw: ['🌾','Straw'], water: ['💧','River water'], cleanWater: ['🫙','Boiled water'],
@@ -3339,6 +3415,8 @@ const BUILDINGS = {
   church:   { label: 'Church', icon: '⛪', cost: { wood: 50, stone: 60, straw: 10 }, work: 1100, radius: 9, max: 1, desc: 'A white chapel with a bell tower. Sit on the pews or kneel to pray: faith keeps illness away, helps healing and blesses gathering.' },
   hut:      { label: 'Straw hut', icon: '🛖', cost: { wood: 16, straw: 10, stone: 2 }, work: 420, radius: 5, beds: 3, desc: 'Sleeping area for 3, a roof, and a place to eat and gather.' },
   stonehut: { label: 'Stone house', icon: '🏠', cost: { stone: 30, wood: 10, straw: 4 }, work: 600, radius: 6.5, beds: 6, from: 'hut', desc: 'Level 2 of the straw hut: stone walls and 6 beds, warmer, drier and more restful.' },
+  palazzo3: { label: 'Renaissance house, 3 floors', icon: '🏠', pic: 'palazzo3', cost: { stone: 50, wood: 24, straw: 6 }, full: { stone: 80, wood: 34, straw: 10 }, work: 1000, radius: 6.5, beds: 12, from: 'stonehut', desc: 'Three floors with arches, balconies and a tiled roof: 12 beds. Build it from nothing, or raise a stone house.' },
+  palazzo4: { label: 'Renaissance house, 4 floors', icon: '🏠', pic: 'palazzo4', cost: { stone: 45, wood: 22 }, full: { stone: 125, wood: 56, straw: 10 }, work: 1300, radius: 6.5, beds: 18, from: 'palazzo3', desc: 'Four floors crowned by an open gallery: 18 beds. Build it from nothing, or raise the one with three floors.' },
   saloon:   { label: 'Feast saloon', icon: '🍗', cost: { wood: 50, stone: 30, straw: 20 }, work: 900, radius: 10, from: 'hall', desc: 'Level 2 of the community hall: twice the size, with a long dining table for feasts, music and dancing.' },
   wheat:    { label: 'Wheat field', icon: '🌾', cost: { wood: 4, seeds: 6 }, work: 160, radius: 4, desc: 'Daily harvest of straw and bread. You can plant as many as you like.' },
   fireplace:{ label: 'Fireplace', icon: '♨️', cost: { stone: 8 }, work: 120, upgrade: 'hut', desc: 'Indoor hearth. Without a chimney its smoke is poisonous.' },
@@ -3365,9 +3443,11 @@ const ACTIVITIES = {
   straw:    { zone: 'forest', icon: '🌾', label: 'Cut straw', dur: 60, energy: 7, haul: true },
   seeds:    { zone: 'forest', icon: '🌰', label: 'Collect seeds', dur: 60, energy: 6, haul: true },
   plant:    { zone: 'forest', icon: '🌱', label: 'Plant trees', dur: 75, energy: 10 },
+  soil:     { zone: 'forest', icon: '🌿', label: 'Restore the soil', dur: 80, energy: 11 },
   hunt:     { zone: 'forest', icon: '🏹', label: 'Hunt', dur: 120, energy: 18, haul: true, adult: true },
   explore:  { zone: 'forest', icon: '🧭', label: 'Explore', dur: 100, energy: 10, haul: true },
   water:    { zone: 'river', icon: '🪣', label: 'Collect water', dur: 35, energy: 6, haul: true },
+  cleanRiver:{ zone: 'river', icon: '🏞️', label: 'Restore the river', dur: 70, energy: 10 },
   fish:     { zone: 'river', icon: '🎣', label: 'Fish', dur: 100, energy: 9, haul: true },
   swim:     { zone: 'river', icon: '🏊', label: 'Swim', dur: 45, energy: 8 },
   bathe:    { zone: 'river', icon: '🛁', label: 'Bathe', dur: 30, energy: 2 },
@@ -3418,7 +3498,7 @@ const INTERACTIONS = {
   camping: { icon: '⛺', label: 'Go camping together', dur: 240, friend: 10, romance: 18, romantic: true },
 };
 
-return { HAIR_BY_GENDER, BEARDS, OUTFITS, outfitOf, DAY, REAL_SECONDS_PER_MINUTE, SPEEDS, TRAITS, OPPOSITES, ATTRS, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, RES, FOODS, SPOIL_PER_DAY, BUILDINGS, BRANCHES, ACTIVITIES, INTERACTIONS };
+return { HAIR_BY_GENDER, BEARDS, OUTFITS, outfitOf, DAY, REAL_SECONDS_PER_MINUTE, SPEEDS, TRAITS, OPPOSITES, ATTRS, ETHNICITIES, HAIR_COLORS, HAIR_STYLES, FACES, CLOTH_COLORS, NAMES, SURNAMES, RES, FOODS, SPOIL_PER_DAY, BUILDINGS, BRANCHES, ACTIVITIES, INTERACTIONS };
 })();
 
 // ---- src/sim/state.js
@@ -3428,6 +3508,10 @@ const { makeTrees, SETTLEMENT } = m_src_sim_world_js;
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
 const clamp = (v, lo = 0, hi = 100) => (v < lo ? lo : v > hi ? hi : v);
 
+// when every name is taken: two together, like Ana Clara
+function twoNames(rng, gender, used) { for (let i = 0; i < 300; i++) { const n = `${pick(rng, NAMES[gender])} ${pick(rng, NAMES[gender])}`, [a, b] = n.split(' '); if (a !== b && !used.includes(n)) return n; } return `${pick(rng, NAMES[gender])} ${used.length}`; }
+// everyone who has a name here, so that it is never given again
+const namesIn = state => [...state.people, ...state.visitors || [], ...state.hotel || []].map(p => p.name);
 function randomCharacterDef(rng = Math.random, used = []) {
   const gender = rng() < 0.5 ? 'female' : 'male';
   const ethnicity = pick(rng, Object.keys(ETHNICITIES));
@@ -3444,7 +3528,7 @@ function randomCharacterDef(rng = Math.random, used = []) {
   const from = pick(rng, names4), to = pick(rng, names4);
   if (from !== to && attrs[to] < 5) { attrs[from]--; attrs[to]++; }
   return {
-    name: pick(rng, names.length ? names : NAMES[gender]), gender, ethnicity, traits: [a, b], attrs,
+    name: names.length ? pick(rng, names) : twoNames(rng, gender, used), gender, ethnicity, traits: [a, b], attrs,
     skin: pick(rng, e.skins), hair: pick(rng, [0, 1, 2].flatMap(n => n ? e.hair.filter(c => c !== '#8d8d8d' && c !== '#6b6b6b') : e.hair)), hairStyle: pick(rng, HAIR_BY_GENDER[gender]), outfit: pick(rng, OUTFITS[gender]), beard: gender === 'male' ? pick(rng, ['none', 'none', ...BEARDS]) : 'none',
     face: pick(rng, FACES), cloth: pick(rng, CLOTH_COLORS), relation: 'friend',
   };
@@ -3513,11 +3597,11 @@ const byId = (state, id) => state.people.find(p => p.id === id);
 const hasTrait = (p, t) => p.traits.includes(t);
 const traitProduct = (p, key) => p.traits.reduce((v, t) => v * TRAITS[t][key], 1);
 // a stone house counts as a house everywhere a straw hut does
-const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && b.type === 'stonehut' || type === 'campfire' && (b.type === 'hall' || b.type === 'saloon')) && b.done);
+const built = (state, type) => state.buildings.filter(b => (b.type === type || type === 'hut' && solidHouse(b) || type === 'campfire' && (b.type === 'hall' || b.type === 'saloon')) && b.done);
 
 const isHall = b => b.type === 'hall' || b.type === 'saloon';
 
-return { isHall, pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
+return { namesIn, isHall, pick, clamp, randomCharacterDef, makeCharacter, pairKey, rel, newState, rand, log, living, byId, hasTrait, traitProduct, built };
 })();
 
 // ---- src/render/painted.js
@@ -4628,7 +4712,7 @@ const { height, riverX, SETTLEMENT } = m_src_sim_world_js;
 const { living, byId } = m_src_sim_state_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const TOOL = { wood: 'axe', stone: 'pick', build: 'hammer', fish: 'rod', hunt: 'bow', huntGoat: 'bow', gather: 'basket', seeds: 'basket', herbs: 'basket', water: 'bucket', fightFire: 'bucket', explore: 'staff', tend: 'basket', shear: 'basket' };
-const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', shear: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', pew: 'pew', pray: 'kneel', preach: 'preach', hymn: 'hymn', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'aim', watch: 'rail', ward: 'floor' };
+const POSE = { feast: 'sit', wood: 'chop', stone: 'chop', straw: 'gather', gather: 'gather', seeds: 'gather', plant: 'gather', soil: 'gather', cleanRiver: 'gather', herbs: 'gather', water: 'gather', fish: 'fish', hunt: 'hunt', huntGoat: 'hunt', capture: 'gather', shear: 'gather', explore: 'idle', swim: 'swim', bathe: 'bathe', sleep: 'sleep', eat: 'eat', drink: 'drink', build: 'hammer', cook: 'gather', boil: 'gather', douse: 'gather', relax: 'stars', campfire: 'sit', pew: 'pew', pray: 'kneel', preach: 'preach', hymn: 'hymn', dance: 'dance', stories: 'sit', care: 'care', treat: 'care', tend: 'gather', clothes: 'sit', bow: 'sit', arrows: 'sit', fightFire: 'gather', defend: 'aim', watch: 'rail', ward: 'floor' };
 
 // a woman is carried in his arms; anyone else rides on his back
 const cradled = p => p.gender === 'female' && p.stage !== 'child';
@@ -4675,7 +4759,7 @@ class View {
     this.river = makeRiver(); scene.add(this.river.mesh);
     this.straw = scatter(scene);
     this.landmarks = m_src_render_buildings_js.makeLandmarks(scene);
-    { const { BRIDGE, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[70, 33, 14], [55, 23.5, 9], [59, 36, 6], [59, 48.5, 8], [68, 50, 9], [60, 60, 9], [84, 20, 13], [84, 36, 13], [84, 52, 13], [68, 6, 9], [57, 5, 9], [68, 18, 7], [77, -5, 11], [62, 12, 6], [80, 79, 8], [90, 87, 7], [94, 75, 7], [MANSION.x, MANSION.z, 16], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
+    { const { BRIDGE, BRIDGE2, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[BRIDGE2.x - 12, BRIDGE2.z, 4], [BRIDGE2.x + 12, BRIDGE2.z, 4], [BRIDGE2.x - 7, BRIDGE2.z, 5], [BRIDGE2.x + 7, BRIDGE2.z, 5], [BRIDGE2.x, BRIDGE2.z, 6], [70, 33, 14], [55, 23.5, 9], [59, 36, 6], [59, 48.5, 8], [68, 50, 9], [60, 60, 9], [84, 20, 13], [84, 36, 13], [84, 52, 13], [68, 6, 9], [57, 5, 9], [68, 18, 7], [77, -5, 11], [62, 12, 6], [80, 79, 8], [90, 87, 7], [94, 75, 7], [MANSION.x, MANSION.z, 16], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
     this.updateForest = makeForest(scene, state.trees);
     this.updateStore = m_src_render_store_js.make(scene);
     this.figures = new Map();
@@ -4846,7 +4930,7 @@ class View {
       const tree = t && t.id === 'wood' && t.phase === 'work' && s.trees[t.tree]; f.mark = tree ? { x: tree.x, z: tree.z, r: 0.37 * tree.s } : null;
       f.pair = null; if (pose === 'couple' && f.duet && t) { const q = byId(s, t.targetId), o = q && this.figures.get(q.id); if (q?.task?.phase === 'work' && o?.duet) f.pair = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, t: time + (Math.min(p.id, q.id) % 9), lead: t.lead !== undefined ? !!t.lead : p.id < q.id, other: o }; }
       f.animate(p, pose, time, tool);
-      { const w = t?.id === 'watch' && t.phase === 'work' ? t.up || 0 : null, hid = t?.id === 'ward' && t.in || w !== null && w > 0.12 && w < 0.85; f.root.visible = !hid; if (w !== null && w >= 0.85) f.root.position.y = height(p.x, p.z) + 5.21; }
+      { const w = t?.id === 'watch' && t.phase === 'work' ? t.up || 0 : null, hid = t?.id === 'ward' && t.in || t?.id === 'sleep' && t.phase === 'work' && t.indoors || w !== null && w > 0.12 && w < 0.85; f.root.visible = !hid; if (w !== null && w >= 0.85) f.root.position.y = height(p.x, p.z) + 5.21; }
       // dance partners without the new movements turn around the spot between them, face to face
       const mate = pose === 'couple' && !f.pair && byId(s, t.targetId);
       if (mate && mate.task && mate.task.phase === 'work') { const a = time * 1.3 + (t.lead ? 0 : Math.PI), x = (p.x + mate.x) / 2 + Math.sin(a) * 0.55, z = (p.z + mate.z) / 2 + Math.cos(a) * 0.55; f.root.position.set(x, height(x, z), z); f.root.rotation.y = a + Math.PI; }
@@ -4887,13 +4971,14 @@ class View {
       if (v && v.key !== key) { this.scene.remove(v.root); v = null; }
       if (!v) {
         v = makeBuilding(this.scene, b); v.key = key; this.buildings.set(b.id, v);
-        const wide = { church: 10, hall: 6.6, saloon: 10, hut: 4, stonehut: 5.5, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, wheat: 4.2, campfire: 2.2 }[b.type];
+        const wide = { church: 10, hall: 6.6, saloon: 10, hut: 4, stonehut: 5.5, palazzo3: 6, palazzo4: 6, clinic: 4.5, pen: 4.6, garden: 3.2, field: 6.5, wheat: 4.2, campfire: 2.2 }[b.type];
         if (wide) { this.grass.clear(b.x, b.z, wide); this.straw.clear(b.x, b.z, wide); }
       }
       v.site.visible = !b.done || !!b.up;
       v.root.visible = b.id !== this.moving && !(b.hutId && b.hutId === this.moving);
       // the bigger stone house has its walls further out: keep the hearth against them
       if (b.hutId) {
+        if (tallHouse(s.buildings.find(h => h.id === b.hutId))) v.root.visible = false; // the tall houses have their own hearths inside
         const hut = s.buildings.find(h => h.id === b.hutId), [dx, dz] = m_src_sim_world_js.turn(...(hut?.type === 'stonehut' ? [-1.2, -0.75] : [0, 0]), b.rot || 0);
         v.root.position.x = b.x + dx; v.root.position.z = b.z + dz;
       }
@@ -5131,7 +5216,7 @@ const { rand, log, clamp, built, living, rel } = m_src_sim_state_js;
 const isNight = state => { const h = (state.time % DAY) / 60; return h >= 21 || h < 6; };
 
 function hutOf(state, p) {
-  return built(state, 'hut').find(h => Math.hypot(p.x - h.x, p.z - h.z) < (h.type === 'stonehut' ? 5.5 : 4.5)) || null;
+  return built(state, 'hut').find(h => Math.hypot(p.x - h.x, p.z - h.z) < (solidHouse(h) ? 5.5 : 4.5)) || null;
 }
 
 function fireNear(state, p, r = 9) {
@@ -5183,14 +5268,14 @@ function updateNeeds(state, p, dt) {
   p.hygiene = clamp(p.hygiene - (working ? 1.5 : 0.8) * h);
   p.social = clamp(p.social - 2.4 * h * slow);
   p.fun = clamp(p.fun - 2.4 * h * slow);
-  if (asleep) p.energy = clamp(p.energy + (hut ? hut.type === 'stonehut' ? 14 : 12 : 8) * h * (p.illness ? 0.7 : 1));
+  if (asleep) p.energy = clamp(p.energy + (hut ? solidHouse(hut) ? 14 : 12 : 8) * h * (p.illness ? 0.7 : 1));
   else p.energy = clamp(p.energy - 1.5 * h * (p.food < 25 ? 1.5 : 1) * (p.hydration < 25 ? 1.5 : 1) * (p.health < 40 ? 1.4 : 1));
 
   if (baby && !p.carried) {
     // the manger stands at the door of the healer's house; until there is one, by the first hut or the stores
-    const { turn, STORE_SPOT } = m_src_sim_world_js, n = living(state).filter(q => q.stage === 'baby').indexOf(p);
-    const home = built(state, 'clinic')[0] || built(state, 'hut')[0];
-    const lx = [0, -1.7, 1.7, -3.4, 3.4][n % 5], lz = home ? (home.type === 'clinic' ? 3.9 : home.type === 'stonehut' ? 5 : 4.2) : 3.5;
+    const { turn, STORE_SPOT } = m_src_sim_world_js, n = living(state).filter(q => q.stage === 'baby' && q.home === p.home).indexOf(p);
+    const own = built(state, 'hut').find(h => h.id === p.home), home = own || built(state, 'clinic')[0] || built(state, 'hut')[0];
+    const lx = (own ? [2.6, -2.6, 4.3, -4.3, 0] : [0, -1.7, 1.7, -3.4, 3.4])[n % 5], lz = home ? (home.type === 'clinic' ? 3.9 : solidHouse(home) ? 5 : 4.2) : 3.5;
     const [dx, dz] = turn(lx, lz, home?.rot || 0);
     p.x = (home || STORE_SPOT).x + dx; p.z = (home || STORE_SPOT).z + dz; p.face_dir = home?.rot || 0; p.task = null;
     p.attention = clamp(p.attention - 5.5 * h);
@@ -5203,8 +5288,8 @@ function updateNeeds(state, p, dt) {
   // comfort drifts towards what the surroundings offer
   let comfort = 45;
   if (p.clothes) comfort += state.env.temp < 15 ? 20 : 10;
-  if (state.env.temp < 15) comfort -= (15 - state.env.temp) * (p.clothes ? 0.2 : 2.2) * (hut ? hut.type === 'stonehut' ? 0.12 : 0.3 : 1);
-  if (hut && hut.type === 'stonehut') comfort += 10;
+  if (state.env.temp < 15) comfort -= (15 - state.env.temp) * (p.clothes ? 0.2 : 2.2) * (hut ? solidHouse(hut) ? 0.12 : 0.3 : 1);
+  if (solidHouse(hut)) comfort += tallHouse(hut) ? 16 : 10;
   if (built(state, 'campfire').some(f => (f.type === 'hall' && Math.hypot(p.x - f.x, p.z - f.z) < 5) || (f.type === 'saloon' && Math.hypot(p.x - f.x, p.z - f.z) < 7.5))) comfort += 14;
   if (built(state, 'hut').length * 3 >= living(state).length) comfort += 14;
   if (sheltered) comfort += 16; else if (asleep) comfort -= state.env.rain ? 30 : 12;
@@ -5246,7 +5331,7 @@ const { rand, log, clamp, built, living, isHall } = m_src_sim_state_js;
 function forestHealth(state) {
   let v = 0;
   for (const t of state.trees) v += t.st === 'tree' ? 1 : t.st === 'sapling' ? 0.25 + t.g * 0.4 : 0;
-  return clamp(100 - (1 - v / (state.trees.filter(t => t.st !== 'gone').length || 1)) * 260);
+  return clamp(100 - (1 - v / (state.trees.filter(t => t.st !== 'gone' && !t.more).length || 1)) * 260); // trees on new ground only ever help
 }
 
 function fellTree(state, t) {
@@ -5259,7 +5344,7 @@ function plantTree(state, t) {
 function nearestTree(state, x, z, st) {
   let best = null, bd = Infinity;
   for (const t of state.trees) {
-    if (t.st !== st || t.burn || t.claimed > state.time) continue;
+    if (t.st !== st && !(st === 'stump' && t.st === 'plot') || t.burn || t.claimed > state.time) continue;
     const d = (t.x - x) ** 2 + (t.z - z) ** 2 + (st === 'tree' && t.k ? 700 : 0);
     if (d < bd) { bd = d; best = t; }
   }
@@ -5271,6 +5356,26 @@ function startFire(state, tree, cause) {
   const first = !state.trees.some(t => t.burn);
   tree.burn = 1; state.treeVersion++;
   if (first) log(state, `🔥 Forest fire! ${cause}. Send adults to fight it.`, 'bad');
+}
+
+const MORE = 160, plots = state => state.trees.filter(t => t.st === 'plot').length, extra = state => state.trees.reduce((n, t) => n + (t.more && t.st !== 'gone' ? 1 : 0), 0);
+// open ground fit for a tree: clear of buildings, water, paths to the bridges and other trees
+function openGround(state, x, z) {
+  const w = m_src_sim_world_js, far = w.farLand(x, z);
+  if (!far && (z < -38 || z > 98 || x < -100 || x > w.riverX(z) - w.RIVER_HALF - 4) || Math.hypot(x - w.SETTLEMENT.x, z - w.SETTLEMENT.z) < 27) return false;
+  if (w.BRIDGES.some(b => Math.hypot(x - b.x, (z - b.z) * 2.2) < 24) || state.trees.some(t => t.st !== 'gone' && Math.hypot(t.x - x, t.z - z) < 4.2)) return false;
+  return !state.buildings.some(b => w.FOOT[b.type] && Math.hypot(b.x - x, b.z - z) < Math.hypot(...w.FOOT[b.type]) + 3);
+}
+function findGround(state) {
+  const { riverX } = m_src_sim_world_js;
+  for (let i = 0; i < 60; i++) { const far = rand(state) < 0.55, z = far ? -37 + rand(state) * 17 : -36 + rand(state) * 120, x = far ? riverX(z) + 10 + rand(state) * 55 : -60 + rand(state) * (riverX(z) + 48); if (openGround(state, x, z)) return { x, z }; }
+  return null;
+}
+function prepareGround(state, x, z, n) {
+  let made = 0;
+  for (let i = 0; i < 40 && made < n && extra(state) < MORE; i++) { const a = rand(state) * 6.283, d = i ? 2 + rand(state) * 8 : 0, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!openGround(state, px, pz)) continue;
+    const t = { x: +px.toFixed(2), z: +pz.toFixed(2), s: +(0.8 + rand(state) * 0.6).toFixed(2), k: rand(state) < 0.45 ? 1 : 0, g: 0, st: 'plot', burn: 0, more: 1 }, old = state.trees.findIndex(o => o.more && o.st === 'gone'); if (old >= 0) state.trees[old] = t; else state.trees.push(t); made++; }
+  if (made) state.treeVersion++; return made;
 }
 
 const burning = state => state.trees.filter(t => t.burn);
@@ -5287,7 +5392,7 @@ function updateFire(state, dt) {
   for (const t of fires) {
     t.burn += dt * (state.env.rain ? 6 : 1);
     if (rand(state) < dt * (state.env.drought > 0 ? 0.0030 : 0.0017) * (state.env.rain ? 0 : 1)) {
-      const near = state.trees.filter(o => o !== t && !o.burn && o.st !== 'stump' && o.st !== 'gone' && Math.hypot(o.x - t.x, o.z - t.z) < 9);
+      const near = state.trees.filter(o => o !== t && !o.burn && o.st !== 'stump' && o.st !== 'plot' && o.st !== 'gone' && Math.hypot(o.x - t.x, o.z - t.z) < 9);
       if (near.length) startFire(state, near[Math.floor(rand(state) * near.length)], 'It is spreading');
     }
     if (t.burn > 150) {
@@ -5310,9 +5415,11 @@ function updateEnvironment(state, dt) {
   updateFire(state, dt);
   env.forest = forestHealth(state);
   env.ash = Math.max(0, env.ash - dt / DAY * 6);
-  const riverTarget = clamp(10 + env.forest * 0.9 - env.ash - (env.drought > 0 ? 22 : 0), 5, 100);
+  // what people have done for the river and the soil lasts, and fades slowly
+  env.riverCare = Math.max(0, (env.riverCare || 0) - dt / DAY * 3.5); env.soilCare = Math.max(0, (env.soilCare || 0) - dt / DAY * 3.5);
+  const riverTarget = clamp(10 + env.forest * 0.9 + env.riverCare - env.ash - (env.drought > 0 ? 22 : 0), 5, 100);
   env.river += (riverTarget - env.river) * Math.min(1, dt / (DAY * 0.6));
-  const soilTarget = clamp(15 + env.forest * 0.85 - (env.drought > 0 ? 30 : 0), 5, 100);
+  const soilTarget = clamp(15 + env.forest * 0.85 + env.soilCare - (env.drought > 0 ? 30 : 0), 5, 100);
   env.soil += (soilTarget - env.soil) * Math.min(1, dt / (DAY * 1.5));
 
   for (const t of state.trees) {
@@ -5328,7 +5435,7 @@ function updateEnvironment(state, dt) {
     const attended = living(state).some(p => p.stage === 'adult' && p.task && p.task.phase === 'work' && Math.hypot(p.x - f.x, p.z - f.z) < 9 && p.task.id !== 'sleep');
     if (f.fuel <= 0 || env.rain && !isHall(f)) f.lit = false;
     else if (!isHall(f) && !attended && !(f.safe > state.time) && rand(state) < dt * (env.drought > 0 ? 0.0012 : 0.00045)) {
-      const trees = state.trees.filter(t => t.st !== 'stump' && t.st !== 'gone' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
+      const trees = state.trees.filter(t => t.st !== 'stump' && t.st !== 'plot' && t.st !== 'gone' && !t.burn).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z));
       startFire(state, trees[Math.floor(rand(state) * 6)], 'Sparks escaped from an unattended campfire');
       f.lit = false;
     }
@@ -5372,13 +5479,13 @@ function dailyEnvironment(state) {
   if (env.river < 55) log(state, `The river is polluted (${Math.round(env.river)}%). Boil water and replant the forest.`, 'bad');
 }
 
-return { forestHealth, fellTree, plantTree, nearestTree, startFire, burning, douseAround, updateEnvironment, dailyEnvironment };
+return { MORE, plots, extra, findGround, prepareGround, forestHealth, fellTree, plantTree, nearestTree, startFire, burning, douseAround, updateEnvironment, dailyEnvironment };
 })();
 
 // ---- src/sim/social.js
 const m_src_sim_social_js = (() => {
-const { INTERACTIONS, DAY } = m_src_data_js;
-const { rel, rand, log, living, traitProduct, clamp, byId, built, randomCharacterDef, makeCharacter } = m_src_sim_state_js;
+const { INTERACTIONS, DAY, BUILDINGS, SURNAMES } = m_src_data_js;
+const { rel, rand, log, living, traitProduct, clamp, byId, built, randomCharacterDef, makeCharacter, namesIn } = m_src_sim_state_js;
 function stageName(r) {
   if (r.partner) return 'Romantic relationship';
   if (r.romance >= 25 && r.friend >= 55) return 'Romantic interest';
@@ -5462,7 +5569,7 @@ function finishInteraction(state, a, b, id) {
 }
 
 function bedCount(state) {
-  return built(state, 'hut').reduce((n, b) => n + (b.type === 'stonehut' ? 6 : 3), 0);
+  return built(state, 'hut').reduce((n, b) => n + BUILDINGS[b.type].beds, 0);
 }
 
 // Returns null when the couple may try for a child, otherwise the reason they cannot.
@@ -5494,7 +5601,7 @@ function updateFamily(state) {
     const [a, b] = e.parents.map(id => byId(state, id));
     const parent = !a.dead ? a : b;
     if (parent.dead) continue;
-    const def = randomCharacterDef(() => rand(state), state.people.map(p => p.name));
+    const def = randomCharacterDef(() => rand(state), namesIn(state));
     def.skin = rand(state) < 0.5 ? a.skin : b.skin;
     def.hair = rand(state) < 0.5 ? a.hair : b.hair;
     def.ethnicity = rand(state) < 0.5 ? a.ethnicity : b.ethnicity;
@@ -5522,7 +5629,43 @@ function updateFamily(state) {
   }
 }
 
-return { stageName, related, trimRomance, canRomance, changeRel, finishInteraction, bedCount, childBlocker, haveChild, updateFamily };
+// ---- a family: a couple with children (or the parent who is left). They share a name and a house of their own.
+function surnameFor(state, p) {
+  const all = [...state.people, ...state.visitors, ...state.hotel || []], kin = p.parents.map(id => byId(state, id)).find(q => q?.surname) || living(state).find(q => q !== p && q.surname && state.rels[q.id < p.id ? `${q.id}-${p.id}` : `${p.id}-${q.id}`]?.family === 'sibling');
+  if (kin) return kin.surname;
+  const used = new Set(all.map(q => q.surname)), free = SURNAMES.filter(n => !used.has(n)), from = free.length ? free : SURNAMES; return from[Math.floor(rand(state) * from.length)];
+}
+function familiesOf(state) {
+  const people = living(state), out = [], seen = new Set();
+  for (const c of people) {
+    if (!c.parents?.length) continue; const key = [...c.parents].sort((a, b) => a - b).join(); if (seen.has(key)) continue; seen.add(key);
+    const elders = c.parents.map(id => people.find(q => q.id === id)).filter(Boolean), pair = elders.length === 2 && rel(state, elders[0].id, elders[1].id).partner; if (!elders.length || elders.length === 2 && !pair) continue;
+    const kids = people.filter(q => q.parents?.length && [...q.parents].sort((a, b) => a - b).join() === key && !(q.stage === 'adult' && partnerOf(state, q))); if (kids.length) out.push({ elders: elders.sort((a, b) => a.id - b.id), pair, all: [...elders, ...kids] });
+  }
+  return out;
+}
+function updateHomes(state) {
+  for (const p of [...state.people, ...state.visitors, ...state.hotel || []]) if (!p.surname) p.surname = surnameFor(state, p);
+  const fams = familiesOf(state), huts = built(state, 'hut'), wed = new Set(), housed = new Map(), claimed = new Set();
+  for (const f of fams) { const name = f.elders.find(p => p.kinName)?.surname || f.elders[0].surname; if (f.all.some(p => p.surname !== name) || !f.elders[0].kinName) { for (const p of f.all) p.surname = name; for (const p of f.elders) p.kinName = true; log(state, `💍 ${f.elders.map(p => p.name).join(' and ')} are now the family ${name}`, 'good'); } if (f.pair) for (const p of f.elders) wed.add(p); }
+  const fits = (h, f) => h && BUILDINGS[h.type].beds >= f.all.length;
+  // whoever has a house keeps it; then the biggest families choose, each the smallest house that holds them
+  for (const f of fams) { const h = huts.find(h => h.id === f.elders[0].home); if (fits(h, f) && !claimed.has(h)) { claimed.add(h); housed.set(f, h); } }
+  for (const f of [...fams].sort((a, b) => b.all.length - a.all.length)) if (!housed.has(f)) { const h = huts.filter(h => !claimed.has(h) && fits(h, f)).sort((a, b) => BUILDINGS[a.type].beds - BUILDINGS[b.type].beds)[0]; if (h) { claimed.add(h); housed.set(f, h); log(state, `🏠 The family ${f.elders[0].surname} moved into a house of their own`, 'good'); } }
+  for (const h of state.buildings) { delete h.family; delete h.kin; } const home = new Map(), need = new Map();
+  for (const f of fams) { const h = housed.get(f); if (h) { h.family = f.elders[0].surname; h.kin = f.all.length; } for (const p of f.all) h ? home.set(p, h.id) : need.set(p, f.all.length); }
+  for (const p of living(state)) { home.has(p) ? p.home = home.get(p) : delete p.home; need.has(p) ? p.needsHome = need.get(p) : delete p.needsHome; wed.has(p) ? p.wed = 1 : delete p.wed; }
+}
+// a new name for someone; the family name changes for the whole family
+function rename(state, p, name, surname) {
+  const tidy = (t, n) => String(t ?? '').replace(/[<>&"|=·:]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); name = tidy(name, 16); surname = tidy(surname, 20);
+  if (!name) return 'Write a name first'; const others = [...living(state), ...state.visitors, ...state.hotel || []].filter(q => q !== p);
+  if (others.some(q => q.name.toLowerCase() === name.toLowerCase())) return 'Someone already has that name';
+  p.name = name; if (surname && surname !== p.surname) { const f = familiesOf(state).find(f => f.all.includes(p)); for (const q of f ? f.all : [p]) q.surname = surname; for (const b of state.buildings) if (b.family && f?.all.some(q => q.home === b.id)) b.family = surname; }
+  return null;
+}
+
+return { updateHomes, familiesOf, rename, stageName, related, trimRomance, canRomance, changeRel, finishInteraction, bedCount, childBlocker, haveChild, updateFamily };
 })();
 
 // ---- src/sim/tasks.js
@@ -5531,7 +5674,7 @@ const { navFor, treeRadius } = m_src_sim_nav_js;
 const { ACTIVITIES, INTERACTIONS, BUILDINGS, FOODS, DAY } = m_src_data_js;
 const { rand, log, clamp, built, living, byId, hasTrait, traitProduct, rel, isHall } = m_src_sim_state_js;
 const { FIRE_SPOT, STORE_SPOT, SETTLEMENT, riverX, RIVER_HALF, spotAt } = m_src_sim_world_js;
-const { nearestTree, fellTree, plantTree, burning, douseAround } = m_src_sim_environment_js;
+const { nearestTree, fellTree, plantTree, burning, douseAround, MORE, plots, extra, findGround, prepareGround } = m_src_sim_environment_js;
 const { changeRel, finishInteraction, canRomance, haveChild } = m_src_sim_social_js;
 const { isNight, sicken, die } = m_src_sim_needs_js;
 const hour = state => (state.time % DAY) / 60;
@@ -5568,7 +5711,9 @@ function blocker(s, p, id) {
   const R = s.res;
   switch (id) {
     case 'wood': return s.trees.some(t => t.st === 'tree' && !t.burn) ? null : 'No grown trees left';
-    case 'plant': return R.seeds < 3 ? 'Needs 3 seeds' : s.trees.some(t => t.st === 'stump') ? null : 'No cleared ground to plant';
+    case 'plant': return R.seeds < 3 ? 'Needs 3 seeds' : s.trees.some(t => t.st === 'stump' || t.st === 'plot') ? null : 'No free ground: restore the soil to make some';
+    case 'soil': return plots(s) >= 12 ? 'Plant the ground that is ready first' : s.env.soil >= 99 && (s.env.soilCare || 0) > 50 && extra(s) >= MORE ? 'The soil is already at its best' : null;
+    case 'cleanRiver': return s.env.river >= 99 && (s.env.riverCare || 0) > 50 ? 'The river is already clean' : null;
     case 'huntGoat': return s.wildGoats > 0 ? null : 'No wild goats right now';
     case 'capture': return !penWithRoom(s) ? 'Build a goat pen with free space' : s.wildGoats > 0 ? null : 'No wild goats right now';
     case 'eat': return foodCount(s) > 0 ? null : 'No food stored';
@@ -5616,8 +5761,10 @@ function targetFor(s, p, t) {
     }
     case 'gather': case 'straw': case 'seeds': return t.id === 'straw' ? jitter(s, -28, 36, 16) : forest();
     case 'hunt': return jitter(s, -62, 20, 46);
-    case 'explore': return jitter(s, -70, 45, 60);
+    case 'explore': return rand(s) < 0.4 ? jitter(s, 66, -29, 40) : jitter(s, -70, 45, 60);
     case 'plant': { const st = nearestTree(s, p.x, p.z, 'stump'); return st ? { x: st.x + 0.6, z: st.z } : null; }
+    case 'soil': { const g = (extra(s) < MORE ? findGround(s) : null) || jitter(s, -30, 44, 16); t.ground = g; return { x: g.x + 0.7, z: g.z }; }
+    case 'cleanRiver': { const z = -14 + Math.floor(rand(s) * 12) * 5; return { x: rx(z) - 0.2, z }; }
     case 'fish': { const z = 6 + (p.id % 6) * 4; return { x: riverX(z) - RIVER_HALF - 2.7, z }; }
     case 'water': case 'bathe': { const z = 6 + (p.id % 6) * 4; return { x: rx(z), z }; }
     case 'swim': { const z = 12 + (p.id % 5) * 3; return { x: riverX(z) - 1, z }; }
@@ -5627,18 +5774,18 @@ function targetFor(s, p, t) {
     case 'sleep': {
       const huts = built(s, 'hut');
       const sleepers = living(s).filter(q => q !== p && q.task && q.task.id === 'sleep');
-      for (const h of huts) {
-        const n = h.type === 'stonehut' ? 6 : 3;
-        const used = sleepers.filter(q => q.task.hutId === h.id);
-        if (used.length < n) {
+      const mine = h => p.home === h.id ? 0 : h.family ? 2 : 1;
+      for (const h of [...huts].sort((a, b) => mine(a) - mine(b))) {
+        const n = BUILDINGS[h.type].beds, used = sleepers.filter(q => q.task.hutId === h.id), kin = used.filter(q => q.home === h.id).length, room = h.family && p.home !== h.id ? n - Math.max(0, (h.kin || 0) - kin) : n;
+        if (used.length < room) {
           const slot = [...Array(n).keys()].find(i => !used.some(q => q.task.slot === i));
-          t.hutId = h.id; t.slot = slot;
-          return n === 6 ? spotAt(h, (slot % 3 - 1) * 2.4, slot < 3 ? -1.5 : 1.2) : spotAt(h, (slot - 1) * 1.7, -0.6);
+          t.hutId = h.id; t.slot = slot; t.indoors = tallHouse(h);
+          return t.indoors ? spotAt(h, (slot % 5 - 2) * 0.72, 4.5 + Math.floor(slot / 5) * 0.6) : n === 6 ? spotAt(h, (slot % 3 - 1) * 2.4, slot < 3 ? -1.5 : 1.2) : spotAt(h, (slot - 1) * 1.7, -0.6);
         }
       }
       return atFire();
     }
-    case 'eat': case 'drink': return jitter(s, STORE_SPOT.x - 1.5, STORE_SPOT.z + 1, 3);
+    case 'eat': case 'drink': return jitter(s, STORE_SPOT.x - 1, STORE_SPOT.z + 3.6, 2.4);
     case 'build': { const b = pendingSite(s); t.siteId = b.id; const r = (BUILDINGS[b.up?.to || b.type].radius || 4) * 0.8, a = p.id * 2.1; return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r }; }
     case 'cook': case 'boil': { const f = cookSpot(s); return { x: f.x + 1.6, z: f.z + 0.4 }; }
     case 'douse': { const f = built(s, 'campfire').find(f => f.lit); return { x: f.x - 1.4, z: f.z }; }
@@ -5675,7 +5822,8 @@ function targetFor(s, p, t) {
       return at;
     }
     case 'dance': return jitter(s, p.x, p.z, 2); // right where they are
-    case 'relax': return jitter(s, SETTLEMENT.x + 14, SETTLEMENT.z + 14, 14);
+    // now and then the walk goes over the new bridge
+    case 'relax': return !isNight(s) && p.energy > 45 && rand(s) < 0.14 ? jitter(s, 46, -28, 12) : jitter(s, SETTLEMENT.x + 14, SETTLEMENT.z + 14, 14);
     case 'fightFire': { const f = burning(s).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return f ? { x: f.x + 2.5, z: f.z } : null; }
     case 'care': { const b = babies(s).sort((a, c) => a.attention - c.attention)[0]; t.targetId = b.id; return { x: b.x + 1, z: b.z }; }
     case 'treat': { const q = sickPerson(s); t.targetId = q.id; return { x: q.x + 1, z: q.z }; }
@@ -5782,7 +5930,7 @@ function wander(s, p, dt, mate) {
   if (move(s, p, t.to.x, t.to.z, dt)) { t.to = null; t.pause = mate ? 1.5 + rand(s) * 3 : 3 + rand(s) * 7; }
   if (mate) { // half a step behind and beside
     const f = p.face_dir, gx = p.x + Math.cos(f) * 1.15, gz = p.z - Math.sin(f) * 1.15, d = Math.hypot(gx - mate.x, gz - mate.z), k = Math.min(1, 1.9 * 0.55 * dt / Math.max(d, 1e-3));
-    mate.x += (gx - mate.x) * k; mate.z += (gz - mate.z) * k; mate.face_dir = d > 0.6 ? Math.atan2(gx - mate.x, gz - mate.z) : f; mate.stroll = true; mate.task.walking = true;
+    { const nav = navFor(s), mx = mate.x + (gx - mate.x) * k, mz = mate.z + (gz - mate.z) * k, bx = mate.x + (p.x - mate.x) * k * 0.8, bz = mate.z + (p.z - mate.z) * k * 0.8; if (!nav.blocked(mx, mz)) { mate.x = mx; mate.z = mz; } else if (Math.hypot(p.x - mate.x, p.z - mate.z) > 1 && !nav.blocked(bx, bz)) { mate.x = bx; mate.z = bz; } } mate.face_dir = d > 0.6 ? Math.atan2(gx - mate.x, gz - mate.z) : f; mate.stroll = true; mate.task.walking = true;
   }
 }
 function move(s, p, x, z, dt) {
@@ -5793,16 +5941,16 @@ function move(s, p, x, z, dt) {
   const nav = navFor(s);
   let path = paths.get(p); const easy = strolling(p);
   if (easy) p.stroll = true;
-  const { riverX, deckY } = m_src_sim_world_js, stranded = deckY(p.x, p.z) !== null || p.x > riverX(p.z) + 2.5, key = stranded ? 'home' : nav.key;
+  const key = nav.key;
   if (!path || path.key !== key || Math.hypot(path.x - x, path.z - z) > 0.4) {
-    path = { key, x, z, pts: (stranded ? m_src_sim_nav_js.godNav(s) : nav).route(p.x, p.z, x, z) };
+    path = { key, x, z, pts: nav.route(p.x, p.z, x, z) };
     paths.set(p, path);
   }
   let step = speed * (easy ? 0.42 : 1) * dt;
   while (path.pts.length) {
     const n = path.pts[0], nx = n.x - p.x, nz = n.z - p.z, nd = Math.hypot(nx, nz);
     if (nd > 0.001) p.face_dir = Math.atan2(nx, nz);
-    if (nd > step) { p.x += nx / nd * step; p.z += nz / nd * step; return false; }
+    if (nd > step) { const ax = p.x + nx / nd * step, az = p.z + nz / nd * step; if (nav.blocked(ax, az) && !nav.blocked(p.x, p.z)) { paths.delete(p); if (path.again) return false; const pts = nav.route(p.x, p.z, x, z); paths.set(p, { key, x, z, pts, again: true }); return false; } path.again = false; p.x = ax; p.z = az; return false; } // pushed off the way: find a new one rather than cut through a wall
     p.x = n.x; p.z = n.z; step -= nd; path.pts.shift();
   }
   paths.delete(p);
@@ -5858,6 +6006,17 @@ function complete(s, p, t) {
         R.seeds--; plantTree(s, st);
       }
       log(s, `🌱 ${p.name} planted new trees`);
+      return null;
+    }
+    case 'soil': {
+      s.env.soil = clamp(s.env.soil + 4 * k); s.env.soilCare = clamp((s.env.soilCare || 0) + 11 * k, 0, 70);
+      const made = prepareGround(s, t.ground?.x ?? p.x, t.ground?.z ?? p.z, 4);
+      log(s, made ? `🌿 ${p.name} restored the soil: room for ${made} more trees` : `🌿 ${p.name} restored the soil`, 'good');
+      return null;
+    }
+    case 'cleanRiver': {
+      s.env.river = clamp(s.env.river + 5 * k); s.env.riverCare = clamp((s.env.riverCare || 0) + 12 * k, 0, 70); const wood = 1 + Math.floor(rand(s) * 3); R.wood += wood;
+      log(s, `🏞️ ${p.name} cleaned the river and pulled out ${wood} wood`, 'good');
       return null;
     }
     case 'hunt': {
@@ -6053,7 +6212,7 @@ function updateTask(s, p, dt) {
 
   if (t.phase === 'walk') {
     if (!t.spaced && !['care', 'treat', 'social'].includes(t.id) && !(t.id === 'sleep' && t.hutId)) {
-      const c = freeSpot(s, t.x, t.z, [p], ['water', 'fish', 'bathe', 'swim'].includes(t.id));
+      const c = freeSpot(s, t.x, t.z, [p], ['water', 'fish', 'bathe', 'swim', 'cleanRiver'].includes(t.id));
       t.x = c.x; t.z = c.z; t.spaced = true;
     }
     if (t.id === 'care' || t.id === 'treat') {
@@ -6087,7 +6246,7 @@ function updateTask(s, p, dt) {
       if (t.id === 'feast' || ['pew', 'pray', 'preach', 'hymn'].includes(t.id)) p.face_dir = Math.atan2(t.fx - p.x, t.fz - p.z);
       else
       if (faceFire) p.face_dir = Math.atan2(faceFire.x - p.x, faceFire.z - p.z);
-      else if (['water', 'fish', 'bathe'].includes(t.id)) p.face_dir = Math.PI / 2;
+      else if (['water', 'fish', 'bathe', 'cleanRiver'].includes(t.id)) p.face_dir = Math.PI / 2;
     }
     return;
   }
@@ -6227,7 +6386,9 @@ function autonomy(s, p) {
   if (s.goats.length && R.straw > 0 && s.goats.some(g => g.fedUntil < s.time + 300) && nobody('tend') && tryDo('tend')) return;
   if (R.wool < 3 && unclothed(s) && woolly(s) && nobody('shear') && tryDo('shear')) return;
   if (R.wool >= 3 && nobody('clothes') && tryDo('clothes')) return;
-  if (s.env.forest < 75 && R.seeds >= 3 && nobody('plant') && tryDo('plant')) return;
+  if ((s.env.forest < 75 || plots(s)) && R.seeds >= 3 && nobody('plant') && tryDo('plant')) return;
+  if (s.env.river < 65 && nobody('cleanRiver') && tryDo('cleanRiver')) return;
+  if (s.env.soil < 65 && nobody('soil') && tryDo('soil')) return;
   if (hasTrait(p, 'lazy') && rand(s) < 0.5 && tryDo('relax')) return;
   const stock = [['wood', R.wood / 30], ['straw', R.straw / 16], ['stone', R.stone / 20], ['gather', foodCount(s) / (pop * 12)], ['seeds', R.seeds / 14], ['herbs', R.herbs / 6]].sort((a, b) => a[1] - b[1]);
   if (stock[0][1] < 1 && tryDo(stock[0][0])) return;
@@ -6246,7 +6407,7 @@ return { rawCount, foodCount, waterCount, productivity, penWithRoom, blocker, en
 const m_src_sim_events_js = (() => {
 const { navFor } = m_src_sim_nav_js;
 const { DAY, BUILDINGS, ETHNICITIES } = m_src_data_js;
-const { rand, log, clamp, built, living, byId, makeCharacter, randomCharacterDef, rel, hasTrait } = m_src_sim_state_js;
+const { rand, log, clamp, built, living, byId, makeCharacter, randomCharacterDef, rel, hasTrait, namesIn } = m_src_sim_state_js;
 const { SETTLEMENT, STORE_SPOT, riverX } = m_src_sim_world_js;
 const { die, sicken } = m_src_sim_needs_js;
 const { bedCount } = m_src_sim_social_js;
@@ -6283,7 +6444,7 @@ function spawnVisitor(s, place) {
   if (s.visitors.length >= 2) return;
   const places = { river: [riverX(30) - 9, 30], forest: [-36, 10], mountain: [0, -42], settlement: [SETTLEMENT.x + 18, SETTLEMENT.z + 14] };
   const key = place || Object.keys(places)[Math.floor(rand(s) * 4)];
-  const def = randomCharacterDef(() => rand(s), s.people.map(p => p.name));
+  const def = randomCharacterDef(() => rand(s), namesIn(s));
   def.cloth = '#4f6b73';
   const spot = navFor(s).nearest(...places[key]);
   const v = makeCharacter(s, def, spot.x, spot.z);
@@ -6296,7 +6457,7 @@ function spawnVisitor(s, place) {
 const routes = new WeakMap();
 function walkOff(s, v, dt) {
   let pts = routes.get(v);
-  if (!pts) routes.set(v, pts = m_src_sim_nav_js.godNav(s).route(v.x, v.z, v.goal.x, v.goal.z));
+  if (!pts) routes.set(v, pts = navFor(s).route(v.x, v.z, v.goal.x, v.goal.z));
   let step = 2.4 * dt;
   v.moving = true;
   while (pts.length) {
@@ -6537,7 +6698,7 @@ function join(s, v, host) {
 const FOE = { wolves: { hp: 2, stalk: 1.6, charge: 4.3, reach: 1.35, harm: 24, one: 'wolf' }, bear: { hp: 9, stalk: 1.3, charge: 3.5, reach: 1.8, harm: 36, one: 'bear' } };
 const trail = new WeakMap();
 const onWatch = s => living(s).find(p => p.task?.id === 'watch' && p.task.phase === 'work' && (p.task.up || 0) >= 1 && !p.task.down);
-const sheltered = (s, p) => p.task?.phase === 'work' && (p.task.id === 'watch' || p.task.id === 'ward' && p.task.in || p.task.id === 'sleep' && s.buildings.find(b => b.id === p.task.hutId)?.type === 'stonehut');
+const sheltered = (s, p) => p.task?.phase === 'work' && (p.task.id === 'watch' || p.task.id === 'ward' && p.task.in || p.task.id === 'sleep' && solidHouse(s.buildings.find(b => b.id === p.task.hutId)));
 const quarry = (s, p) => !p.dead && p.stage !== 'baby' && !p.carried && !p.knock && !p.wound && !sheltered(s, p);
 
 function startRaid(s, kind = 'wolves', soon) {
@@ -6616,9 +6777,10 @@ const payOff = s => { if (s.raid) flee(s); return null; };
 function hourlyEvents(s) {
   const day = Math.floor(s.time / DAY), h = Math.floor((s.time % DAY) / 60);
   if (!s.raid && day >= 1 && s.time - (s.beastLast ?? 0) > DAY * 0.8 && living(s).length > 1 && rand(s) < 0.05) startRaid(s, rand(s) < 0.62 ? 'wolves' : 'bear');
-  // one traveller a day, at a random daytime hour; they only join if invited
-  if (s.visitDay !== day) { s.visitDay = day; const from = Math.max(8, h); s.visitHour = from + Math.floor(rand(s) * Math.max(1, 21 - from)); }
-  if (h === s.visitHour) spawnVisitor(s);
+  // a traveller every three to five days, at a random daytime hour; they only join if invited
+  s.visitNext ??= day + 1 + Math.floor(rand(s) * 2);
+  if (day >= s.visitNext && s.visitDay !== day) { s.visitDay = day; const from = Math.max(8, h); s.visitHour = from + Math.floor(rand(s) * Math.max(1, 21 - from)); }
+  if (day >= s.visitNext && h === s.visitHour) { spawnVisitor(s); s.visitNext = day + 3 + Math.floor(rand(s) * 3); }
   if (h === 12 && day >= 3 && rand(s) < 0.04) {
     const who = living(s).filter(p => p.stage !== 'baby');
     if (who.length) sicken(s, who[Math.floor(rand(s) * who.length)], 'fever', 30, 'a seasonal bug');
@@ -6657,11 +6819,11 @@ function updateProgress(s, dt) {
 }
 
 function dailyNewcomers(s) {
-  if (!s.milestone.reached) return;
+  const day = Math.floor(s.time / DAY); if (!s.milestone.reached || day < (s.visitNext ?? 0)) return;
   if (s.satisfaction > 55 && bedCount(s) > living(s).length && rand(s) < (s.satisfaction - 45) / 80) {
     spawnVisitor(s, 'settlement');
     const v = s.visitors[s.visitors.length - 1];
-    if (v) { v.attitude = Math.max(v.attitude, 60); log(s, `${v.name} has heard of your village and would like to join`, 'good'); }
+    if (v) { s.visitNext = day + 3 + Math.floor(rand(s) * 3); v.attitude = Math.max(v.attitude, 60); log(s, `${v.name} has heard of your village and would like to join`, 'good'); }
   }
 }
 
@@ -6673,11 +6835,11 @@ const m_src_sim_index_js = (() => {
 const { navFor } = m_src_sim_nav_js;
 const { BUILDINGS, DAY } = m_src_data_js;
 const { rand, log, living, built, rel } = m_src_sim_state_js;
-const { SETTLEMENT, STORE_SPOT, riverX, RIVER_HALF, FOOT, turn, BRIDGE } = m_src_sim_world_js;
+const { SETTLEMENT, STORE_SPOT, riverX, RIVER_HALF, FOOT, turn, BRIDGES, BRIDGE2, farLand } = m_src_sim_world_js;
 const { updateEnvironment, dailyEnvironment } = m_src_sim_environment_js;
 const { updateNeeds, sicken, isNight } = m_src_sim_needs_js;
 const { updateTask, autonomy, endTask } = m_src_sim_tasks_js;
-const { updateFamily, trimRomance } = m_src_sim_social_js;
+const { updateFamily, trimRomance, updateHomes } = m_src_sim_social_js;
 const ev = m_src_sim_events_js;
 function updateHuts(s, dt) {
   for (const hut of built(s, 'hut')) {
@@ -6704,6 +6866,34 @@ function updateHuts(s, dt) {
 }
 
 const onMap = v => Math.max(-105, Math.min(105, v));
+// Everyone takes up room: people, travellers and goats step round each other and never through. Whoever is working, sitting or asleep stays put and the others go around.
+const track = new WeakMap();
+function makeRoom(s, dt) {
+  const nav = navFor(s), list = [];
+  const add = (o, rad, still, goat) => list.push({ o, rad, still, goat });
+  for (const p of living(s)) {
+    const t = p.task; if (p.carried || t?.id === 'watch' && t.phase === 'work' || t?.id === 'ward' && t.in || t?.id === 'sleep' && t.phase === 'work' && t.indoors) continue;
+    const walks = !!t && (t.phase === 'walk' || t.phase === 'return' || t.walking);
+    if (walks) { let q = track.get(p); if (!q) track.set(p, q = { x: p.x, z: p.z, at: s.time, free: 0 }); if (s.time - q.at > 8) { if (Math.hypot(p.x - q.x, p.z - q.z) < 0.6) q.free = s.time + 6; q.x = p.x; q.z = p.z; q.at = s.time; } if (q.free > s.time) continue; } else track.delete(p); // wedged in: squeeze past
+    add(p, p.stage === 'baby' ? 0.62 : p.stage === 'child' ? 0.26 : 0.34, p.stage === 'baby' || !!p.knock || !!t && !walks);
+  }
+  for (const v of s.visitors) add(v, 0.34, !v.moving);
+  for (const g of s.goats) add(g, 0.5, false, true);
+  const shift = (a, x, z) => { const o = a.o, nx = o.x + x, nz = o.z + z; if (a.goat || !nav.blocked(nx, nz) || nav.blocked(o.x, o.z)) { o.x = nx; o.z = nz; } };
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j]; if (a.still && b.still || a.goat !== b.goat) continue; const min = a.rad + b.rad; let dx = a.o.x - b.o.x, dz = a.o.z - b.o.z;
+    if (Math.abs(dx) > min || Math.abs(dz) > min) continue; let d = Math.hypot(dx, dz); if (d >= min) continue;
+    const pa = a.o.task, pb = b.o.task; if (pa && pb && pa.id === 'social' && pa.targetId === b.o.id || pa?.targetId === b.o.id && pa.id === 'care' || pb?.targetId === a.o.id && pb.id === 'care') continue;
+    if (d < 0.01) { dx = Math.cos(a.o.id); dz = Math.sin(a.o.id); d = 1; } const nx = dx / d, nz = dz / d, over = min - Math.min(d, min), ka = a.still ? 0 : b.still ? 1 : 0.5;
+    // a step back, and one to the side: each passes on the right
+    if (ka) shift(a, (nx - nz * 0.9) * over * ka, (nz + nx * 0.9) * over * ka);
+    if (ka < 1) shift(b, (-nx + nz * 0.9) * over * (1 - ka), (-nz - nx * 0.9) * over * (1 - ka));
+  }
+  // goats keep out of their own hay, water and the posts of the shelter
+  for (const g of s.goats) { const pen = s.buildings.find(b => b.id === g.pen); if (!pen) continue; let [x, z] = turn(g.x - pen.x, g.z - pen.z, -(pen.rot || 0));
+    for (const [cx, cz, q] of [[2.8, 2.3, 1.4], [2.5, -3.2, 0.95], [3.4, -3.2, 0.95], [-0.9, -1.7, 0.5], [-3.7, -1.7, 0.5]]) { const d = Math.hypot(x - cx, z - cz); if (d < q) { const k = d > 0.01 ? q / d : 1; x = cx + (x - cx) * k + (d > 0.01 ? 0 : q); z = cz + (z - cz) * k; } }
+    x = Math.max(-3.3, Math.min(3.3, x)); z = Math.max(-3.1, Math.min(3.3, z)); const [wx, wz] = turn(x, z, pen.rot || 0); g.x = pen.x + wx; g.z = pen.z + wz; }
+}
 function step(s, dt) {
   const hourBefore = Math.floor(s.time / 60), dayBefore = Math.floor((s.time - 360) / DAY);
   s.time += dt;
@@ -6714,14 +6904,16 @@ function step(s, dt) {
     updateNeeds(s, p, dt);
     p.x = onMap(p.x); p.z = onMap(p.z); // also rescues anyone in an old save who already wandered off
     // someone carried, or set down on the bridge or the far bank, stays where they were left
-    const { riverX, deckY } = m_src_sim_world_js, left = p.carried || deckY(p.x, p.z) !== null || p.x > riverX(p.z) + 2.5;
+    const left = p.carried;
     if (!left && (!p.task || p.task.phase === 'work' && !['swim', 'watch', 'ward'].includes(p.task.id))) Object.assign(p, navFor(s).nearest(p.x, p.z));
     if (p.dead) endTask(s, p);
   }
   updateHuts(s, dt);
   updateFamily(s);
+  if (!(s.time - (s.homesAt ?? -99) < 15)) { s.homesAt = s.time; updateHomes(s); }
   ev.updateGoats(s, dt);
   ev.updateVisitors(s, dt);
+  makeRoom(s, dt);
   ev.updateRaid(s, dt); m_src_sim_tasks_js.updateWatch(s);
   ev.updateProgress(s, dt);
   if (Math.floor(s.time / 60) !== hourBefore) ev.hourlyEvents(s);
@@ -6750,21 +6942,21 @@ function roomError(s, type, x, z, rot, skip) {
   if (Math.abs(x) > 100 || Math.abs(z) > 100) return 'Too close to the edge of the map';
   if (z < -40) return 'Too steep: the mountain starts here';
   if (Math.abs(x - riverX(z)) < RIVER_HALF + Math.min(box.w, box.d) + 1) return 'Too close to the river';
-  if (x > riverX(z)) return 'You cannot build across the river';
-  if (crosses(box, { x: BRIDGE.x, z: BRIDGE.z, w: BRIDGE.len / 2, d: 2.4, rot: BRIDGE.rot })) return 'That would block the bridge';
+  if (x > riverX(z) && !farLand(x, z)) return 'Across the river, build north of the resort, by the new bridge';
+  for (const B of BRIDGES) if (crosses(box, { x: B.x, z: B.z, w: B.len / 2 + 2.5, d: 2.4, rot: B.rot })) return 'That would block the bridge';
   if (inBox(box, STORE_SPOT.x, STORE_SPOT.z, 1.8)) return 'That is the storage area';
   for (const b of s.buildings) if (b !== skip && FOOT[b.type] && crosses(box, boxOf(b.type, b.x, b.z, b.rot))) return 'Overlaps another structure';
   return null;
 }
 // anywhere you like, as long as it is not far from what you have already built
 function nearError(s, type, x, z, skip) {
-  const others = [STORE_SPOT, ...s.buildings.filter(b => b !== skip && FOOT[b.type])];
+  const others = [STORE_SPOT, BRIDGE2, ...s.buildings.filter(b => b !== skip && FOOT[b.type])];
   const r = BUILDINGS[type].radius;
   return others.some(o => Math.hypot(o.x - x, o.z - z) - r - (BUILDINGS[o.type]?.radius || 3) <= NEAR) ? null : 'Too far from your other buildings';
 }
 function placementError(s, type, x, z, rot = 0) {
   const def = BUILDINGS[type];
-  for (const k in def.cost) if (s.res[k] < def.cost[k]) return 'Not enough materials';
+  for (const k in def.full || def.cost) if (s.res[k] < (def.full || def.cost)[k]) return 'Not enough materials';
   if (def.branch && s.branch !== def.branch) return 'Requires that development branch';
   if (def.max && s.buildings.filter(b => b.type === type || type === 'hall' && b.type === 'saloon').length >= def.max) return 'You already have the maximum';
   if (def.upgrade) return null;
@@ -6782,13 +6974,13 @@ function clearTrees(s, type, x, z, rot) {
 function place(s, type, x, z, hutId, rot = 0) {
   const def = BUILDINGS[type];
   if (def.upgrade) {
-    const hut = s.buildings.find(b => b.id === hutId) || built(s, 'hut').find(h => !s.buildings.some(b => b.type === type && b.hutId === h.id) && (!def.needs || built(s, def.needs).some(f => f.hutId === h.id)));
+    const hut = s.buildings.find(b => b.id === hutId) || built(s, 'hut').find(h => !tallHouse(h) && !s.buildings.some(b => b.type === type && b.hutId === h.id) && (!def.needs || built(s, def.needs).some(f => f.hutId === h.id)));
     if (!hut) return def.needs ? 'Needs a finished hut with a fireplace' : 'Needs a finished hut without one';
     x = hut.x; z = hut.z; hutId = hut.id; rot = hut.rot || 0;
   }
   const why = placementError(s, type, x, z, rot);
   if (why) return why;
-  for (const k in def.cost) s.res[k] -= def.cost[k];
+  for (const k in def.full || def.cost) s.res[k] -= (def.full || def.cost)[k];
   if (!def.upgrade) clearTrees(s, type, x, z, rot);
   s.buildings.push({ id: s.nextId++, type, x, z, rot, hutId, progress: 0, done: false });
   log(s, `${def.icon} ${def.label} planned. Assign people to Construct.`);
@@ -6850,9 +7042,9 @@ function demolish(s, id) {
   if (!b) return 'That building is gone';
   release(s, b);
   const gone = [b, ...s.buildings.filter(o => o.hutId === b.id)];
-  for (const o of gone) for (const type of [o.type, BUILDINGS[o.type].from, o.up?.to]) {
+  for (const o of gone) for (const type of [o.type, BUILDINGS[o.type].full ? null : BUILDINGS[o.type].from, o.up?.to]) {
     if (!type) continue;
-    for (const [k, v] of Object.entries(BUILDINGS[type].cost)) s.res[k] += Math.floor(v / 2);
+    for (const [k, v] of Object.entries(type === o.type && BUILDINGS[type].full || BUILDINGS[type].cost)) s.res[k] += Math.floor(v / 2);
   }
   const lost = s.goats.filter(g => g.pen === b.id).length;
   if (lost) { s.goats = s.goats.filter(g => g.pen !== b.id); s.wildGoats += lost; }
@@ -6976,7 +7168,7 @@ Not enough materials yet=Ainda não há materiais suficientes
 Requires that development branch=Requer esse ramo de desenvolvimento
 You already have the maximum=Já tem o máximo
 Too far from the camp=Demasiado longe do acampamento
-You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Watchtower=Torre de vigia|Someone always keeps watch up here, in turns. You are warned an hour before wolves or a bear arrive.=Há sempre alguém de vigia aqui em cima, por turnos. És avisado uma hora antes de chegarem lobos ou um urso.|Fight with bow and arrow=Lutar com arco e flecha|Keep watch=Ficar de vigia|Recovering from wounds=A recuperar dos ferimentos|Wounded: going to the healer=Ferido: a caminho do curandeiro|Coming down from the watchtower=A descer da torre de vigia|Build a watchtower first=Constrói primeiro uma torre de vigia|🏹 Send fighters=🏹 Enviar lutadores|🏹 Send everyone=🏹 Enviar todos|Send fighters=Enviar lutadores|Send everyone=Enviar todos|There is a bear in the village!=Há um urso na vila!|There are wolves in the village!=Há lobos na vila!|There is a wolf in the village!=Há um lobo na vila!|🏹 The bear was driven away!=🏹 O urso foi afugentado!|🏹 The wolves were driven away!=🏹 Os lobos foram afugentados!|🐻 The bear has gone=🐻 O urso foi-se embora|🐺 The wolves have gone=🐺 Os lobos foram-se embora|👀 The watchtower is empty: nobody is rested enough to keep watch=👀 A torre de vigia está vazia: ninguém está descansado para vigiar|Wounded=Ferido|👑 Your visitor is reconnecting…=👑 O teu visitante está a ligar-se de novo…|Your visitor is reconnecting…=O teu visitante está a ligar-se de novo…|Going back to the camp you were in…=A voltar ao mundo onde estavas…|Continue later=Continuar depois|💬 Continue=💬 Continuar|Continue=Continuar|is waiting for your answer=está à espera da tua resposta|👀 Nobody saw them coming=👀 Ninguém os viu chegar|Nobody saw them coming=Ninguém os viu chegar|Build a watchtower to be warned an hour before the next attack.=Constrói uma torre de vigia para seres avisado uma hora antes do próximo ataque.|🔨 Build a watchtower=🔨 Construir torre de vigia|Build a watchtower=Construir torre de vigia|Tap to skip=Toca para saltar|💬 Talk=💬 Conversar|🏡 Invite=🏡 Convidar|🔁 Trade=🔁 Negociar|🏨 Hotel=🏨 Hotel|Talk=Conversar|Invite=Convidar|Trade=Negociar|See=Ver|Traveller=Viajante|Talking to a traveller=A conversar com um viajante|They have nothing left to trade today=Já não têm mais nada para trocar hoje|You need 6 wood=Precisas de 6 de lenha|No food to spare=Não há comida a mais|You already did that today=Já fizeste isso hoje|No spare bed: build another hut=Não há camas livres: constrói outra cabana|Only adults can deal with strangers=Só os adultos podem falar com estranhos|🛡️ Draw sword=🛡️ Tirar espada|Draw sword=Tirar espada|Put sword away=Guardar espada|⚔️ Attack=⚔️ Atacar|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
+You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Watchtower=Torre de vigia|Someone always keeps watch up here, in turns. You are warned an hour before wolves or a bear arrive.=Há sempre alguém de vigia aqui em cima, por turnos. És avisado uma hora antes de chegarem lobos ou um urso.|Fight with bow and arrow=Lutar com arco e flecha|Keep watch=Ficar de vigia|Recovering from wounds=A recuperar dos ferimentos|Wounded: going to the healer=Ferido: a caminho do curandeiro|Coming down from the watchtower=A descer da torre de vigia|Build a watchtower first=Constrói primeiro uma torre de vigia|🏹 Send fighters=🏹 Enviar lutadores|🏹 Send everyone=🏹 Enviar todos|Send fighters=Enviar lutadores|Send everyone=Enviar todos|There is a bear in the village!=Há um urso na vila!|There are wolves in the village!=Há lobos na vila!|There is a wolf in the village!=Há um lobo na vila!|🏹 The bear was driven away!=🏹 O urso foi afugentado!|🏹 The wolves were driven away!=🏹 Os lobos foram afugentados!|🐻 The bear has gone=🐻 O urso foi-se embora|🐺 The wolves have gone=🐺 Os lobos foram-se embora|👀 The watchtower is empty: nobody is rested enough to keep watch=👀 A torre de vigia está vazia: ninguém está descansado para vigiar|Wounded=Ferido|👑 Your visitor is reconnecting…=👑 O teu visitante está a ligar-se de novo…|Your visitor is reconnecting…=O teu visitante está a ligar-se de novo…|Going back to the camp you were in…=A voltar ao mundo onde estavas…|Continue later=Continuar depois|💬 Continue=💬 Continuar|Continue=Continuar|is waiting for your answer=está à espera da tua resposta|👀 Nobody saw them coming=👀 Ninguém os viu chegar|Nobody saw them coming=Ninguém os viu chegar|Build a watchtower to be warned an hour before the next attack.=Constrói uma torre de vigia para seres avisado uma hora antes do próximo ataque.|🔨 Build a watchtower=🔨 Construir torre de vigia|Build a watchtower=Construir torre de vigia|Renaissance house, 3 floors=Prédio renascentista, 3 andares|Renaissance house, 4 floors=Prédio renascentista, 4 andares|Three floors with arches, balconies and a tiled roof: 12 beds. Build it from nothing, or raise a stone house.=Três andares com arcos, varanda e telhado de telha: 12 camas. Constrói de raiz ou aumenta uma casa de pedra.|Four floors crowned by an open gallery: 18 beds. Build it from nothing, or raise the one with three floors.=Quatro andares com uma galeria aberta no topo: 18 camas. Constrói de raiz ou aumenta o de três andares.|Level 3=Nível 3|Level 4=Nível 4|Across the river, build north of the resort, by the new bridge=Do outro lado do rio, constrói a norte do resort, junto à ponte nova|Restore the soil=Restaurar o solo|Restore the river=Restaurar o rio|No free ground: restore the soil to make some=Não há terreno livre: restaura o solo para criares mais|Plant the ground that is ready first=Planta primeiro o terreno que já está pronto|The soil is already at its best=O solo já está no seu melhor|The river is already clean=O rio já está limpo|Change name=Mudar nome|🎉 What changed=🎉 O que mudou|What changed=O que mudou|✏️ Change name=✏️ Mudar nome|Name=Nome|Family name=Apelido|Write a name first=Escreve primeiro um nome|Someone already has that name=Já há alguém com esse nome|Home of the family=Casa da família|Confirm=Confirmar|✓ Confirm=✓ Confirmar|Tap to skip=Toca para saltar|💬 Talk=💬 Conversar|🏡 Invite=🏡 Convidar|🔁 Trade=🔁 Negociar|🏨 Hotel=🏨 Hotel|Talk=Conversar|Invite=Convidar|Trade=Negociar|See=Ver|Traveller=Viajante|Talking to a traveller=A conversar com um viajante|They have nothing left to trade today=Já não têm mais nada para trocar hoje|You need 6 wood=Precisas de 6 de lenha|No food to spare=Não há comida a mais|You already did that today=Já fizeste isso hoje|No spare bed: build another hut=Não há camas livres: constrói outra cabana|Only adults can deal with strangers=Só os adultos podem falar com estranhos|🛡️ Draw sword=🛡️ Tirar espada|Draw sword=Tirar espada|Put sword away=Guardar espada|⚔️ Attack=⚔️ Atacar|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
 That is the storage area=Essa é a zona do armazém
 Rocks or trees are in the way=Há rochas ou árvores no caminho
 Overlaps another structure=Fica em cima de outra construção
@@ -7082,6 +7274,7 @@ const patterns = [
   [/^(Romantic relationship|Romantic interest|Close friendship|Friendship|Rivals|Acquaintance) with (.+)$/, m => `${tr(m[1])} com ${m[2]}`],
   [/^Traveller$/, () => 'Viajante'], [/^attitude (-?\d+)$/, m => `atitude ${m[1]}`],
   [/^Walk (.+) to them$/, m => `Levar ${m[1]} até lá`],
+  [/^(?:🌿 )?(.+) restored the soil(?:: room for (\d+) more trees)?$/, m => `🌿 ${m[1]} restaurou o solo${m[2] ? `: há lugar para mais ${m[2]} árvores` : ''}`], [/^(?:🏞️ )?(.+) cleaned the river and pulled out (\d+) wood$/, m => `🏞️ ${m[1]} limpou o rio e tirou ${m[2]} de madeira`], [/^(?:💍 )?(.+?)(?: and (.+))? are now the family (.+)$/, m => `💍 ${m[1]}${m[2] ? ` e ${m[2]}` : ''}: agora são a família ${m[3]}`], [/^(?:🏠 )?The family (.+) moved into a house of their own$/, m => `🏠 A família ${m[1]} mudou-se para uma casa só sua`], [/^This family needs a house with (\d+) beds$/, m => `Esta família precisa de uma casa com ${m[1]} camas`],
   [/^Control (.+)$/, m => `Controlar ${m[1]}`],
   [/^(.+) is a baby\. Select someone else and choose Camp → Care for baby\.$/, m => `${m[1]} é um bebé. Selecione outra pessoa e escolha Acampamento → Cuidar do bebé.`],
   [/^(?:⚔️ )?Raiders in (\d+) min$/, m => `⚔️ Saqueadores daqui a ${m[1]} min`],
@@ -7232,6 +7425,7 @@ const SAY = {
   straw: ['Esta palha está ótima.|Lovely straw.', 'Atchim! Tanto pó...|Achoo! So dusty...'],
   seeds: ['Cada semente conta.|Every seed counts.'],
   plant: ['Cresce bem, pequenina.|Grow well, little one.'],
+  soil: ['Esta terra vai voltar a dar vida.|This ground will live again.'], cleanRiver: ['Água limpa, peixe feliz.|Clean water, happy fish.'],
   hunt: ['Chiu... ouvi qualquer coisa.|Shh... I heard something.', 'Desta vez não escapa.|Not getting away this time.'],
   explore: ['O que haverá ali?|What is over there?', 'Nunca tinha vindo aqui.|Never been here before.'],
   water: ['Este balde pesa!|This bucket is heavy!', 'Água fresquinha.|Fresh water.'],
@@ -7558,13 +7752,14 @@ const FIELDS = ['skin', 'hair', 'hairStyle', 'beard', 'outfit', 'variant', 'clot
 let open = null;
 
 // people: everyone who can be dressed; who: whose turn it is
-function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
+function enter({ people, who, rename = null, onChange = () => {}, onClose = () => {} }) {
   leave();
   const el = document.createElement('div'); el.id = 'dressing'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Change look');
   el.innerHTML = `<div class="dr-room"><div class="dr-stage"><canvas></canvas>
       <div class="dr-people"></div>
       <button class="dr-round dr-close" data-do="close" aria-label="Close">✕</button>
       <h2 class="dr-name" translate="no"></h2>
+      <form class="dr-rename" hidden><label><span>Name</span><input name="n" maxlength="16" autocomplete="off"></label><label><span>Family name</span><input name="f" maxlength="20" autocomplete="off"></label><p role="alert"></p><div><button type="submit" class="dr-done">✓ Confirm</button><button type="button" data-do="noname">✕</button></div></form>
       <div class="dr-tools"><button class="dr-round" data-do="zoom" aria-label="Whole body"></button><button class="dr-round" data-do="turn" aria-label="Turn around">⟲</button></div>
     </div>
     <div class="dr-side"><nav class="dr-tabs" role="tablist"></nav><div class="dr-options"></div>
@@ -7607,7 +7802,7 @@ function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
     box.innerHTML = options(); translate(box); box.scrollTop = top; box.querySelectorAll('.dr-dots').forEach((e, i) => { if (rows[i]) e.scrollLeft = rows[i]; else { const on = e.querySelector('.on'); if (on) e.scrollLeft = on.offsetLeft - e.clientWidth / 2; } });
     $('.dr-tabs').innerHTML = tabs().map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join(''); translate($('.dr-tabs'));
     $('.dr-people').innerHTML = people.length > 1 ? people.map((q, i) => `<button data-who="${i}" class="${q === p ? 'on' : ''}" title="${esc(q.name)}" translate="no"><img alt="${esc(q.name)}" src="${photos.portrait(q, 56) || photos.EMPTY}"></button>`).join('') : '';
-    $('.dr-name').textContent = p.name; $('[data-do=undo]').disabled = !past.get(p)?.length;
+    { const h = $('.dr-name'); h.innerHTML = `<span>${esc(p.surname ? `${p.name} ${p.surname}` : p.name)}</span>${rename ? `<button type="button" data-do="name" aria-label="${tr('Change name')}">✏️</button>` : ''}`; if (!keep) $('.dr-rename').hidden = true; } $('[data-do=undo]').disabled = !past.get(p)?.length;
     const z = $('[data-do=zoom]'); z.textContent = L.close ? '🧍' : '🙂'; z.setAttribute('aria-label', tr(L.close ? 'Whole body' : 'Close up'));
   }
   const show = () => { L.next = { ...p }; };
@@ -7621,6 +7816,9 @@ function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
     if (d.set) return change(JSON.parse(d.set));
     if (d.tab) { tab = d.tab; L.close = tab !== 'clothes'; L.turn = 0.3; return draw(false); }
     if (d.who) return choose(people[+d.who]);
+    if (d.do === 'name') { const f = $('.dr-rename'); f.hidden = false; f.n.value = p.name; f.f.value = p.surname || ''; f.querySelector('p').textContent = ''; f.n.focus(); f.n.select(); return; }
+    if (d.do === 'noname') { $('.dr-rename').hidden = true; return; }
+    if (b.type === 'submit' && b.closest('.dr-rename')) { const f = $('.dr-rename'), why = rename(p, f.n.value, f.f.value); if (why) { f.querySelector('p').textContent = tr(why); return; } f.hidden = true; return draw(); }
     if (d.do === 'close') return leave();
     if (d.do === 'zoom') { L.close = !L.close; return draw(); }
     if (d.do === 'turn') { L.turn += Math.PI / 2; return; }
@@ -7632,6 +7830,7 @@ function enter({ people, who, onChange = () => {}, onClose = () => {} }) {
       L.turn = Math.round(L.turn / (Math.PI * 2)) * Math.PI * 2 + 0.3; change(c);
     }
   };
+  $('.dr-rename').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('.dr-rename [type=submit]').click(); } }; translate($('.dr-rename'));
   // drag to turn them around
   let from = null; canvas.onpointerdown = e => { from = [e.clientX, L.turn]; canvas.setPointerCapture(e.pointerId); }; canvas.onpointermove = e => { if (from) L.turn = from[1] + (e.clientX - from[0]) * 0.012; }; canvas.onpointerup = canvas.onpointercancel = () => { from = null; };
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); leave(); } }; addEventListener('keydown', key, true); addEventListener('resize', size); const grown = window.ResizeObserver && new ResizeObserver(() => { const b = canvas.parentElement.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (b.width && (Math.abs(canvas.width - b.width * k) > 1 || Math.abs(canvas.height - b.height * k) > 1)) size(); }); grown?.observe(canvas.parentElement);
@@ -7648,6 +7847,29 @@ const leave = () => { if (open) open.leave(); };
 return { enter, leave, get open() { return open; }, ready: () => !!painted.models.male };
 })();
 
+// What each update brought, oldest first. Every new version adds one entry at the end: [icon, English, Portuguese], "title: explanation".
+const UPDATES = [
+  { id: '2027-01-01-a', when: ['1 January 2027', '1 de janeiro de 2027'], what: [
+    ['💬', 'Talks with travellers: close the conversation whenever you like and go on with it later', 'Conversas com viajantes: fecha a conversa quando quiseres e continua depois'],
+    ['🍼', 'New babies: painted faces, blankets and carved cradles', 'Bebés novos: carinhas pintadas, mantas e berços de madeira'],
+    ['🐐', 'New goats and trout', 'Cabras e trutas com novo aspeto'],
+    ['💃', 'Couples waltz together', 'Os casais dançam a valsa'],
+    ['🎒', 'A little storehouse: every material has its place', 'Armazém novo: cada material tem o seu lugar'],
+    ['🛡️', 'Wolves and bears: a reminder when you need a watchtower', 'Lobos e ursos: aviso quando precisas de uma torre de vigia'],
+  ] },
+  { id: '2027-01-01-b', when: ['New in this update', 'Novidades desta atualização'], what: [
+    ['✂️', 'Rename your people: tap the pencil in "Change look"', 'Muda o nome das pessoas: toca no lápis em "Mudar visual"'],
+    ['🏠', 'Families: couples with children share a family name and a house, and wear rings on their faces in the list', 'Famílias: casais com filhos partilham o apelido e a casa, e têm alianças nas carinhas da lista'],
+    ['👀', 'Go to someone: tap a face twice, in the list or in the relationships', 'Ir até alguém: toca duas vezes na cara, na lista ou nas relações'],
+    ['🔨', 'Renaissance houses: three or four floors, built from nothing or by raising a stone house', 'Prédios renascentistas: três ou quatro andares, de raiz ou aumentando uma casa de pedra'],
+    ['🏞️', 'A second bridge: everybody can cross, and you can build and plant on the other side', 'Segunda ponte: todos podem passar, e podes construir e plantar na outra margem'],
+    ['🌱', 'Restore the soil and the river: cleaner water, richer ground and room for more trees', 'Restaurar o solo e o rio: água mais limpa, terra melhor e espaço para mais árvores'],
+    ['👥', 'Nobody walks through walls, goats or other people', 'Ninguém atravessa paredes, cabras ou outras pessoas'],
+    ['👋', 'Fewer travellers: one every three to five days', 'Menos viajantes: um a cada três a cinco dias'],
+    ['📜', 'No repeated names: newcomers and babies always get a name of their own', 'Nomes sem repetir: quem chega ou nasce tem sempre um nome só seu'],
+    ['🎉', 'What changed: this list appears once after every update, and stays in Help', 'O que mudou: esta lista aparece uma vez depois de cada atualização e fica na Ajuda'],
+  ] },
+];
 // ---- src/ui/hud.js
 const m_src_ui_audio_js = (() => {
 // All sounds are synthesised here; the player can also pick a music file that stays on their device.
@@ -7723,7 +7945,7 @@ const SOUNDS = {
   care:  [3.5, (t, v) => { tone(sfx, t, 660, 0.5, 0.14 * v); tone(sfx, t + 0.3, 880, 0.6, 0.12 * v); }],
   cry:   [2.6, (t, v) => { for (let i = 0; i < 2; i++) tone(sfx, t + i * 0.5, 520, 0.4, 0.14 * v, 'sawtooth', 390, 0.08); }],
 };
-const TASK = { wood: 'chop', stone: 'stone', build: 'build', repair: 'build', craft: 'build', fish: 'fish', water: 'water', bathe: 'water', swim: 'water', douse: 'water', straw: 'rustle', gather: 'rustle', seeds: 'rustle', plant: 'rustle', herbs: 'rustle', hunt: 'hunt', huntGoat: 'hunt', capture: 'rustle', cook: 'fire', boil: 'fire', campfire: 'fire', eat: 'eat', drink: 'drink', care: 'care', treat: 'care' };
+const TASK = { wood: 'chop', stone: 'stone', build: 'build', repair: 'build', craft: 'build', fish: 'fish', water: 'water', bathe: 'water', swim: 'water', douse: 'water', straw: 'rustle', gather: 'rustle', seeds: 'rustle', plant: 'rustle', soil: 'rustle', cleanRiver: 'water', herbs: 'rustle', hunt: 'hunt', huntGoat: 'hunt', capture: 'rustle', cook: 'fire', boil: 'fire', campfire: 'fire', eat: 'eat', drink: 'drink', care: 'care', treat: 'care' };
 
 // A gentle harp-and-flute tune in D pentatonic, made up as it goes.
 const SCALE = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99, 880];
@@ -7974,7 +8196,7 @@ function atWork(s, p, t, o, f, hit, v, pan) {
     case 'gather': sfxOf('berries', 1.9); break;
     case 'straw': sfxOf('straw', 1.5); break;
     case 'seeds': sfxOf(any(['seeds', 'berries']), 1.9, 'pick'); break;
-    case 'plant': sfxOf('dig', 1.6); break;
+    case 'plant': case 'soil': sfxOf('dig', 1.6); break;
     case 'herbs': sfxOf('herbs', 1.7); break;
     case 'water': sfxOf('bucket', 3.6); break;
     case 'fish': if (due(o, 'cast', o.cast ? 13 : 0.1)) { o.cast = 1; play('cast', v, pan); } break;
@@ -8128,6 +8350,7 @@ const NEEDS = [['health', '❤️', 'Health'], ['energy', '⚡', 'Energy'], ['fo
 const bar = (v, label, goal) => `<div class="bar" role="meter" aria-label="${label}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;background:${v > 60 ? '#7cbf55' : v > 30 ? '#f2b233' : '#e0513d'}"></i>${goal ? `<u style="left:${goal}%"></u>` : ''}</div>`;
 
 const tone = v => v > 60 ? '#7cbf55' : v > 30 ? '#f2b233' : '#e0513d';
+const RINGS = '<svg class="rings" viewBox="0 0 30 22" aria-hidden="true"><g fill="none" stroke-width="3.4"><circle cx="10.5" cy="13" r="7" stroke="#8a5a12"/><circle cx="19.5" cy="13" r="7" stroke="#8a5a12"/></g><g fill="none" stroke-width="2.2"><circle cx="10.5" cy="13" r="7" stroke="#ffd257"/><circle cx="19.5" cy="13" r="7" stroke="#ffe08a"/><path d="M15 18.2a7 7 0 0 0 2.4-4" stroke="#ffd257"/></g><path d="M19.5 1.2l3 2.6-3 3.4-3-3.4z" fill="#d8f3ff" stroke="#5f93b5" stroke-width=".8"/></svg>', fullName = p => p.surname ? `${p.name} ${p.surname}` : p.name;
 const ring = (v, inside) => `<span class="ring" style="--v:${Math.round(v)};--c:${tone(v)}">${inside}</span>`;
 const worst = q => Math.min(q.health, q.energy, q.food, q.hydration);
 const PLAY = ['<path d="M5 0h4v14H5zM12 0h4v14h-4z"/>', '<path d="M5 0l12 7-12 7z"/>', '<path d="M1 0l9 7-9 7zM10 0l9 7-9 7z"/>', '<path d="M0 1l7 6-7 6zM6.500 1l7 6-7 6zM13 1l7 6-7 6z"/>'];
@@ -8255,7 +8478,18 @@ class HUD {
     this.game.selected = id; this.target = null; this.zone = null; this.hideSide = this.compact;
   }
 
+  // two quick taps on a face, in the list or among the relationships: the camera goes to that person
+  twice(a, v) {
+    const key = a === 'select' || a === 'target' ? String(v) : null, now = performance.now(), again = key !== null && this.tapped?.key === key && now - this.tapped.at < 480; this.tapped = again ? null : { key, at: now };
+    return again ? byId(this.s, +v) : null;
+  }
+  goTo(q) { const rig = this.game.view.rig; this.game.selected = q.id; this.target = null; this.panel = null; this.zone = null; if (this.compact) this.hideSide = true; rig.focus(q.x, q.z, 15); rig.follow = q.id; rig.goal.dist = 15; }
   act(a, v) {
+    { const q = this.twice(a, v); if (q && !q.dead) { this.goTo(q); return; } }
+    if (a === 'showNews') { this.news = null; this.panel = 'news'; return; }
+    if (a === 'renameAt') { this.renameId = +v; this.panel = 'rename'; if (this.compact) this.hideSide = true; return; }
+    if (a === 'seeHome') { const b = this.s.buildings.find(b => b.id === +v); if (b) { this.game.view.rig.follow = null; this.game.view.rig.focus(b.x, b.z, 26); if (this.compact) this.hideSide = true; } return; }
+    if (a === 'renameOk') { const q = byId(this.s, this.renameId), box = document.querySelector('#modal .rename'); if (q && box) { const why = m_src_sim_social_js.rename(this.s, q, box.querySelector('[name=n]').value, box.querySelector('[name=f]').value); if (why) { this.toast(why, 'warn'); return; } } this.panel = null; return; }
     if (a === 'babies') { this.babyOpen = !this.babyOpen; return; }
     if (a === 'careBaby') { this.careFor(+v); return; }
     if (a === 'seeBaby') { const b = byId(this.s, +v); if (b) { this.game.view.rig.follow = null; this.game.view.rig.focus(b.x, b.z, 12); } return; }
@@ -8269,7 +8503,7 @@ class HUD {
       case 'lookAt': {
         this.lookId = +v; const room = m_src_ui_dressing_js, grown = living(s).filter(q => q.stage !== 'baby' && m_src_render_painted_js.has(q));
         if (!room.ready() || !grown.length) { this.panel = 'look'; break; }
-        this.panel = null; room.enter({ people: grown, who: this.lookId, onClose: () => { this.labels.clear(); this.draw(); } }); break;
+        this.panel = null; room.enter({ people: grown, who: this.lookId, rename: (q, n, f) => m_src_sim_social_js.rename(s, q, n, f), onClose: () => { this.labels.clear(); this.draw(); } }); break;
       }
       case 'look': {
         const q = byId(s, this.lookId) || living(s).find(q => q.stage !== 'baby'), [field, value] = v.split(':');
@@ -8412,14 +8646,24 @@ class HUD {
     if (this.sure) return wrap(title, '<p>Demolish this building? Half of the materials come back.</p><button data-a="demolishYes" class="primary">Yes, demolish</button><button data-a="close">Keep it</button>');
     const why = up && upgradeError(s, b.id);
     return wrap(title, `
-      ${def.from ? '<p><b>Level 2</b></p>' : up ? '<p><b>Level 1</b></p>' : ''}
+      ${b.family ? `<p class="kin">${RINGS}<b><span>Home of the family</span> <span translate="no">${esc(b.family)}</span></b></p>` : ''}${def.from ? `<p><b>Level ${{ palazzo3: 3, palazzo4: 4 }[b.type] || 2}</b></p>` : up ? '<p><b>Level 1</b></p>' : ''}
       ${!b.done || b.up ? `<div class="need"><span>Construction</span>${bar((b.up || b).progress * 100, 'construction')}<b>${Math.round((b.up || b).progress * 100)}%</b></div><button data-a="builders">👷 Send everyone to build</button>` : ''}
       <button data-a="moveBuilding">✋ Move or rotate</button>
       ${up && !b.up ? `<button class="choice ${why ? 'off' : ''}" data-a="upgradeBuilding"><b>⬆️ Upgrade: ${up.label}</b><small>${up.desc}</small><small>${cost(up)}</small>${why ? `<small>${why}</small>` : ''}</button>` : ''}
       <button data-a="demolish">🗑️ Demolish</button>`);
   }
 
+  // once, the first time someone plays after an update; whoever starts their very first game has nothing to catch up on
+  checkNews() {
+    if (this.newsDone || this.game.view.film || this.panel || this.placing || this.s.justReached || this.talking()) return; this.newsDone = true;
+    let here = null; try { here = localStorage.getItem('wildroots-news'); } catch {}
+    const seen = Math.max(UPDATES.findIndex(u => u.id === here), UPDATES.findIndex(u => u.id === this.s.news)), brandNew = seen < 0 && this.s.time < 8 * 60 && !this.s.log.length;
+    this.news = brandNew ? [] : UPDATES.slice(seen + 1).reverse(); this.sawNews(); if (this.news.length) this.panel = 'news';
+  }
+  sawNews() { const id = UPDATES.at(-1).id; this.s.news = id; try { localStorage.setItem('wildroots-news', id); } catch {} }
+
   draw() {
+    this.checkNews();
     this.ghost();
     const s = this.s, g = this.game, p = byId(s, g.selected);
     const day = Math.floor(s.time / DAY) + 1, h = Math.floor((s.time % DAY) / 60), m = Math.floor(s.time % 60 / 10) * 10;
@@ -8435,7 +8679,7 @@ class HUD {
 
     this.set('roster', [...living(s)].map(q => `
       <button class="who ${q.id === g.selected ? 'on' : ''}" data-a="select" data-v="${q.id}" title="${esc(q.name)}: ${esc(this.label(q))}">
-        ${ring(worst(q), `<img src="${portrait(q, 56)}" alt="${esc(q.name)}">`)}<span class="txt"><b translate="no">${esc(q.name)}</b><small>${esc(this.label(q))}</small>
+        ${ring(worst(q), `<img src="${portrait(q, 56)}" alt="${esc(q.name)}">`)}${q.wed ? RINGS : ''}<span class="txt"><b translate="no">${esc(fullName(q))}</b><small>${esc(this.label(q))}</small>
         <em>${['health', 'energy', 'food', 'hydration'].map(k => bar(q[k], k)).join('')}</em></span></button>`).join(''));
 
     this.set('side', p && !p.dead && !this.hideSide ? this.sidePanel(p) : '');
@@ -8464,7 +8708,7 @@ class HUD {
     const bars = document.getElementById('env').getBoundingClientRect();
     Object.assign(crib.style, covered
       ? { left: '8px', right: 'auto', alignItems: 'flex-start', bottom: `${Math.max(actionsHeight + 12, innerHeight - bars.bottom - 64)}px` }
-      : { left: 'auto', right: '62px', alignItems: 'flex-end', bottom: `${innerHeight - camera.top - 51}px` });
+      : { left: 'auto', right: `${Math.round(innerWidth - camera.left + 6)}px`, alignItems: 'flex-end', bottom: `${innerHeight - camera.top - 51}px` });
     { const low = innerHeight - parseFloat(crib.style.bottom), down = low < innerHeight * 0.55, list = crib.querySelector('.card'); crib.style.zIndex = this.babyOpen ? 12 : '';
       Object.assign(crib.style, down ? { top: `${low - 64}px`, bottom: 'auto', flexDirection: 'column-reverse', justifyContent: 'flex-end' } : { top: 'auto', flexDirection: 'column', justifyContent: '' });
       if (list) list.style.maxHeight = `${Math.max(150, down ? Math.min(innerHeight * 0.6, innerHeight - low - 90) : low - 64 - 80)}px`; }
@@ -8502,12 +8746,13 @@ class HUD {
     const s = this.s, g = this.game, problems = complaints(s, p);
     const rels = living(s).filter(q => q !== p).map(q => ({ q, r: rel(s, p.id, q.id) })).sort((a, b) => b.r.friend - a.r.friend);
     return `<div class="card person">
-      <header>${ring(worst(p), `<img src="${portrait(p, 96)}" alt="">`)}<div><h2 translate="no">${esc(p.name)}</h2><small class="meta"><span>${p.stage}</span><span>${p.gender}</span>${p.clothes ? '<span>wool clothes</span>' : ''}</small>
+      <header>${ring(worst(p), `<img src="${portrait(p, 96)}" alt="">`)}<div><h2 translate="no">${esc(fullName(p))}</h2><small class="meta"><span>${p.stage}</span><span>${p.gender}</span>${p.clothes ? '<span>wool clothes</span>' : ''}</small>
         <div>${p.traits.map(t => `<span class="tag" title="${TRAITS[t].hint}">${TRAITS[t].label}</span>`).join('')}</div></div><button class="x" data-a="close" aria-label="Close">✕</button></header>
       <div class="doing"><span>${esc(this.label(p))}</span>${p.repeat ? ' 🔁' : ''}${p.task?.phase === 'work' && p.task.dur && p.task.id !== 'sleep' ? `<div class="bar task"><i style="width:${Math.min(100, Math.round(p.task.t / p.task.dur * 100))}%"></i></div>` : ''}</div>
       <div class="needs">${NEEDS.map(([k, i, l]) => `<div>${i}<span>${l}</span><b>${Math.round(p[k] || 0)}</b>${bar(p[k] || 0, l)}</div>`).join('')}</div>
       ${problems.length ? `<ul class="why">${problems.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
-      ${p.stage !== 'baby' ? `<button class="wide" data-a="lookAt" data-v="${p.id}">✂️ Change look</button>` : ''}
+      ${p.stage !== 'baby' ? `<button class="wide" data-a="lookAt" data-v="${p.id}">✂️ Change look</button>` : `<button class="wide" data-a="renameAt" data-v="${p.id}">✏️ Change name</button>`}
+      ${p.home ? `<button class="wide kin" data-a="seeHome" data-v="${p.home}">${RINGS}<span>Home of the family</span> <span translate="no">${esc(p.surname)}</span></button>` : p.needsHome ? `<p class="hint">This family needs a house with ${p.needsHome} beds</p>` : ''}
       <div class="toggles">
         <button data-a="auto" class="${p.auto ? 'on' : ''}">🧠<span>Acts on their own</span></button>
         <button data-a="follow" class="${g.view.rig.follow === p.id ? 'on' : ''}">🎥<span>Follow</span></button>
@@ -8516,7 +8761,7 @@ class HUD {
       </div>
       <div class="skills">${Object.entries(ATTRS).map(([k, l]) => `<div><b>${p.attrs[k]}</b><span>${l}</span></div>`).join('')}</div>
       <h3>Relationships</h3>
-      ${rels.length ? rels.map(({ q, r }) => `<button class="relrow" data-a="target" data-v="${q.id}"><img src="${portrait(q, 56)}" alt=""><span><b translate="no">${esc(q.name)}</b><small>${r.family ? `Family (${r.family}) · ` : ''}${stageName(r)}</small>
+      ${rels.length ? rels.map(({ q, r }) => `<button class="relrow" data-a="target" data-v="${q.id}"><img src="${portrait(q, 56)}" alt=""><span><b translate="no">${esc(fullName(q))}</b><small>${r.family ? `Family (${r.family}) · ` : ''}${stageName(r)}</small>
         <em class="fr">🤝${bar(Math.max(0, r.friend), 'friendship')}</em>${r.romance > 0 ? `<em>❤️<div class="bar"><i style="width:${r.romance}%;background-color:#e0513d"></i></div></em>` : ''}</span></button>`).join('') : '<p class="hint">Nobody else yet. Travellers may pass by.</p>'}
     </div>`;
   }
@@ -8586,7 +8831,7 @@ class HUD {
     const s = this.s;
     const npc = s.visitors.find(n => n.id === this.target);
     if (npc?.going) return '';
-    const head = (q, sub) => `<header><img src="${portrait(q, 56)}" alt=""><div><b>${esc(q.name)}</b><small>${sub}</small></div><button class="x" data-a="close" aria-label="Close">✕</button></header>`;
+    const head = (q, sub) => `<header><img src="${portrait(q, 56)}" alt=""><div><b translate="no">${esc(fullName(q))}</b><small>${sub}</small></div><button class="x" data-a="close" aria-label="Close">✕</button></header>`;
     if (npc) return npc.chat || npc.fight ? '' : `<div class="card">${head(npc, 'Traveller')}${this.ways(npc)}</div>`;
     const q = byId(s, this.target);
     if (!q || q.dead || q === p) return '';
@@ -8629,6 +8874,9 @@ class HUD {
     if (!living(s).length) return wrap('The camp has fallen silent', '<p>Nobody survived.</p><button data-a="load">Load last save</button><button class="primary" data-a="newYes">Start again</button>', false);
     if (s.justReached) return wrap('🎉 A new level of development', `<p>Health, food and happiness held for ${MILESTONE_DAYS} days. Your camp is now a <b>village</b>. Satisfaction matters from now on: the higher it is, the more people will want to join.</p><p>Choose what to invest in first:</p>${Object.entries(BRANCHES).map(([k, b]) => `<button class="choice" data-a="branch" data-v="${k}"><b>${b.icon} ${b.label}</b><small>${b.desc}</small></button>`).join('')}`, false);
     switch (this.panel) {
+      case 'news': { const pt = m_src_ui_i18n_js.isPortuguese(), k = pt ? 1 : 0, list = this.news?.length ? this.news : [...UPDATES].reverse();
+        return wrap(pt ? '🎉 O que mudou' : '🎉 What changed', `<div class="news" translate="no">${list.map(u => `<h3>${u.when[k]}</h3><ul>${u.what.map(([icon, en, por]) => { const [t, ...more] = (pt ? por : en).split(': '); return `<li><i>${icon}</i><span><b>${t}</b>${more.length ? `<small>${(m => m[0].toUpperCase() + m.slice(1))(more.join(': '))}</small>` : ''}</span></li>`; }).join('')}</ul>`).join('')}</div><button class="primary" data-a="close">${pt ? 'Jogar' : 'Play'}</button>`); }
+      case 'rename': { const q = byId(s, this.renameId); return q ? wrap('✏️ Change name', `<div class="rename"><label><span>Name</span><input name="n" maxlength="16" value="${esc(q.name)}" autocomplete="off"></label><label><span>Family name</span><input name="f" maxlength="20" value="${esc(q.surname || '')}" autocomplete="off"></label><button class="primary" data-a="renameOk">✓ Confirm</button></div>`) : ''; }
       case 'building': return this.buildingMenu(wrap);
       case 'hotel': {
         const list = s.hotel || [], full = beds(s) <= living(s).length + s.expecting.length;
@@ -8658,9 +8906,9 @@ class HUD {
         ${s.buildings.filter(b => !b.done || b.up).map(b => `<div class="need"><span>${BUILDINGS[b.up?.to || b.type].label}</span>${bar((b.up || b).progress * 100, 'construction')}<b>${Math.round((b.up || b).progress * 100)}%</b></div>`).join('')}
         <p class="hint">Tap a building on the map to move it, upgrade it or demolish it.</p>
         ${built(s, 'hut').filter(h => s.buildings.some(f => f.type === 'fireplace' && f.hutId === h.id && f.done) && !s.buildings.some(f => f.type === 'chimney' && f.hutId === h.id && f.done)).map(h => `<button data-a="indoor" data-v="${h.id}">${h.indoorFire ? 'Put out indoor fire' : '⚠️ Light indoor fire (no chimney)'}</button>`).join('')}
-        ${Object.entries(BUILDINGS).filter(([, d]) => !d.from && (!d.branch || d.branch === s.branch)).map(([k, d]) => {
+        ${Object.entries(BUILDINGS).filter(([, d]) => (!d.from || d.full) && (!d.branch || d.branch === s.branch)).map(([k, d]) => {
           const n = s.buildings.filter(b => b.type === k).length;
-          return `<button class="choice site" data-a="build" data-v="${k}"><span class="pic">${d.icon}</span><span><b>${d.label}${n ? ` (${n})` : ''}</b><small>${d.desc}</small><span class="cost">${Object.entries(d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}" title="${RES[r][1]}">${RES[r][0]}${Math.floor(s.res[r])}/${v}</span>`).join('')}</span></span></button>`;
+          return `<button class="choice site" data-a="build" data-v="${k}"><span class="pic">${d.pic ? `<img src="ui/build/${d.pic}.webp" alt="" width="62" height="62">` : d.icon}</span><span><b>${d.label}${n ? ` (${n})` : ''}</b><small>${d.desc}</small><span class="cost">${Object.entries(d.full || d.cost).map(([r, v]) => `<span class="${s.res[r] >= v ? 'ok' : 'no'}" title="${RES[r][1]}">${RES[r][0]}${Math.floor(s.res[r])}/${v}</span>`).join('')}</span></span></button>`;
         }).join('')}`);
       case 'community': return wrap('👥 Community', `
         <button data-a="lookAt" data-v="${this.game.selected}">✂️ Change look</button>
@@ -8669,11 +8917,11 @@ class HUD {
         ${[['health', 'Health'], ['food', 'Food and nutrition'], ['happiness', 'Happiness']].map(([k, l]) => `<div class="need"><span>${l}</span>${bar(c[k], l, GOALS[k])}<b>${Math.round(c[k])}/${GOALS[k]}</b></div>`).join('')}
         ${!s.milestone.reached ? `<p class="hint">Also needs a bed for everyone. Hold all of it for ${MILESTONE_DAYS} days.</p>` : !s.branch ? Object.entries(BRANCHES).map(([k, b]) => `<button data-a="branch" data-v="${k}">${b.icon} ${b.label}</button>`).join('') : ''}
         <h3>Relationships and family</h3>
-        <table>${living(s).flatMap((a, i, all) => all.slice(i + 1).map(b => ({ a, b, r: rel(s, a.id, b.id) }))).filter(({ r }) => r.family || r.romance || Math.abs(r.friend) >= 12).sort((x, y) => (y.r.romance || 0) * 2 + (y.r.family ? 200 : 0) + y.r.friend - (x.r.romance || 0) * 2 - (x.r.family ? 200 : 0) - x.r.friend).slice(0, 40).map(({ a, b, r }) => { return `<tr><td>${esc(a.name)} – ${esc(b.name)}</td><td>${r.family ? r.family === 'sibling' ? 'Siblings' : 'Parent and child' : stageName(r)}</td><td>🤝${Math.round(r.friend)}</td><td>${r.romance ? '❤️' + Math.round(r.romance) : ''}</td></tr>`; }).join('')}</table>`);
+        <table>${living(s).flatMap((a, i, all) => all.slice(i + 1).map(b => ({ a, b, r: rel(s, a.id, b.id) }))).filter(({ r }) => r.family || r.romance || Math.abs(r.friend) >= 12).sort((x, y) => (y.r.romance || 0) * 2 + (y.r.family ? 200 : 0) + y.r.friend - (x.r.romance || 0) * 2 - (x.r.family ? 200 : 0) - x.r.friend).slice(0, 40).map(({ a, b, r }) => { return `<tr><td translate="no">${esc(fullName(a))} – ${esc(fullName(b))}</td><td>${r.family ? r.family === 'sibling' ? 'Siblings' : 'Parent and child' : stageName(r)}</td><td>🤝${Math.round(r.friend)}</td><td>${r.romance ? '❤️' + Math.round(r.romance) : ''}</td></tr>`; }).join('')}</table>`);
       case 'inventory': return wrap('🎒 Stores', `<div class="stores">${[...Object.entries(RES).map(([k, [i, l]]) => [i, l, Math.floor(s.res[k])]), ['🐐', 'Goats in pens', s.goats.length]].map(([i, l, v]) => `<div class="${v ? '' : 'none'}">${i}<b>${v}</b><small>${l}</small></div>`).join('')}</div><p class="hint">Fresh food spoils over days. A drying rack halves that.</p>`);
       case 'log': return wrap('📜 What happened', `<div class="log">${[...s.log].reverse().map(e => `<p class="${e.kind}"><small>Day ${Math.floor(e.t / DAY) + 1}, ${String(Math.floor(e.t % DAY / 60)).padStart(2, '0')}h</small> ${esc(e.text)}</p>`).join('') || '<p>Nothing yet.</p>'}</div>`);
       case 'help': return wrap('❓ Help', `
-        <div class="group"><div><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button>${this.game.signedIn ? '<button data-a="logout">🚪 Log out</button>' : ''}<button data-a="lang" translate="no" aria-label="Português / English">${langButton()}</button></div></div>
+        <div class="group"><div><button data-a="save">💾 Save</button><button data-a="load">📂 Load</button><button data-a="new">🌱 New game</button><button data-a="showNews">🎉 What changed</button>${this.game.signedIn ? '<button data-a="logout">🚪 Log out</button>' : ''}<button data-a="lang" translate="no" aria-label="Português / English">${langButton()}</button></div></div>
         <h3>How to play</h3><div class="how"><p><b>Camera:</b> drag to move, right-drag (or Q/E) to rotate, wheel to zoom, WASD to pan. Touch: drag, pinch, twist, two fingers up or down to tilt.</p>
         <p><b>People:</b> tap one to control them. With someone selected, tap another to talk, romance or trade. Keys 0-3 set speed, Space pauses.</p>
         <p><b>First days:</b> collect water and food, then build a campfire (cook and boil), then a hut. Add a fireplace and chimney before cold weather.</p>
@@ -8771,7 +9019,7 @@ function showCreator(root, { onStart, onContinue }) {
     else if (d.act === 'continue') { shut(); onContinue(); return; }
     else if (d.set) {
       p[d.set] = d.v;
-      if (d.set === 'gender') { for (const k of ['body', 'chosen', 'variant', 'painted', 'extra', 'bottom']) delete p[k]; p.name = pick(Math.random, NAMES[p.gender]); if (p.gender === 'female' && (p.hairStyle === 'bald' || p.hairStyle === 'mohawk')) p.hairStyle = 'short'; p.beard = 'none'; if (!OUTFITS[p.gender].includes(p.outfit)) p.outfit = OUTFITS[p.gender][0]; }
+      if (d.set === 'gender') { for (const k of ['body', 'chosen', 'variant', 'painted', 'extra', 'bottom']) delete p[k]; { const taken = people.filter(q => q !== p).map(q => q.name), free = NAMES[p.gender].filter(n => !taken.includes(n)); p.name = pick(Math.random, free); } if (p.gender === 'female' && (p.hairStyle === 'bald' || p.hairStyle === 'mohawk')) p.hairStyle = 'short'; p.beard = 'none'; if (!OUTFITS[p.gender].includes(p.outfit)) p.outfit = OUTFITS[p.gender][0]; }
     } else if (d.trait) {
       if (!p.traits.includes(d.trait)) {
         const opposite = OPPOSITES.find(o => o.includes(d.trait))?.find(t => t !== d.trait);
@@ -9393,7 +9641,7 @@ const round = v => Math.round(v * 20) / 20;
 const placeOf = o => [round(o.x), round(o.z), round(o.face_dir || 0), o.moving ? 1 : 0];
 // (walking is sent apart, and small drifts in needs are not worth a message)
 const lookOf = o => JSON.stringify(o, (k, v) => ['x', 'z', 'face_dir', 'moving', 't'].includes(k) ? undefined : typeof v === 'number' && !/id$/i.test(k) ? Math.round(v / 5) : v);
-const builtShape = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done, b.lit, b.indoorFire]), (s.hotel || []).length]);
+const builtShape = s => JSON.stringify([s.buildings.map(b => [b.id, b.type, b.x, b.z, b.rot, b.done, b.lit, b.indoorFire]), (s.hotel || []).length, s.trees.length]);
 function sendWorld() {
   const s = game.state;
   host.sent = new Map(); host.at = new Map(); host.shape = builtShape(s); host.worldAt = host.lastWorld = Date.now();
@@ -9511,7 +9759,7 @@ function startGod() {
         const seat = solid && seats().filter(q => Math.hypot(q.x - solid.point.x, q.z - solid.point.z) < 1.4).sort((a, b) => Math.hypot(a.x - solid.point.x, a.z - solid.point.z) - Math.hypot(b.x - solid.point.x, b.z - solid.point.z))[0];
         if (seat) { sitOn(seat); return; }
       }
-      const hit = view.ray.intersectObjects([view.terrain, view.landmarks.bridge], true)[0];
+      const hit = view.ray.intersectObjects([view.terrain, view.landmarks.bridge, view.landmarks.bridge2], true)[0];
       if (hit) { rise(); if (self()) self().dip = false; walkTo(hit.point); markActs(); }
     }, () => {});
     walking = m_src_sim_nav_js.godNav(state);
