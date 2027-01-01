@@ -352,12 +352,18 @@ body.arriving > *:not(#view):not(#arrival):not(script):not(canvas) { opacity: 0 
 #talk .mood em { font-style: normal; } #talk .mood em .ic { width: 21px; height: 21px; } #talk .mood i .ic { width: 28px; height: 28px; } #talk .mood em.no { filter: grayscale(1); opacity: .28; } #talk .said { margin: 9px 0; padding: 9px 13px; background: #fffaea; color: #1b2443; border-radius: 4px 14px 14px 14px; font-weight: 700; font-size: 17px; line-height: 1.25; min-height: 40px; } #talk .said small { display: block; font-size: 13px; color: #8a4a2c; } #talk .said.mine { background: #d8e6c4; border-radius: 14px 4px 14px 14px; margin-left: 34px; }
 #talk .replies { display: grid; gap: 6px; } #talk .replies button { text-align: left; min-height: 42px; padding: 7px 13px; font-size: 16px; line-height: 1.2; background: var(--felt); border-radius: 12px; }
 #talk .asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } #talk .asks button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 5px 9px; font-size: 14px; } #talk .asks .want { background: var(--accent); color: #1b2443; } #talk .asks .off { opacity: .45; pointer-events: none; }
-#hud.has-talk :is(#actions, #visitors, #babies, #side, #popup, #campad, #banner) { visibility: hidden; } .alert.arrival .ways { display: flex; gap: 6px; flex-wrap: wrap; } #popup .card > button { width: 100%; }
-@media (max-width: 800px) { #hud.has-talk :is(#roster, #env) { visibility: hidden; } #talk { width: calc(100% - 12px); bottom: calc(6px + env(safe-area-inset-bottom)); } #talk .card { padding: 10px 11px 11px; } #talk .said { font-size: 16px; margin: 7px 0; } #talk .replies button { font-size: 15px; min-height: 40px; } #talk .asks { display: grid; grid-template-columns: 1fr 1fr; } #talk .asks button { min-height: 38px; font-size: 13.5px; } #talk .asks button:last-child { grid-column: 1 / -1; } .alert.arrival .ways { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .alert.arrival .eye { position: absolute; right: 8px; top: 6px; } .alert.arrival { position: relative; } }
+ .alert.arrival .ways { display: flex; gap: 6px; flex-wrap: wrap; } #popup .card > button { width: 100%; }
+@media (max-width: 800px) { #hud.has-talk :is(#actions, #visitors, #babies, #side, #popup, #campad, #roster) { visibility: hidden; } #talk { width: calc(100% - 12px); bottom: calc(var(--nav) + 6px); } #talk .card { padding: 10px 11px 11px; } #talk .said { font-size: 16px; margin: 7px 0; } #talk .replies button { font-size: 15px; min-height: 40px; } #talk .asks { display: grid; grid-template-columns: 1fr 1fr; } #talk .asks button { min-height: 38px; font-size: 13.5px; } #talk .asks button:last-child { grid-column: 1 / -1; } .alert.arrival .ways { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .alert.arrival .eye { position: absolute; right: 8px; top: 6px; } .alert.arrival { position: relative; } }
 
 @media (min-width: 801px) { #hud.has-side #visitors { right: 322px; bottom: 292px; } }
 .alert.beast { background: #7c2320; color: #fff3e4; border-color: #e0634f; animation: alarm 1.1s ease-in-out 4; } .alert.beast small { opacity: .9; } .alert.beast .ways { display: flex; gap: 6px; flex-wrap: wrap; }
 @keyframes alarm { 50% { box-shadow: 0 0 0 6px #e0634f66; } } @media (prefers-reduced-motion: reduce) { .alert.beast { animation: none; } }
+#talk header .x { margin-left: 8px; flex: none; min-width: 40px; min-height: 40px; } #talk .mood em .ic { width: 18px; height: 18px; }
+@media (min-width: 801px) { #talk { left: auto; right: 12px; transform: none; bottom: auto; top: calc(66px + env(safe-area-inset-top)); width: 330px; max-height: calc(100% - 90px); overflow: auto; } #talk header { flex-wrap: wrap; } #talk .mood { order: 3; width: 100%; margin: 0; } #talk header .x { margin-left: auto; } #hud.has-talk #side { visibility: hidden; } #hud.has-talk #visitors { right: 354px; } #hud.has-talk #campad { right: 354px !important; left: auto !important; } }
+.alert.waiting img { width: 32px; height: 32px; border-radius: 50%; background: #c9d3ac; } .alert.waiting small, .alert.tip small { opacity: .9; } .alert.tip { background: #2c4a3a; color: #fff8e6; border-color: #a8cf7c; } .alert.tip .ways { display: flex; gap: 6px; } .alert.tip .x { min-width: 38px; }
+#rosterbar { position: fixed; z-index: 4; cursor: grab; touch-action: none; border-radius: 9px; background: #141d3a80; } #rosterbar i { position: absolute; border-radius: 8px; background: var(--accent, #f2b233); box-shadow: 0 1px 4px #0a102480; } #rosterbar:active { cursor: grabbing; }
+#babies .crib { width: 64px !important; height: 64px !important; overflow: visible; }
+#babies .card.vis { overflow-y: auto; overscroll-behavior: contain; max-width: calc(100vw - 74px); } #babies .visrow { padding: 4px 0; } #babies .visrow img { width: 46px; height: 46px; flex: none; }
 </style>
 </head>
 <body>
@@ -1832,44 +1838,10 @@ function makeAnimal(scene, type) {
   };
 }
 
-const dressedAnimal = (scene, type) => m_src_render_kit_js.dress(null, () => makeAnimal(scene, type));
+// the sculpted goat takes the place of the simple one as soon as its file has arrived
+function goatOf(scene) { let real = null; const plain = m_src_render_kit_js.dress(null, () => makeAnimal(scene, 'goat')); return { get g() { return real ? real.g : plain.g; }, phase: plain.phase, set(x, z, dir, moving, time) { if (!real && (real = m_src_render_beasts_js.make(scene, 'goat'))) { real.g.visible = plain.g.visible; scene.remove(plain.g); } real ? real.set(x, z, dir, moving ? 'walk' : 'graze', time) : plain.set(x, z, dir, moving, time); } }; }
+const dressedAnimal = (scene, type) => type === 'goat' ? goatOf(scene) : m_src_render_kit_js.dress(null, () => makeAnimal(scene, type));
 return { strawTuft, makeTerrain, makeRiver, makeForest, scatter, makeStore, makeAnimal: dressedAnimal };
-})();
-
-// ---- src/render/beasts.js
-// The wolf and the bear: sculpted bodies in painted fur, moved by the game itself (walking, running, stalking, biting, rearing, limping away).
-const m_src_render_beasts_js = (() => {
-const { height } = m_src_sim_world_js; let data = null;
-// a plain coat until the painted one has arrived
-const coat = document.createElement('canvas'); coat.width = coat.height = 1024; { const g = coat.getContext('2d'); g.fillStyle = '#8d8a86'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#7a4a26'; g.fillRect(0, 512, 1024, 512); }
-const t = new THREE.CanvasTexture(coat); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const skin = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, bumpMap: t, bumpScale: 1.5 });
-{ const i = new Image(); i.onload = () => { coat.getContext('2d').drawImage(i, 0, 0); t.needsUpdate = true; }; i.src = 'ui/build/beasts.webp'; }
-const ready = fetch('characters/beasts.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('no beasts'))).then(b => {
-  const n = new DataView(b).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n, out = {};
-  for (const k in meta) { const m = meta[k], take = (T, [o, len]) => new T(b.slice(at + o, at + o + len * T.BYTES_PER_ELEMENT)), g = new THREE.BufferGeometry(), P = take(Int16Array, m.pos), F = new Float32Array(P.length); for (let i = 0; i < F.length; i++) F[i] = P[i] / 32767 * m.scale;
-    g.setAttribute('position', new THREE.BufferAttribute(F, 3)); g.setAttribute('normal', new THREE.BufferAttribute(take(Int8Array, m.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(take(Uint16Array, m.uv), 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(take(Uint8Array, m.si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(take(Uint8Array, m.sw), 4, true)); g.setIndex(new THREE.BufferAttribute(take(Uint16Array, m.idx), 1)); out[k] = { g, bones: m.bones }; }
-  data = out;
-}).catch(() => {});
-function make(scene, type) {
-  if (!data) return null;
-  const D = data[type], root = new THREE.Group(), body = new THREE.Group(), B = {}, list = D.bones.map(([n, p, q]) => { const b = new THREE.Bone(), up = p < 0 ? [0, 0, 0] : D.bones[p][2]; b.position.set(q[0] - up[0], q[1] - up[1], q[2] - up[2]); b.userData.home = b.position.clone(); B[n] = b; return b; });
-  D.bones.forEach(([, p], i) => p < 0 ? body.add(list[i]) : list[p].add(list[i])); root.add(body); const o = new THREE.SkinnedMesh(D.g, skin); body.add(o); body.updateMatrixWorld(true); o.bind(new THREE.Skeleton(list)); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(root);
-  const bear = type === 'bear', phase = Math.random() * 9, S = Math.sin, C = Math.cos; let last = 0, went = 0, seen = null, k = {}, pace = 0;
-  const ease = (n, v, dt, sp = 9) => k[n] = (k[n] ?? v) + (v - (k[n] ?? v)) * Math.min(1, dt * sp);
-  return { g: root, kind: type, dispose() { root.removeFromParent(); o.skeleton.dispose(); },
-    // mode: roam, stalk, charge, bite, hurt, flee
-    set(x, z, dir, mode, time, since = 0) {
-      const dt = Math.min(0.1, Math.max(0, time - last)); last = time; const step = seen ? Math.hypot(x - seen[0], z - seen[1]) : 0; seen = [x, z]; if (dt > 0) pace = pace * 0.85 + Math.min(12, step / dt) * 0.15; went += step;
-      const turn = Math.atan2(S(dir - root.rotation.y), C(dir - root.rotation.y)); root.rotation.y += turn * Math.min(1, dt * 6); root.position.set(x, height(x, z), z);
-      const move = ease('move', Math.min(1, pace / 0.8), dt), run = ease('run', Math.max(0, Math.min(1, (pace - 2.6) / 2)), dt), f = went * (bear ? 2.3 : 3.4) * (1 - run * 0.42), bite = mode === 'bite' ? (since % 1.7) / 1.7 : 0, lunge = bite ? S(Math.min(1, bite * 2.2) * Math.PI) : 0, rear = bear && bite ? S(Math.min(1, bite * 1.25) * Math.PI) : 0, low = ease('low', mode === 'stalk' ? 1 : 0, dt, 4), hurt = mode === 'hurt' ? Math.max(0, 1 - since * 1.6) : 0;
-      const q = B.body.rotation; q.set(run * S(f + 0.8) * 0.13 - rear * 0.62 - hurt * 0.2 + low * 0.05, 0, move * S(f) * (bear ? 0.05 : 0.025)); B.body.position.y = B.body.userData.home.y - low * 0.14 + run * S(f * 1 + 2) * 0.09 + move * (1 - run) * S(f * 2) * 0.018 - rear * 0.06 + S(time * 2 + phase) * 0.008; B.body.position.z = B.body.userData.home.z + lunge * (bear ? 0.25 : 0.5);
-      B.neck.rotation.set(low * 0.42 - run * 0.1 - lunge * 0.18 + rear * 0.3 + move * S(f * 2) * 0.03, S(time * 0.5 + phase) * 0.16 * (1 - move), 0); B.head.rotation.set(-low * 0.38 + lunge * (S(since * 22) * 0.12 - 0.12) + rear * 0.24, S(time * 0.7 + phase) * 0.18 * (1 - move * 0.7) + hurt * S(since * 26) * 0.3, lunge * S(since * 17) * 0.24);
-      B.tail.rotation.set(mode === 'flee' ? -0.55 : 0.12 + run * 0.65 + low * 0.2, 0, S(time * (bear ? 2 : 3.2) + phase) * 0.16);
-      const gait = (n, ph, front) => { const walk = S(f + ph), gallop = S(f + (front ? 0 : 2.5) + (ph > 2 && ph < 4 ? 0.45 : 0)), a = walk * (1 - run) * (bear ? 0.36 : 0.42) + gallop * run * 0.82, lift = Math.max(0, C(f + (run > 0.5 ? (front ? 0 : 2.5) : ph))); B[(front ? 'fu' : 'hu') + n].rotation.x = -a * move - low * (front ? 0.25 : -0.2) - rear * (front ? 0.75 + (n === 'L' ? S(since * 9) * 0.6 : -S(since * 9) * 0.6) : -0.5) - (front ? lunge * 0.3 : -lunge * 0.24); B[(front ? 'fl' : 'hl') + n].rotation.x = lift * move * (front ? 0.75 + run * 0.5 : 0.6) * 1 + low * (front ? 0.35 : -0.3) + rear * (front ? 0.7 : 0.05); };
-      gait('L', 0, true); gait('R', Math.PI, true); gait('L', Math.PI * 1.5, false); gait('R', Math.PI * 0.5, false);
-    } };
-}
-return { make, ready };
 })();
 
 // ---- src/render/art.js
@@ -2009,6 +1981,153 @@ function weld(root, keep) {
   for (const o of gone) o.removeFromParent();
 }
 return { paint, fresh, slab, log, post, beamTo, part, band, roof, gable, barge, hip, bush, tall, barrel, crate, jar, flowerpot, lantern, rocks, ring, flags, bed, rug, pot, tripod, firewood, weld, night, parts, lit, glow, cut, cuts, clayOf, put, block, SPAN, sheet, ribbon };
+})();
+
+// ---- src/render/pets.js
+// The painted picture of the goat, the trout and the baby, and the trout itself.
+const m_src_render_pets_js = (() => {
+const sheet = document.createElement('canvas'); sheet.width = sheet.height = 1024; { const g = sheet.getContext('2d'); g.fillStyle = '#e6d3b0'; g.fillRect(0, 0, 1024, 512); }
+const map = new THREE.CanvasTexture(sheet); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const waiting = []; let here = false;
+{ const i = new Image(); i.onload = () => { const g = sheet.getContext('2d'); g.clearRect(0, 0, 1024, 1024); g.drawImage(i, 0, 0); map.needsUpdate = true; here = true; for (const f of waiting.splice(0)) f(); }; i.src = 'ui/build/pets.webp'; }
+const loaded = f => here ? f() : waiting.push(f);
+const scales = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.32, metalness: 0.15 }), bend = { value: 0 };
+scales.onBeforeCompile = s => { s.uniforms.bend = bend; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float bend;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat back = clamp(.35 - position.z, 0., 1.5); transformed.x += sin(bend * 11. + position.z * 4.5) * back * back * .42;'); };
+// head towards +z, one pace long; the fins stay thin and the body swells between them
+const trout = (() => { const W = 30, H = 12, P = [], U = [], I = [], half = x => x < 100 ? 20 + x * 0.1 : x < 430 ? 30 + (x - 100) / 330 * 55 : x < 660 ? 85 - (x - 430) / 230 * 27 : Math.max(0, 58 * Math.sqrt(Math.max(0, 1 - ((x - 660) / 78) ** 2))), mid = x => x < 400 ? 158 - x * 0.03 : 146 - (x - 400) * 0.03;
+  for (const q of [1, -1]) { const o = P.length / 3; for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const x = i / W * 740, y = j / H * 297, h = half(x), d = (y - mid(x)) / Math.max(1, h); P.push(q * (0.004 + (Math.abs(d) < 1 && x > 90 ? Math.sqrt(1 - d * d) * h * 0.5 / 740 : 0)), (mid(x) - y) / 740, x / 740 - 0.5); U.push(x / 1024, (520 + y) / 1024); } for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = o + j * (W + 1) + i, b = a + 1, c = a + W + 1, e = c + 1; I.push(...(q > 0 ? [a, c, b, b, c, e] : [a, b, c, b, e, c])); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; })();
+const still = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.15 });
+const fish = (size = 1, alive = true) => { const o = new THREE.Mesh(trout, alive ? scales : still); o.scale.setScalar(size); o.castShadow = true; return o; };
+// a soft puff for smoke: a few blurred lumps, never a ball
+const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = r() ** 0.8 * 30, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, R = 14 + r() * 20, q = g.createRadialGradient(x, y - R * 0.2, 0, x, y, R), l = Math.round(200 + r() * 55); q.addColorStop(0, `rgba(${l},${l},${l},.26)`); q.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+function smoke(parent, n) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0, rotation: i * 2.4 })); s.renderOrder = 4; parent.add(s); } }
+// how a column of smoke looks at this moment; thick 0..1
+const DUSK = new THREE.Color('#4b5160'), DAY = new THREE.Color('#f1eee8');
+function rise(parent, time, { thick = 1, tall = 5, from = 0.35, to = 2.3, dark = 0, tone = DAY, speed = 0.11, wind = 1 }) { const L = parent.children, n = L.length; L.forEach((s, i) => { const k = (i / n + time * speed) % 1, w = Math.sin(time * 0.35) * 0.5 + 0.8; s.position.set((k * k * 2.1 * w + Math.sin(k * 7 + i * 2 + time * 0.5) * 0.16 * k) * wind, k ** 0.86 * tall, (k * k * 0.9 + Math.cos(k * 5 + i) * 0.14 * k) * wind); s.scale.setScalar(from + (to - from) * k ** 0.8); s.material.opacity = Math.min(1, k * 7) * (1 - k) ** 1.35 * 0.85 * thick; s.material.rotation = i * 2.4 + time * 0.12 * (i % 2 ? 1 : -1); s.material.color.copy(tone).lerp(DUSK, dark); }); }
+return { map, sheet, loaded, fish, trout, still, bend, smoke, rise };
+})();
+
+// ---- src/render/baby.js
+// The babies: a painted face in a knitted bonnet, a blanket in the family's colour, and a carved cradle that rocks.
+const m_src_render_baby_js = (() => {
+const pets = m_src_render_pets_js, X0 = 760, Y0 = 514, W = 253, H = 510, looks = new Map(), pictures = new Map();
+const ROWS = [[.47, .53], [.391, .605], [.289, .704], [.237, .759], [.206, .791], [.182, .81], [.17, .822], [.166, .826], [.17, .826], [.178, .814], [.2, .792], [.194, .802], [.158, .838], [.13, .862], [.111, .881], [.095, .901], [.079, .917], [.067, .925], [.059, .933], [.051, .941], [.051, .941], [.047, .941], [.047, .941], [.059, .933], [.067, .929], [.067, .917], [.083, .905], [.099, .889], [.123, .866], [.146, .842], [.182, .806], [.229, .763], [.285, .708], [.387, .605], [.47, .53]];
+// lying on its back: face up, head towards +z
+const shape = (() => { const N = 16, P = [], U = [], I = [], L = 1.22, k = L / H; for (const q of [1, -1]) { const o = P.length / 3; ROWS.forEach(([l, r], j) => { const v = Math.min(1, j * 15 / H), c = (l + r) / 2, w = (r - l) / 2; for (let i = 0; i <= N; i++) { const a = (i / N * 2 - 1) * Math.PI / 2, u = c + w * Math.sin(a) * 0.985, d = w * W * k * Math.cos(a), nose = q > 0 ? Math.exp(-(((u - 0.495) / 0.05) ** 2 + ((v - 0.245) / 0.022) ** 2)) * 0.03 + Math.exp(-(((Math.abs(u - 0.49) - 0.16) / 0.09) ** 2 + ((v - 0.255) / 0.045) ** 2)) * 0.016 : 0; P.push((0.5 - u) * W * k, q * d * (q > 0 ? 0.82 : 0.6) + nose, (0.5 - v) * L); U.push((X0 + (q > 0 ? u : 0.5 + (u - 0.5) * 0.8) * W) / 1024, (Y0 + (q > 0 ? Math.max(0.012, Math.min(0.965, v)) : 0.62 + v * 0.22) * H) / 1024); } });
+    for (let j = 0; j < ROWS.length - 1; j++) for (let i = 0; i < N; i++) { const a = o + j * (N + 1) + i, b = a + 1, c = a + N + 1, e = c + 1; I.push(...(q > 0 ? [a, c, b, b, c, e] : [a, b, c, b, e, c])); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; })();
+// the picture in this baby's own colours
+function paint(p) {
+  const key = p.skin + p.cloth; let L = looks.get(key); if (L) return L;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; looks.set(key, L = { c, t, done: false });
+  c.getContext('2d').fillStyle = p.skin; c.getContext('2d').fillRect(0, 0, W, H);
+  pets.loaded(() => { const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, W, H); g.drawImage(pets.sheet, X0, Y0, W, H, 0, 0, W, H); const D = g.getImageData(0, 0, W, H), d = D.data, hex = h => { const q = new THREE.Color(h).getHex(THREE.SRGBColorSpace); return [q >> 16, q >> 8 & 255, q & 255]; }, s = hex(p.skin), w = hex(p.cloth || '#d8c49a'), S = [238, 186, 160];
+    const soft = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, e = 1 - soft(Math.hypot((x - 126) / 62, (y - 120) / 68), 0.94, 1.02), h = Math.max(...[101, 148].map(cx => 1 - soft(Math.hypot((x - cx) / 27, (y - 198) / 24), 0.75, 1))), warm = soft(d[i] - d[i + 2], 34, 56), face = Math.max(e * soft(d[i] - d[i + 2], 8, 26), h * warm), lum = (d[i] + d[i + 1] + d[i + 2]) / 765;
+      for (let k = 0; k < 3; k++) { const own = d[i + k], skin = own * (1 + (Math.min(1.06, s[k] / S[k]) - 1) * soft(lum, 0.12, 0.4)), dyed = y > 150 || e < 0.5 ? own * (0.42 + 0.58 * (0.45 + 0.55 * w[k] / 235)) * 1.16 : own; d[i + k] = Math.min(255, dyed * (1 - face) + skin * face); } }
+    g.putImageData(D, 0, 0); t.needsUpdate = true; L.done = true; });
+  return L;
+}
+function build(b, p, cradle) {
+  const { addCyl, addBall, group } = m_src_render_kit_js, A = m_src_render_art_js, L = paint(p), g = shape.clone(), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 1024 - X0) / W, (uv.getY(i) * 1024 - Y0) / H);
+  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: L.t, roughness: 0.9, bumpMap: L.t, bumpScale: 0.6 })); o.position.set(0, 0.84, 0.02); o.castShadow = o.receiveShadow = true; b.add(o);
+  if (!cradle) return o;
+  const q = group(b), { slab, band, log } = A, Q = Math.PI / 2; slab(q, 'boards', 0, 0.5, 0, 0.66, 0.07, 1.52, { turn: true });
+  for (const x of [-1, 1]) { slab(q, 'boards', x * 0.42, 0.68, 0, 0.07, 0.44, 1.56, { rz: -x * 0.26 }); log(q, x * 0.485, 0.9, 0, 1.66, 0.085, { ry: Q }); const c = band(q, 'carved', x * 0.475, 0.69, 0, 1.5, 0.3, x * Q); c.rotation.z = 0; c.rotation.x = 0; }
+  const end = (z, h) => { const s = new THREE.Shape(); s.moveTo(-0.34, 0); s.lineTo(0.34, 0); s.lineTo(0.5, h * 0.62); s.quadraticCurveTo(0.34, h, 0, h); s.quadraticCurveTo(-0.34, h, -0.5, h * 0.62); s.lineTo(-0.34, 0); const g = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.9, uv.getY(i) / 1.9); A.put(q, g, A.paint('boards'), 0, 0.42, z - 0.035); }; end(0.79, 0.94); end(-0.79, 0.66);
+  const heart = new THREE.Shape(); heart.moveTo(0, -0.1); heart.bezierCurveTo(-0.17, 0.03, -0.09, 0.14, 0, 0.06); heart.bezierCurveTo(0.09, 0.14, 0.17, 0.03, 0, -0.1); for (const [z, y, r] of [[0.865, 1.12, 0], [0.715, 1.12, Math.PI], [-0.865, 0.85, Math.PI]]) A.put(q, new THREE.ShapeGeometry(heart), A.clayOf('#b8463c'), 0, y, z, 0, r, 0);
+  for (const z of [-0.7, 0.7]) { const r = new THREE.TorusGeometry(0.78, 0.05, 6, 16, 1.5); A.put(q, r, A.paint('boards'), 0, 0.84, z, 0, 0, -Q - 0.75); }
+  slab(q, 'thatch', 0, 0.58, 0, 0.66, 0.1, 1.44); m_src_render_kit_js.addSoft(q, '#fbf4e4', 0, 0.68, 0.44, 0.62, 0.14, 0.42);
+  // a little mobile over the cradle
+  log(q, 0.0, 1.55, 0.8, 0.5, 0.045, { up: true }); { const t = new THREE.TorusGeometry(0.3, 0.02, 5, 12, Math.PI / 1.6); A.put(q, t, A.paint('boards'), 0, 1.78, 0.5, 0, -Q, 0.1); } for (const [z, y, c] of [[0.5, 1.72, '#e0b554'], [0.33, 1.62, '#7fa3c0'], [0.66, 1.66, '#d9736a']]) { addCyl(q, '#e9dfc8', 0, y + 0.14, z, 0.012, 0.28); addBall(q, A.clayOf(c), 0, y, z, 0.1); }
+  A.weld(q, []); q.rotation.y = o.rotation.y = Math.PI; o.position.z = -0.02; return o; // feet towards whoever comes to look, so the face shows
+}
+// for the lists: the face, close, in front of a soft green
+function portrait(p, size) {
+  const L = paint(p); if (!L.done) return null; const key = p.skin + p.cloth + size, hit = pictures.get(key); if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = c.height = size * 2; const g = c.getContext('2d'), n = size * 2; const q = g.createRadialGradient(n / 2, n * 0.42, n * 0.05, n / 2, n / 2, n * 0.72); q.addColorStop(0, '#e9eed2'); q.addColorStop(1, '#a9ba86'); g.fillStyle = q; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; g.drawImage(L.c, 16, 2, 220, 232, n * 0.02, n * 0.02, n * 0.96, n * 1.012); const u = c.toDataURL('image/jpeg', 0.88); pictures.set(key, u); return u;
+}
+return { build, portrait };
+})();
+
+// ---- src/render/beasts.js
+// The wolf and the bear: sculpted bodies in painted fur, moved by the game itself (walking, running, stalking, biting, rearing, limping away).
+const m_src_render_beasts_js = (() => {
+const { height } = m_src_sim_world_js; let data = null;
+// a plain coat until the painted one has arrived
+const coat = document.createElement('canvas'); coat.width = coat.height = 1024; { const g = coat.getContext('2d'); g.fillStyle = '#8d8a86'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#7a4a26'; g.fillRect(0, 512, 1024, 512); }
+const t = new THREE.CanvasTexture(coat); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const skin = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, bumpMap: t, bumpScale: 1.5 });
+{ const i = new Image(); i.onload = () => { coat.getContext('2d').drawImage(i, 0, 0); t.needsUpdate = true; }; i.src = 'ui/build/beasts.webp'; }
+const files = ['characters/beasts.bin', 'characters/goat.bin'].map(f => fetch(f).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('no beasts'))).then(b => {
+  const n = new DataView(b).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n, out = {};
+  for (const k in meta) { const m = meta[k], take = (T, [o, len]) => new T(b.slice(at + o, at + o + len * T.BYTES_PER_ELEMENT)), g = new THREE.BufferGeometry(), P = take(Int16Array, m.pos), F = new Float32Array(P.length); for (let i = 0; i < F.length; i++) F[i] = P[i] / 32767 * m.scale;
+    g.setAttribute('position', new THREE.BufferAttribute(F, 3)); g.setAttribute('normal', new THREE.BufferAttribute(take(Int8Array, m.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(take(Uint16Array, m.uv), 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(take(Uint8Array, m.si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(take(Uint8Array, m.sw), 4, true)); g.setIndex(new THREE.BufferAttribute(take(Uint16Array, m.idx), 1)); out[k] = { g, bones: m.bones }; }
+  data = { ...data, ...out };
+}).catch(() => {})), ready = Promise.all(files);
+const coats = ['#ffffff', '#f0d0a4', '#ffffff', '#b98d6c', '#d8d2cc'].map(c => new THREE.MeshStandardMaterial({ map: m_src_render_pets_js.map, color: c, roughness: 0.95, bumpMap: m_src_render_pets_js.map, bumpScale: 1.6 })); let born = 0;
+function make(scene, type) {
+  if (!data?.[type]) return null; const goat = type === 'goat';
+  const D = data[type], root = new THREE.Group(), body = new THREE.Group(), B = {}, list = D.bones.map(([n, p, q]) => { const b = new THREE.Bone(), up = p < 0 ? [0, 0, 0] : D.bones[p][2]; b.position.set(q[0] - up[0], q[1] - up[1], q[2] - up[2]); b.userData.home = b.position.clone(); B[n] = b; return b; });
+  D.bones.forEach(([, p], i) => p < 0 ? body.add(list[i]) : list[p].add(list[i])); root.add(body); const o = new THREE.SkinnedMesh(D.g, goat ? coats[born++ % 5] : skin); body.add(o); body.updateMatrixWorld(true); o.bind(new THREE.Skeleton(list)); o.castShadow = o.receiveShadow = true; o.frustumCulled = goat; if (goat) root.scale.setScalar(0.92 + (born * 7 % 5) * 0.035); scene.add(root);
+  const bear = type === 'bear', phase = Math.random() * 9, S = Math.sin, C = Math.cos; let last = 0, went = 0, seen = null, k = {}, pace = 0;
+  const ease = (n, v, dt, sp = 9) => k[n] = (k[n] ?? v) + (v - (k[n] ?? v)) * Math.min(1, dt * sp);
+  return { g: root, kind: type, dispose() { root.removeFromParent(); o.skeleton.dispose(); },
+    // mode: roam, stalk, charge, bite, hurt, flee
+    set(x, z, dir, mode, time, since = 0) {
+      const dt = Math.min(0.1, Math.max(0, time - last)); last = time; const step = seen ? Math.hypot(x - seen[0], z - seen[1]) : 0; seen = [x, z]; if (dt > 0) pace = pace * 0.85 + Math.min(12, step / dt) * 0.15; went += step;
+      const turn = Math.atan2(S(dir - root.rotation.y), C(dir - root.rotation.y)); root.rotation.y += turn * Math.min(1, dt * 6); root.position.set(x, height(x, z), z);
+      const move = ease('move', Math.min(1, pace / (goat ? 0.3 : 0.8)), dt), run = ease('run', Math.max(0, Math.min(1, (pace - 2.6) / 2)), dt), f = went * (bear ? 2.3 : goat ? 4.6 : 3.4) * (1 - run * 0.42), bite = mode === 'bite' ? (since % 1.7) / 1.7 : 0, lunge = bite ? S(Math.min(1, bite * 2.2) * Math.PI) : 0, rear = bear && bite ? S(Math.min(1, bite * 1.25) * Math.PI) : 0, low = ease('low', mode === 'stalk' ? 1 : 0, dt, 4), hurt = mode === 'hurt' ? Math.max(0, 1 - since * 1.6) : 0;
+      const q = B.body.rotation; q.set(run * S(f + 0.8) * 0.13 - rear * 0.62 - hurt * 0.2 + low * 0.05, 0, move * S(f) * (bear ? 0.05 : 0.025)); B.body.position.y = B.body.userData.home.y - low * 0.14 + run * S(f * 1 + 2) * 0.09 + move * (1 - run) * S(f * 2) * 0.018 - rear * 0.06 + S(time * 2 + phase) * 0.008; B.body.position.z = B.body.userData.home.z + lunge * (bear ? 0.25 : 0.5);
+      B.neck.rotation.set(low * 0.42 - run * 0.1 - lunge * 0.18 + rear * 0.3 + move * S(f * 2) * 0.03, S(time * 0.5 + phase) * 0.16 * (1 - move), 0); B.head.rotation.set(-low * 0.38 + lunge * (S(since * 22) * 0.12 - 0.12) + rear * 0.24, S(time * 0.7 + phase) * 0.18 * (1 - move * 0.7) + hurt * S(since * 26) * 0.3, lunge * S(since * 17) * 0.24);
+      B.tail.rotation.set(mode === 'flee' ? -0.55 : 0.12 + run * 0.65 + low * 0.2, 0, S(time * (bear ? 2 : 3.2) + phase) * 0.16);
+      if (goat) { const g = ease('graze', mode === 'graze' && S(time * 0.23 + phase * 3) > -0.15 ? 1 : 0, dt, 2); B.neck.rotation.x += g * 1.02; B.head.rotation.x += g * (0.32 + S(time * 7 + phase) * 0.05); B.tail.rotation.z = S(time * 9) * 0.35 * Math.max(0, S(time * 0.7 + phase)); }
+      const gait = (n, ph, front) => { const walk = S(f + ph), gallop = S(f + (front ? 0 : 2.5) + (ph > 2 && ph < 4 ? 0.45 : 0)), a = walk * (1 - run) * (bear ? 0.36 : 0.42) + gallop * run * 0.82, lift = Math.max(0, C(f + (run > 0.5 ? (front ? 0 : 2.5) : ph))); B[(front ? 'fu' : 'hu') + n].rotation.x = -a * move - low * (front ? 0.25 : -0.2) - rear * (front ? 0.75 + (n === 'L' ? S(since * 9) * 0.6 : -S(since * 9) * 0.6) : -0.5) - (front ? lunge * 0.3 : -lunge * 0.24); B[(front ? 'fl' : 'hl') + n].rotation.x = lift * move * (front ? 0.75 + run * 0.5 : 0.6) * 1 + low * (front ? 0.35 : -0.3) + rear * (front ? 0.7 : 0.05); };
+      gait('L', 0, true); gait('R', Math.PI, true); gait('L', Math.PI * 1.5, false); gait('R', Math.PI * 0.5, false);
+    } };
+}
+return { make, ready };
+})();
+
+// ---- src/render/store.js
+// The storehouse: a little market stand where everything that was gathered can be seen, and grows or shrinks with the stores.
+const m_src_render_store_js = (() => {
+const { addBox, addCyl, addBall, addSoft, group } = m_src_render_kit_js, { STORE_SPOT, height } = m_src_sim_world_js, H = Math.PI / 2;
+function make(scene) {
+  const A = m_src_render_art_js, { slab, log, post, beamTo, part, band, barrel, crate, jar, lantern, flowerpot, bush, rug, clayOf, paint, put } = A, root = group(scene, STORE_SPOT.x, height(STORE_SPOT.x, STORE_SPOT.z), STORE_SPOT.z), g = group(root);
+  slab(g, 'cobbles', 0, 0.04, 0, 5.5, 0.1, 4.1, { turn: 0 }); slab(g, 'boards', 0, 0.12, 0, 4.8, 0.12, 3.2, { turn: true }); for (const z of [-1.62, 1.62]) slab(g, 'boards', 0, 0.13, z, 4.96, 0.16, 0.1, { turn: true }); for (const x of [-2.43, 2.43]) slab(g, 'boards', x, 0.13, 0, 0.1, 0.16, 3.3);
+  // the back: woven wall, shelves, and a tiled roof that leaves the goods in view
+  slab(g, 'wattle', 0, 1.15, -1.5, 4.5, 1.9, 0.1); for (const x of [-2.28, -0.72, 2.28]) { post(g, x, 0.1, -1.5, 2.95, 0.2); } for (const x of [-2.28, 2.28]) { post(g, x, 0.1, -0.15, 2.2, 0.17); beamTo(g, [x, 3.02, -1.5], [x, 2.22, -0.05], 0.14); } log(g, 0, 2.98, -1.5, 5, 0.18); log(g, 0, 2.25, -0.12, 5, 0.16);
+  for (let i = 0; i < 3; i++) { const t = group(g, 0, 2.38 + i * 0.27, 0.05 - i * 0.52); t.rotation.x = 0.5; slab(t, 'tiles', 0, 0.05, -0.28, 5.2, 0.08, 0.72, { turn: 0 }); } for (let i = 0; i < 9; i++) slab(g, 'tiles', -2.3 + i * 0.575, 3.19, -1.68, 0.55, 0.14, 0.36);
+  band(g, 'carved', 0, 2.1, -0.02, 4.9, 0.3); for (const y of [0.98, 1.62]) slab(g, 'boards', 0.78, y, -1.25, 2.9, 0.07, 0.46, { turn: true });
+  [[-0.35, '#a65f3b', .4], [0.05, '#7f8f9c', .34], [0.42, '#b5794a', .42], [0.85, '#8a6a48', .32], [1.25, '#5f7f6a', .4], [1.7, '#a65f3b', .36], [2.02, '#c9a24a', .28]].forEach(([x, c, h]) => jar(g, x, -1.28, h, c, 1.655)); part(g, 'shield', -1.5, 1.35, -1.43, 0.8); part(g, 'garlic', -0.78, 1.35, -0.05, 0.7); part(g, 'garlic', 2.1, 1.35, -0.05, 0.7); lantern(g, 0.1, 1.72, -0.1, 0.9);
+  // stands for the goods
+  for (const x of [-2.16, -0.86]) for (const z of [-1.2, 0.02]) post(g, x, 0.15, z, 1.2, 0.09);
+  slab(g, 'boards', -0.1, 0.36, -0.78, 1.1, 0.36, 0.07, { turn: true }); slab(g, 'boards', -0.1, 0.36, -0.1, 1.1, 0.36, 0.07, { turn: true }); for (const x of [-0.63, 0.43]) slab(g, 'boards', x, 0.36, -0.44, 0.07, 0.36, 0.72);
+  slab(g, 'boards', 1.5, 0.5, 0.82, 1.55, 0.07, 0.56, { turn: true, rx: 0.22 }); slab(g, 'boards', 1.5, 0.34, 1.28, 1.55, 0.07, 0.5, { turn: true, rx: 0.22 }); for (const x of [0.78, 2.22]) { slab(g, 'boards', x, 0.32, 0.8, 0.07, 0.36, 0.5); slab(g, 'boards', x, 0.24, 1.26, 0.07, 0.2, 0.5); }
+  slab(g, 'boards', 0.18, 0.62, 0.66, 0.82, 0.07, 0.66, { turn: true }); for (const a of [-0.34, 0.34]) for (const b of [-0.26, 0.26]) post(g, 0.18 + a, 0.16, 0.66 + b, 0.44, 0.07); addBox(g, '#b8463c', 0.18, 0.662, 0.66, 0.5, 0.012, 0.67);
+  flowerpot(g, -2.75, 1.75, 0); flowerpot(g, 2.75, 1.75, 2); bush(g, -2.95, -1.2, 0.34, 5, 1); bush(g, 2.95, -1.0, 0.34, 5, 3); rug(g, -0.35, 0.19, 1.28, 0.62, H); A.weld(g, []);
+
+  // ---- what is there, piece by piece
+  const pile = (n, make) => Array.from({ length: n }, (_, i) => { const m = group(root); make(m, i); A.weld(m, []); m.visible = false; return m; });
+  const basket = (m, x, z, y, c, tilt) => { m.position.set(x, y, z); m.rotation.x = tilt; const w = new THREE.CylinderGeometry(0.2, 0.15, 0.19, 12, 1, true), uv = w.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.8, uv.getY(i) * 0.14); put(m, w, paint('wattle'), 0, 0.1, 0); const t = new THREE.TorusGeometry(0.2, 0.022, 5, 14); put(m, t, clayOf('#8a6a3c'), 0, 0.2, 0, H); for (let i = 0; i < 10; i++) { const a = i * 2.4, r = i ? 0.045 + (i % 3) * 0.045 : 0; addBall(m, clayOf(c[i % c.length]), Math.cos(a) * r, 0.22 - r * 0.25 + (i < 4 ? 0.035 : 0), Math.sin(a) * r, c.size || 0.11); } };
+  const small = ['#5a3a94', '#6f48b0', '#3f2a72'], ripe = ['#d2452f', '#e0762c', '#c9352a', '#e8b83a']; small.size = 0.09; ripe.size = 0.125;
+  const piles = {
+    wood: pile(12, (m, i) => log(m, -1.5, 0.33 + Math.floor(i / 4) * 0.28, -1.05 + (i % 4) * 0.31 + Math.floor(i / 4) % 2 * 0.04, 1.42, 0.3, { ry: 0.02 * (i % 3 - 1) })),
+    stone: pile(10, (m, i) => { A.rocks(m, [[-0.42 + (i % 4) * 0.22, -0.56 + (i % 2) * 0.26, 0.34 + (i % 3) * 0.03]]); m.position.y = 0.2 + Math.floor(i / 4) * 0.17; }),
+    straw: pile(6, (m, i) => { const x = 1.1 + (i % 3) * 0.56 - (i > 2 ? 0 : 0), y = 0.38 + Math.floor(i / 3) * 0.4; slab(m, 'thatch', x, y, -0.55, 0.52, 0.38, 0.86); for (const z of [-0.24, 0.24]) slab(m, clayOf('#7a5a2e'), x, y, -0.55 + z, 0.535, 0.395, 0.03); for (let k = 0; k < 5; k++) addBox(m, clayOf('#e0c06a'), x - 0.2 + k * 0.1, y + 0.2, -0.3 - k * 0.11, 0.02, 0.05, 0.2).rotation.set(0.3, k, 0.3); }),
+    cleanWater: pile(5, (m, i) => { const x = -2.08 + i * 0.41, z = 1.3; barrel(m, x, z, 0.4, 0.18); addCyl(m, clayOf('#57a9cf'), x, 0.595, z, 0.29, 0.02); }),
+    water: pile(5, (m, i) => { const x = -2.05 + i * 0.38, z = 0.82; const q = new THREE.CylinderGeometry(0.16, 0.12, 0.27, 12); put(m, q, paint('boards'), x, 0.32, z); addCyl(m, clayOf('#47484c'), x, 0.38, z, 0.325, 0.03); addCyl(m, clayOf('#6f8f86'), x, 0.455, z, 0.28, 0.015); put(m, new THREE.TorusGeometry(0.15, 0.012, 4, 10, Math.PI), clayOf('#47484c'), x, 0.45, z, 0.35); }),
+    berries: pile(4, (m, i) => basket(m, 0.97 + i * 0.36, 1.28, 0.38, small, 0.22)), fruit: pile(4, (m, i) => basket(m, 0.97 + i * 0.36, 0.82, 0.54, ripe, 0.22)),
+    meals: pile(4, (m, i) => { const x = 0 + (i % 2) * 0.36, z = 0.52 + Math.floor(i / 2) * 0.3; if (i % 2) { addCyl(m, clayOf('#e8dcc0'), x, 0.68, z, 0.27, 0.025); addBall(m, clayOf('#c98a44'), x, 0.73, z, 0.23, 0.14, 0.17); for (const k of [-0.05, 0.02]) addBox(m, clayOf('#efd3a0'), x + k, 0.795, z, 0.015, 0.012, 0.1); } else { const q = new THREE.LatheGeometry([[0.06, 0], [0.13, 0.05], [0.145, 0.11]].map(v => new THREE.Vector2(...v)), 14); put(m, q, clayOf('#a65f3b'), x, 0.66, z); addCyl(m, clayOf('#b5532e'), x, 0.755, z, 0.25, 0.02); for (let k = 0; k < 3; k++) addBall(m, clayOf(['#e0a63a', '#6f9a4a', '#e8d3a0'][k]), x + Math.cos(k * 2) * 0.06, 0.77, z + Math.sin(k * 2) * 0.06, 0.06); } }),
+    fish: pile(3, (m, i) => { const f = m_src_render_pets_js.fish(0.62, false); f.position.set(0.3 + i * 0.62, 1.05, -1.2); f.rotation.set(0, H + 0.12 * (i - 1), H * 0.92, 'YXZ'); m.add(f); }),
+    wool: pile(3, (m, i) => { const x = 1.1 + i * 0.5; addSoft(m, '#efe6d2', x, 0.3, 0.2, 0.42, 0.4, 0.36); addBall(m, clayOf('#fffaf0'), x, 0.5, 0.2, 0.3, 0.16, 0.26); }),
+    herbs: pile(3, (m, i) => part(m, 'herbs', 0.55 + i * 0.5, 1.42, -0.04, 0.62)),
+    arrows: pile(2, (m, i) => { const x = -2.62 + i * 0.24, z = 0.4; addCyl(m, clayOf('#7a4a28'), x, 0.32, z, 0.2, 0.55); for (let k = 0; k < 5; k++) { addCyl(m, clayOf('#c9a26a'), x + Math.cos(k * 1.3) * 0.05, 0.68, z + Math.sin(k * 1.3) * 0.05, 0.016, 0.3); addBox(m, clayOf(k % 2 ? '#f4ede0' : '#c93d34'), x + Math.cos(k * 1.3) * 0.05, 0.8, z + Math.sin(k * 1.3) * 0.05, 0.05, 0.1, 0.01); } }),
+  };
+  root.userData.store = true; root.traverse(o => { o.userData.store = true; });
+  return res => { for (const k in piles) piles[k].forEach((m, i) => { m.visible = i < Math.ceil((res[k] || 0) / 3); }); };
+}
+return { make };
 })();
 
 // ---- src/render/buildings.js
@@ -2337,11 +2456,11 @@ const makers = {
   makers.fireplace = (g, out) => {
     slab(g, 'fieldstone', -2.3, 0.6, -1.75, 1.4, 1.2, 0.85); slab(g, 'boards', -2.3, 1.24, -1.7, 1.6, 0.1, 1.0, { turn: true }); addBox(g, '#1d1815', -2.3, 0.45, -1.31, 0.85, 0.66, 0.06); rocks(g, [[-2.8, -1.2, 0.35], [-1.8, -1.2, 0.35]]); jar(g, -2.7, -1.7, 0.3, '#7f8f9c', 1.29); jar(g, -1.9, -1.7, 0.24, '#a65f3b', 1.29);
     out.fire = flames(g, -2.3, 0.2, -1.1, 0.55); out.light = new THREE.PointLight('#ff9a3c', 0, 12, 1); out.light.position.set(-2, 1.5, -0.6); g.add(out.light);
-    out.smoke = group(g, -1, 2.2, 0.5); for (let i = 0; i < 6; i++) addBall(out.smoke, new THREE.MeshBasicMaterial({ color: '#555555', transparent: true, opacity: 0.45 }), Math.sin(i * 2) * 1.6, (i % 3) * 0.4, Math.cos(i * 3), 1.3);
+    out.smoke = group(g, -1.4, 1.5, 0.2); m_src_render_pets_js.smoke(out.smoke, 10);
   };
   makers.chimney = (g, out) => {
     slab(g, 'fieldstone', -2.3, 3.1, -1.9, 0.85, 4.3, 0.8); slab(g, 'fieldstone', -2.3, 1.2, -1.95, 1.2, 2, 0.95); addBox(g, '#7d776c', -2.3, 5.3, -1.9, 1.08, 0.16, 1.02); for (const a of [-0.2, 0.2]) addCyl(g, '#a8593a', -2.3 + a, 5.55, -1.9, 0.26, 0.4);
-    out.vent = group(g, -2.3, 5.8, -1.9); for (let i = 0; i < 4; i++) addBall(out.vent, new THREE.MeshBasicMaterial({ color: '#cfcfcf', transparent: true, opacity: 0.5 - i * 0.09 }), i * 0.18, i * 0.7, 0, 0.5 + i * 0.2);
+    out.vent = group(g, -2.3, 5.7, -1.9); m_src_render_pets_js.smoke(out.vent, 13);
   };
 
   makers.pen = g => {
@@ -2744,22 +2863,7 @@ class Figure {
   build(p) {
     const b = this.body, skin = p.skin;
     if (this.baby) {
-      // in someone's arms there is no manger, only the bundle
-      const nest = p.carried ? new THREE.Group() : b;
-      // a manger of straw, with the baby lying on its back and looking up
-      const timber = '#7a5432', straw = '#e3c469';
-      for (const z of [-0.62, 0.62]) for (const k of [-1, 1]) addBox(nest, timber, 0, 0.32, z, 0.11, 0.86, 0.1).rotation.z = k * 0.62;
-      addBox(nest, timber, 0, 0.5, 0, 0.66, 0.08, 1.5);
-      for (const x of [-0.37, 0.37]) addBox(nest, timber, x, 0.66, 0, 0.09, 0.3, 1.5).rotation.z = -x * 0.5;
-      for (const z of [-0.74, 0.74]) addBox(nest, timber, 0, 0.64, z, 0.72, 0.28, 0.08);
-      addBox(nest, straw, 0, 0.6, 0, 0.64, 0.14, 1.38);
-      for (let i = 0; i < 26; i++) addBox(nest, i % 2 ? straw : '#cfa94a', (i % 2 ? 1 : -1) * (0.3 + (i % 3) * 0.045), 0.7 + (i % 4) * 0.02, -0.66 + (i % 13) * 0.11, 0.2, 0.025, 0.035).rotation.set(0.2, i * 1.7, (i % 2 ? 1 : -1) * 0.5);
-      addBall(b, p.clothes ? '#ded5c0' : p.cloth, 0, 0.78, -0.18, 0.46, 0.32, 0.84);
-      addBall(b, '#f4efe4', 0, 0.83, 0.16, 0.4, 0.2, 0.18);
-      addBall(b, skin, 0, 0.82, 0.42, 0.42);
-      addBall(b, p.hair, 0, 0.8, 0.57, 0.3, 0.24, 0.18);
-      for (const x of [-0.08, 0.08]) { addBall(b, '#222222', x, 1.025, 0.44, 0.06, 0.035, 0.06); addBall(b, '#ffffff', x + 0.015, 1.045, 0.45, 0.018); addBall(b, '#e8928a', x * 1.7, 1.0, 0.35, 0.06, 0.025, 0.06); }
-      addBall(b, '#a5524a', 0, 1.02, 0.33, 0.07, 0.025, 0.03);
+      m_src_render_baby_js.build(b, p, !p.carried);
       return;
     }
     const raider = this.kind === 'raider';
@@ -3834,7 +3938,7 @@ class Painted extends Figure {
     const at = pose === 'chop' && this.mark;
     if (at) { const s = this.person.scale.y, side = (0.125 + 0.14) * s + at.r, ahead = 0.93 * s, far = Math.hypot(side, ahead), a = Math.atan2(at.x - this.root.position.x, at.z - this.root.position.z); this.step = Math.min(1, (this.step || 0) + dt * 1.6); const k = this.step * this.step * (3 - 2 * this.step), x = at.x - Math.sin(a) * far, z = at.z - Math.cos(a) * far, P0 = this.root.position; P0.set(P0.x + (x - P0.x) * k, 0, P0.z + (z - P0.z) * k); P0.y = height(P0.x, P0.z); const want = a - Math.atan2(side, ahead), now = this.root.rotation.y; this.faced ??= now; this.faced += Math.atan2(Math.sin(want - this.faced), Math.cos(want - this.faced)) * Math.min(1, dt * 6); this.root.rotation.y = this.faced; }
     else { this.step = 0; this.faced = undefined; }
-    let own = false; const fresh = this.met === undefined; this.met = 1;
+    let own = false, hands = null; const fresh = this.met === undefined; this.met = 1;
     if (!REST[pose]) { this.resting = null; this.book.visible = false; }
     if (pose === 'walk' || pose === 'run' || pose === 'carry') {
       // the clip follows the real speed over the ground, so the feet do not slide
@@ -3845,7 +3949,8 @@ class Painted extends Figure {
       else this.play(load ? 'carryRun' : 'run', 0.25, Math.min(1.7, v / run));
       // a stroll is never hurried, even when the game runs fast
       this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0);
-    } else if (REST[pose]) this.rest(pose, fresh);
+    } else if (pose === 'couple' && this.pair) hands = this.duet(time, dt);
+    else if (REST[pose]) this.rest(pose, fresh);
     else if (CLIP[pose]) {
       this.play(CLIP[pose][0], ONCE.has(pose) ? 0.1 : 0.35, CLIP[pose][1] || 1); this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0);
       own = pose === 'couple';
@@ -3853,7 +3958,7 @@ class Painted extends Figure {
     else { own = true; this.play('idle', 0.3); }
     if (dt > 0) this.mixer.update(dt);
     if (own) this.pose(pose, tool);
-    this.settle(dt);
+    this.settle(dt); hands?.();
     this.archery(pose === 'aim' || pose === 'ready' ? p.task?.draw ?? 0 : null, dt, p);
     const gear = this.tools[tool]; if (gear?.userData.along) this.point(gear);
     this.angle(pose === 'fish' && gear, dt);
@@ -3898,6 +4003,24 @@ class Painted extends Figure {
     const g = t.parent; this.person.updateWorldMatrix(true, true);
     const a = g.getWorldPosition(new THREE.Vector3()), y = t.userData.along.getWorldPosition(new THREE.Vector3()).sub(a); if (y.lengthSq() < 1e-6) return; y.normalize();
     const z = new THREE.Vector3(0, 1, 0).cross(y).normalize(), x = y.clone().cross(z); Q.setFromRotationMatrix(M4.makeBasis(x, y, z)); t.quaternion.copy(g.getWorldQuaternion(P).invert().multiply(Q));
+  }
+  // two people dancing: round the floor in each other's arms, and now and then one turns under the other's hand
+  duet(time, dt) {
+    const d = this.pair, { x, z, t, lead, other } = d, s = this.person.scale.y, S = Math.sin, C = Math.cos, LAP = 15, c = t % LAP, twirl = c > 9.5 && c < 13.1 ? (c - 9.5) / 3.6 : 0, soft = q => q * q * (3 - 2 * q), ease = q => soft(Math.max(0, Math.min(1, q)));
+    // how far they have gone round; they wait on the spot while one of them turns
+    const W = 0.95, gone = Math.floor(t / LAP) * (LAP - 3.6) + Math.min(c, 9.5) + Math.max(0, c - 13.1), a = gone * W, R = 0.85, hold = twirl ? 1 - ease(Math.min(twirl, 1 - twirl) * 5) : 1, gap = 0.37 + (1 - hold) * 0.12;
+    const cx = x + C(a) * R, cz = z + S(a) * R, yaw = -a + S(t * 0.8) * 0.12, F = new THREE.Vector3(S(yaw), 0, C(yaw)), L = new THREE.Vector3(C(yaw), 0, -S(yaw)), me = lead ? -1 : 1, gx = cx + F.x * gap * me, gz = cz + F.z * gap * me, floor = height(gx, gz);
+    this.root.position.set(gx, floor, gz); const spin = !lead && twirl ? ease((twirl - 0.16) / 0.68) * Math.PI * 4 : 0; this.root.rotation.y = lead ? yaw : yaw + Math.PI + spin;
+    const walk = this.model.info.speeds.walk * s, speed = twirl ? (lead ? 0 : spin > 0 && twirl < 0.84 ? 0.9 : 0) : R * W; this.play(speed ? 'walk' : 'idle', 0.3, speed ? speed / walk * (lead || twirl ? 1 : -1) : 1);
+    const beat = t * W * 3.3; this.body.position.set(0, (S(beat) * 0.5 + 0.5) * 0.035 * hold, 0); this.body.rotation.set(0, 0, S(beat * 0.5) * 0.05 * hold * me);
+    return () => {
+      this.person.updateWorldMatrix(true, true); const mine = this.bones.Neck.getWorldPosition(new THREE.Vector3()).y, theirs = other?.bones?.Neck ? other.bones.Neck.getWorldPosition(new THREE.Vector3()).y : mine, low = Math.min(mine, theirs), mid = new THREE.Vector3(cx, 0, cz), up = ease(twirl * 7) * ease((1 - twirl) * 7), at = (f, l, y) => mid.clone().addScaledVector(F, f).addScaledVector(L, l).setY(y);
+      const joined = at(0.02, 0.62, low - 0.12).lerp(at(0.34, 0.05, Math.max(mine, theirs) + 0.62), up), man = -gap, girl = gap;
+      if (lead) { this.reach('Left', joined, 1); this.reach('Right', at(girl + 0.02, -0.2, theirs - 0.52).lerp(at(man + 0.02, -0.34, mine - 0.75), up), 1); }
+      else { this.reach('Right', joined, 1); if (up < 0.98) this.reach('Left', at(man + 0.06, -0.24, theirs - 0.02), 1 - up); }
+      // they look at each other, a little to the side
+      const head = this.bones.Head; head.rotation.y += (lead ? 0.16 : -0.16) * hold; head.rotation.x += (lead ? 0.08 : -0.1) * (theirs < mine === lead ? 1 : 0.4);
+    };
   }
   // bow and arrow: side on to the mark, the bow arm out, the string drawn back to the cheek
   archery(draw, dt, p) {
@@ -4554,13 +4677,13 @@ class View {
     this.landmarks = m_src_render_buildings_js.makeLandmarks(scene);
     { const { BRIDGE, MANSION } = m_src_sim_world_js; for (const [x, z, r] of [[70, 33, 14], [55, 23.5, 9], [59, 36, 6], [59, 48.5, 8], [68, 50, 9], [60, 60, 9], [84, 20, 13], [84, 36, 13], [84, 52, 13], [68, 6, 9], [57, 5, 9], [68, 18, 7], [77, -5, 11], [62, 12, 6], [80, 79, 8], [90, 87, 7], [94, 75, 7], [MANSION.x, MANSION.z, 16], [BRIDGE.x - 9, BRIDGE.z - 2.3, 4], [BRIDGE.x + 9, BRIDGE.z + 2.3, 4], [BRIDGE.x - 3, BRIDGE.z - 0.8, 6], [BRIDGE.x + 3, BRIDGE.z + 0.8, 6]]) { this.grass.clear(x, z, r); this.straw.clear(x, z, r); } }
     this.updateForest = makeForest(scene, state.trees);
-    this.updateStore = makeStore(scene);
+    this.updateStore = m_src_render_store_js.make(scene);
     this.figures = new Map();
     this.buildings = new Map();
     this.goats = new Map();
     this.wild = Array.from({ length: 10 }, (_, i) => Object.assign(makeAnimal(scene, 'goat'), { x: 6 + (i % 5) * 5, z: -56 - (i % 3) * 6 }));
     this.deer = Array.from({ length: 6 }, (_, i) => Object.assign(makeAnimal(scene, i < 4 ? 'deer' : 'boar'), { x: -55 - i * 7, z: -10 + i * 13 }));
-    this.fish = Array.from({ length: 7 }, (_, i) => { const m = addBall(scene, '#b9c7cf', 0, -5, 0, 0.18, 0.3, 0.8); m.castShadow = false; return { m, z: -30 + i * 15, p: i * 1.9 }; });
+    this.fish = Array.from({ length: 7 }, (_, i) => { const m = m_src_render_pets_js.fish(0.95 + (i % 3) * 0.14); m.position.y = -5; scene.add(m); const rings = [0, 1].map(() => { const q = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28), new THREE.MeshBasicMaterial({ color: '#eefaff', transparent: true, opacity: 0, depthWrite: false })); q.rotation.x = -Math.PI / 2; scene.add(q); return q; }); return { rings, m, z: -30 + i * 15, p: i * 1.9 }; });
     this.fires = Array.from({ length: 60 }, () => { const f = flames(scene, 0, -20, 0, 3.2); f.visible = false; return f; });
     this.raiders = [];
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28), new THREE.MeshBasicMaterial({ color: '#ffe45c', side: THREE.DoubleSide, depthTest: false, transparent: true }));
@@ -4646,7 +4769,8 @@ class View {
         if (w.k === 'sit') { p.face_dir = w.dir; pose = 'pew'; }
         else if (w.k === 'lie') { p.face_dir = -Math.PI / 2; pose = 'stargaze'; up = 0.5; }
         else if (w.k === 'chat') { p.face_dir = Math.atan2(w.with.x - w.x, w.with.z - w.z); pose = Math.floor(time / 5) % 2 === w.n ? 'talk' : 'listen'; }
-        else if (w.k === 'dance') { p.face_dir = w.n ? 0.1 : 3.2; pose = hour >= 17 || hour < 1 ? 'dance' : Math.floor(time / 4) % 2 === w.n ? 'talk' : 'listen'; } }
+        else if (w.k === 'dance') { p.face_dir = w.n ? 0.1 : 3.2; pose = hour >= 15 || hour < 1 ? 'couple' : Math.floor(time / 4) % 2 === w.n ? 'talk' : 'listen'; } }
+      if (pose === 'couple') { const o = this.bathers.find((b, j) => b && j !== i && this.places[j].k === 'dance'); f.pair = o && { ...W(15.5, 16.2), t: time, lead: !w.n, other: o.figure }; if (!o) pose = 'dance'; }
       f.root.visible = vis; f.animate(p, pose, time); if (up) f.root.position.y += up; f.setMood(85); f.emote.visible = false;
     });
   }
@@ -4720,16 +4844,12 @@ class View {
       const pose = m_src_sim_events_js.meetPose(s, p) || poseFor(p), t = p.task;
       const tool = t && t.phase === 'work' || t && t.id === 'explore' ? TOOL[t.id] : null;
       const tree = t && t.id === 'wood' && t.phase === 'work' && s.trees[t.tree]; f.mark = tree ? { x: tree.x, z: tree.z, r: 0.37 * tree.s } : null;
+      f.pair = null; if (pose === 'couple' && f.duet && t) { const q = byId(s, t.targetId), o = q && this.figures.get(q.id); if (q?.task?.phase === 'work' && o?.duet) f.pair = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, t: time + (Math.min(p.id, q.id) % 9), lead: t.lead !== undefined ? !!t.lead : p.id < q.id, other: o }; }
       f.animate(p, pose, time, tool);
       { const w = t?.id === 'watch' && t.phase === 'work' ? t.up || 0 : null, hid = t?.id === 'ward' && t.in || w !== null && w > 0.12 && w < 0.85; f.root.visible = !hid; if (w !== null && w >= 0.85) f.root.position.y = height(p.x, p.z) + 5.21; }
-      // dance partners turn around the spot between them, face to face
-      const mate = pose === 'couple' && byId(s, t.targetId);
-      if (mate && mate.task && mate.task.phase === 'work') {
-        const cx = (p.x + mate.x) / 2, cz = (p.z + mate.z) / 2, a = time * 1.3 + (t.lead ? 0 : Math.PI);
-        const x = cx + Math.sin(a) * 0.55, z = cz + Math.cos(a) * 0.55;
-        f.root.position.set(x, height(x, z), z);
-        f.root.rotation.y = a + Math.PI;
-      }
+      // dance partners without the new movements turn around the spot between them, face to face
+      const mate = pose === 'couple' && !f.pair && byId(s, t.targetId);
+      if (mate && mate.task && mate.task.phase === 'work') { const a = time * 1.3 + (t.lead ? 0 : Math.PI), x = (p.x + mate.x) / 2 + Math.sin(a) * 0.55, z = (p.z + mate.z) / 2 + Math.cos(a) * 0.55; f.root.position.set(x, height(x, z), z); f.root.rotation.y = a + Math.PI; }
       // a person asleep in a hut lies along the bed
       if (pose === 'sleep' && t.hutId) f.root.rotation.y = s.buildings.find(b => b.id === t.hutId)?.rot || 0;
       if (f.load) f.load.visible = !!(t && t.phase === 'return' && p.carry);
@@ -4787,12 +4907,12 @@ class View {
         const hut = s.buildings.find(h => h.id === b.hutId), on = b.done && hut.indoorFire;
         v.fire.visible = on; v.fire.scale.y = flick; v.light.intensity = on ? 5 * flick : 0;
         v.smoke.visible = hut.smoke > 15;
-        v.smoke.children.forEach((c, i) => { c.scale.setScalar(Math.max(0.2, hut.smoke / 70)); c.position.y = (time * 0.4 + i * 0.3) % 1.6; });
+        m_src_render_pets_js.rise(v.smoke, time, { thick: Math.min(1, hut.smoke / 60), tall: 2.1, from: 0.8, to: 2.6, speed: 0.07, wind: 0.5, tone: this.sooty ||= new THREE.Color('#77736e') });
       }
       if (b.type === 'chimney') {
         const hut = s.buildings.find(h => h.id === b.hutId);
         v.vent.visible = b.done && hut.indoorFire;
-        v.vent.children.forEach((c, i) => { c.position.y = (time * 0.8 + i * 0.7) % 2.8; });
+        if (v.vent.visible) { const h = s.time % 1440 / 60; m_src_render_pets_js.rise(v.vent, time + b.id * 3, { dark: h >= 20 || h < 6 ? 0.85 : h >= 18 ? (h - 18) * 0.42 : 0 }); }
       }
       if (v.roof) {
         const [reach, far] = { church: [9, 46], saloon: [9.5, 48], hall: [6.5, 34], stonehut: [5.5, 30] }[b.type] || [4.5, 24];
@@ -4840,10 +4960,10 @@ class View {
     }
     for (const [id, a] of this.goats) if (!seen.has(id)) { this.scene.remove(a.g); this.goats.delete(id); }
     this.fish.forEach((f, i) => {
-      const jump = ((time * 0.35 + f.p) % 4);
-      f.m.visible = jump < 0.8 && i < s.env.river / 14;
-      const x = riverX(f.z) + Math.sin(f.p * 7) * 3;
-      f.m.position.set(x, Math.sin(jump / 0.8 * Math.PI) * 1.6 - 0.8, f.z + jump); f.m.rotation.x = jump * 3 - 1.2;
+      const jump = ((time * 0.62 + f.p) % 7), up = jump / 1, on = i < s.env.river / 14, x = riverX(f.z) + Math.sin(f.p * 7 + Math.floor((time * 0.62 + f.p) / 7) * 2.3) * 3, side = i % 2 ? 1 : -1, WL = -0.55;
+      m_src_render_pets_js.bend.value = time; f.m.visible = on && jump < 1;
+      f.m.position.set(x + (up - 0.5) * 0.5 * side, WL - 0.35 + Math.sin(up * Math.PI) * 1.55, f.z + (up - 0.5) * 2.3 * side); f.m.rotation.set(-Math.cos(up * Math.PI) * 1.05, side > 0 ? 0.2 : Math.PI + 0.2, Math.sin(up * Math.PI) * 0.5, 'YXZ');
+      f.rings.forEach((q, k) => { const e = jump - (k ? 0.86 : 0.1), z = f.z + (k ? 0.95 : -0.95) * side; q.visible = on && e > 0 && e < 1.5; if (q.visible) { q.position.set(x + (k ? 0.2 : -0.2) * side, WL + 0.04, z); q.scale.setScalar(0.2 + e * 1.1); q.material.opacity = (1 - e / 1.5) * 0.55; } });
     });
   }
 
@@ -6312,7 +6432,7 @@ function updateMeet(s, v) {
   if (c.step === 'coming') { c.step = 'hello'; c.who = 'p'; c.line = some(s, SAID[c.why] || SAID.talk); c.until = s.time + 8; p.emote = { icon: '👋', until: s.time + 7 }; }
   else if (c.step === 'hello' && late) { c.step = 'open'; c.who = 'v'; c.line = v.talk.n ? 'Olá outra vez!|Hello again!' : some(s, FOLK[folkOf(v)].hello); c.until = s.time + 9; }
   else if (c.step === 'open' && late) nextTopic(s, v);
-  else if (c.step === 'wait') { c.who = Math.floor((s.time - c.since) / 8) % 3 === 2 ? 'p' : 'v'; if (s.time - c.since > 420) speak(s, v, SAID.bye, { act: 'bye' }); }
+  else if (c.step === 'wait') { c.who = Math.floor((s.time - c.since) / 8) % 3 === 2 ? 'p' : 'v'; if (s.time - c.since > 2880) speak(s, v, SAID.bye, { act: 'bye' }); }
   else if (c.step === 'say' && late) answer(s, v, p);
   else if (c.step === 'react' && late) {
     if (v.attitude <= UPSET) { v.fight = { at: s.time, by: p.id, line: SAID.punch }; v.emote = { icon: '🤬', until: s.time + 9, pop: s.time }; delete v.chat; return; }
@@ -6423,7 +6543,7 @@ const quarry = (s, p) => !p.dead && p.stage !== 'baby' && !p.carried && !p.knock
 function startRaid(s, kind = 'wolves', soon) {
   const pop = living(s).length, count = kind === 'bear' ? 1 : Math.min(5, 2 + Math.floor(rand(s) * 2) + Math.floor(pop / 12));
   s.raid = { kind, count, phase: 'coming', start: s.time, arrive: s.time + (soon ?? 62), pack: [], harmed: 0, x: 0, z: 0, seen: 0, warned: 0, from: -2.4 + rand(s) * 2.9 };
-  s.beastLast = s.time; s.stats.raids++;
+  s.beastLast = s.time; s.stats.raids++; delete s.towerTip;
 }
 function wound(s, p, kind) {
   p.knock = s.time; p.task = null; p.repeat = null; p.leading = null; p.carry = null; p.illness = p.illness?.type === 'injury' ? null : p.illness;
@@ -6856,7 +6976,7 @@ Not enough materials yet=Ainda não há materiais suficientes
 Requires that development branch=Requer esse ramo de desenvolvimento
 You already have the maximum=Já tem o máximo
 Too far from the camp=Demasiado longe do acampamento
-You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Watchtower=Torre de vigia|Someone always keeps watch up here, in turns. You are warned an hour before wolves or a bear arrive.=Há sempre alguém de vigia aqui em cima, por turnos. És avisado uma hora antes de chegarem lobos ou um urso.|Fight with bow and arrow=Lutar com arco e flecha|Keep watch=Ficar de vigia|Recovering from wounds=A recuperar dos ferimentos|Wounded: going to the healer=Ferido: a caminho do curandeiro|Coming down from the watchtower=A descer da torre de vigia|Build a watchtower first=Constrói primeiro uma torre de vigia|🏹 Send fighters=🏹 Enviar lutadores|🏹 Send everyone=🏹 Enviar todos|Send fighters=Enviar lutadores|Send everyone=Enviar todos|There is a bear in the village!=Há um urso na vila!|There are wolves in the village!=Há lobos na vila!|There is a wolf in the village!=Há um lobo na vila!|🏹 The bear was driven away!=🏹 O urso foi afugentado!|🏹 The wolves were driven away!=🏹 Os lobos foram afugentados!|🐻 The bear has gone=🐻 O urso foi-se embora|🐺 The wolves have gone=🐺 Os lobos foram-se embora|👀 The watchtower is empty: nobody is rested enough to keep watch=👀 A torre de vigia está vazia: ninguém está descansado para vigiar|Wounded=Ferido|👑 Your visitor is reconnecting…=👑 O teu visitante está a ligar-se de novo…|Your visitor is reconnecting…=O teu visitante está a ligar-se de novo…|Going back to the camp you were in…=A voltar ao mundo onde estavas…|Tap to skip=Toca para saltar|💬 Talk=💬 Conversar|🏡 Invite=🏡 Convidar|🔁 Trade=🔁 Negociar|🏨 Hotel=🏨 Hotel|Talk=Conversar|Invite=Convidar|Trade=Negociar|See=Ver|Traveller=Viajante|Talking to a traveller=A conversar com um viajante|They have nothing left to trade today=Já não têm mais nada para trocar hoje|You need 6 wood=Precisas de 6 de lenha|No food to spare=Não há comida a mais|You already did that today=Já fizeste isso hoje|No spare bed: build another hut=Não há camas livres: constrói outra cabana|Only adults can deal with strangers=Só os adultos podem falar com estranhos|🛡️ Draw sword=🛡️ Tirar espada|Draw sword=Tirar espada|Put sword away=Guardar espada|⚔️ Attack=⚔️ Atacar|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
+You cannot build across the river=Não podes construir do outro lado do rio|That would block the bridge=Isso tapava a ponte|A very special guest 😎 would like to come in=Um convidado muito especial 😎 deseja entrar|Send someone to meet him.=Manda alguém ter com ele.|💬 Talk=💬 Falar|💃 Dance=💃 Dançar|Talking with Luis=A falar com o Luis|Dancing with Luis=A dançar com o Luis|Luis is across the river: wait for him to come over=O Luis está do outro lado do rio: espera que ele atravesse|Luis did not answer=O Luis não respondeu|Watchtower=Torre de vigia|Someone always keeps watch up here, in turns. You are warned an hour before wolves or a bear arrive.=Há sempre alguém de vigia aqui em cima, por turnos. És avisado uma hora antes de chegarem lobos ou um urso.|Fight with bow and arrow=Lutar com arco e flecha|Keep watch=Ficar de vigia|Recovering from wounds=A recuperar dos ferimentos|Wounded: going to the healer=Ferido: a caminho do curandeiro|Coming down from the watchtower=A descer da torre de vigia|Build a watchtower first=Constrói primeiro uma torre de vigia|🏹 Send fighters=🏹 Enviar lutadores|🏹 Send everyone=🏹 Enviar todos|Send fighters=Enviar lutadores|Send everyone=Enviar todos|There is a bear in the village!=Há um urso na vila!|There are wolves in the village!=Há lobos na vila!|There is a wolf in the village!=Há um lobo na vila!|🏹 The bear was driven away!=🏹 O urso foi afugentado!|🏹 The wolves were driven away!=🏹 Os lobos foram afugentados!|🐻 The bear has gone=🐻 O urso foi-se embora|🐺 The wolves have gone=🐺 Os lobos foram-se embora|👀 The watchtower is empty: nobody is rested enough to keep watch=👀 A torre de vigia está vazia: ninguém está descansado para vigiar|Wounded=Ferido|👑 Your visitor is reconnecting…=👑 O teu visitante está a ligar-se de novo…|Your visitor is reconnecting…=O teu visitante está a ligar-se de novo…|Going back to the camp you were in…=A voltar ao mundo onde estavas…|Continue later=Continuar depois|💬 Continue=💬 Continuar|Continue=Continuar|is waiting for your answer=está à espera da tua resposta|👀 Nobody saw them coming=👀 Ninguém os viu chegar|Nobody saw them coming=Ninguém os viu chegar|Build a watchtower to be warned an hour before the next attack.=Constrói uma torre de vigia para seres avisado uma hora antes do próximo ataque.|🔨 Build a watchtower=🔨 Construir torre de vigia|Build a watchtower=Construir torre de vigia|Tap to skip=Toca para saltar|💬 Talk=💬 Conversar|🏡 Invite=🏡 Convidar|🔁 Trade=🔁 Negociar|🏨 Hotel=🏨 Hotel|Talk=Conversar|Invite=Convidar|Trade=Negociar|See=Ver|Traveller=Viajante|Talking to a traveller=A conversar com um viajante|They have nothing left to trade today=Já não têm mais nada para trocar hoje|You need 6 wood=Precisas de 6 de lenha|No food to spare=Não há comida a mais|You already did that today=Já fizeste isso hoje|No spare bed: build another hut=Não há camas livres: constrói outra cabana|Only adults can deal with strangers=Só os adultos podem falar com estranhos|🛡️ Draw sword=🛡️ Tirar espada|Draw sword=Tirar espada|Put sword away=Guardar espada|⚔️ Attack=⚔️ Atacar|Luis said not now=O Luis disse que agora não|Luis picked up=O Luis pegou em|They will see your camp while they are here.=Vai ver o teu acampamento enquanto cá estiver.|Let them in=Deixar entrar|Not now=Agora não|👑 A visitor is in your camp=👑 Tens um visitante no acampamento|Ask to leave=Pedir para sair|Your visitor has left=O teu visitante foi embora|Too close to the river=Demasiado perto do rio
 That is the storage area=Essa é a zona do armazém
 Rocks or trees are in the way=Há rochas ou árvores no caminho
 Overlaps another structure=Fica em cima de outra construção
@@ -7351,6 +7471,7 @@ const m_src_ui_portrait_js = (() => {
 const cache = new Map();
 // A small drawn portrait that matches the 3D figure's appearance.
 function portrait(p, size = 96) {
+  if (p.stage === 'baby') return m_src_render_baby_js.portrait(p, size) || m_src_ui_photo_js.EMPTY;
   const shot = m_src_ui_photo_js.portrait(p, size); if (shot) return shot;
   const key = [p.skin, p.hair, p.hairStyle, p.face, p.cloth, p.gender, p.stage, p.clothes, p.beard, p.outfit, p.id, Math.round((p.happiness ?? 70) / 25), size].join();
   if (cache.has(key)) return cache.get(key);
@@ -8053,7 +8174,7 @@ class HUD {
     this.zone = null; this.panel = null; this.placing = null; this.target = null; this.holding = false;
     this.cache = {};
     root.innerHTML = ['top', 'env', 'roster', 'side', 'actions', 'visitors', 'babies', 'popup', 'talk', 'modal', 'banner', 'toasts'].map(id => `<div id="${id}"></div>`).join('');
-    this.cameraPad(root);
+    this.cameraPad(root); this.rosterBar(root);
     this.el = Object.fromEntries([...root.children].map(c => [c.id, c]));
     root.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { this.act(b.dataset.a, b.dataset.v, b); this.labels.clear(); this.draw(); } };
     this.down = () => { this.holding = true; };
@@ -8076,6 +8197,16 @@ class HUD {
     const at = scrollers().map(e => [e.scrollLeft, e.scrollTop]);
     patch(el, parse(old || ''), parse(html));
     scrollers().forEach((e, i) => { if (at[i]) [e.scrollLeft, e.scrollTop] = at[i]; });
+  }
+
+  // a wide bar beside the list of villagers, for going down it quickly
+  rosterBar(root) {
+    const list = root.querySelector('#roster'), bar = document.createElement('div'); bar.id = 'rosterbar'; bar.innerHTML = '<i></i>'; root.append(bar); const knob = bar.firstChild; let from = null;
+    const fit = () => { const r = list.getBoundingClientRect(), wide = this.compact, all = wide ? list.scrollWidth : list.scrollHeight, seen = wide ? r.width : r.height, on = all > seen + 4 && getComputedStyle(list).visibility !== 'hidden' && r.height > 0; bar.style.display = on ? '' : 'none'; if (!on) return; const at = wide ? list.scrollLeft : list.scrollTop, len = (wide ? r.width - 24 : r.height), k = Math.max(44, len * seen / all), go = (len - k) * at / (all - seen);
+      Object.assign(bar.style, wide ? { left: `${r.left + 12}px`, top: `${r.bottom - 1}px`, width: `${len}px`, height: '18px' } : { left: `${r.right + 3}px`, top: `${r.top}px`, width: '18px', height: `${len}px` }); Object.assign(knob.style, wide ? { left: `${go}px`, top: '6px', width: `${k}px`, height: '7px' } : { top: `${go}px`, left: '3px', height: `${k}px`, width: '11px' }); this.slide = { wide, all, seen, len, k }; };
+    const to = e => { const b = bar.getBoundingClientRect(), { wide, all, seen, len, k } = this.slide, p = (wide ? e.clientX - b.left : e.clientY - b.top) - from; list[wide ? 'scrollLeft' : 'scrollTop'] = p / Math.max(1, len - k) * (all - seen); fit(); };
+    bar.onpointerdown = e => { const n = knob.getBoundingClientRect(), { wide, k } = this.slide, p = wide ? e.clientX - n.left : e.clientY - n.top; from = p >= 0 && p <= k ? p : k / 2; bar.setPointerCapture(e.pointerId); to(e); e.preventDefault(); e.stopPropagation(); }; bar.onpointermove = e => { if (from !== null) to(e); }; bar.onpointerup = bar.onpointercancel = () => { from = null; };
+    list.addEventListener('scroll', fit, { passive: true }); this.fitBar = fit;
   }
 
   // on-screen camera controls; holding a button keeps turning
@@ -8159,6 +8290,9 @@ class HUD {
       case 'social': { const q = byId(s, this.target); this.say(T.socialise(s, p, q, v)); this.target = null; break; }
       case 'child': this.say(T.tryForChild(s, p)); this.target = null; break;
       case 'meet': { const [id, why] = v.split(' '), n = s.visitors.find(n => n.id === +id); if (n) this.meet(n, why); break; }
+      case 'talkLater': this.talkId = null; this.visitorsClosed = true; if (this.calm !== undefined) { g.speed = this.calm || 1; this.calm = undefined; } break;
+      case 'talkOn': { const n = s.visitors.find(q => q.id === +v || q.id === v); if (n?.chat) { this.talkId = n.id; this.panel = null; this.target = null; this.hideSide = true; } break; }
+      case 'noTower': s.towerTip = 'no'; break;
       case 'reply': { const n = this.talking(); if (n) this.say(meetReply(s, n, +v)); break; }
       case 'ask': { const n = this.talking(); if (n) this.say(meetAsk(s, n, v)); break; }
       case 'inviteGuest': this.say(inviteGuest(s, +v)); break;
@@ -8311,13 +8445,13 @@ class HUD {
     this.set('talk', this.cache.modal ? '' : this.talkCard());
     this.frameTalk();
     this.set('banner', this.banner());
-    const card_ = !!this.cache.side, tray = document.querySelector('#actions .dock'), cl = this.root.classList; cl.toggle('has-side', card_); cl.toggle('has-modal', !!this.cache.modal); cl.toggle('has-popup', !!this.cache.popup); cl.toggle('has-talk', !!this.cache.talk || !!g.view.staged); cl.toggle('placing', !!this.placing); cl.toggle('shut', !!this.shut && !this.placing);
+    const card_ = !!this.cache.side, tray = document.querySelector('#actions .dock'), cl = this.root.classList; cl.toggle('has-side', card_); cl.toggle('has-modal', !!this.cache.modal); cl.toggle('has-popup', !!this.cache.popup); cl.toggle('has-talk', !!this.cache.talk); cl.toggle('placing', !!this.placing); cl.toggle('shut', !!this.shut && !this.placing);
     this.root.style.setProperty('--tray', `${tray ? tray.offsetHeight : 0}px`);
     if (g.selected !== this.shownWho) { this.shownWho = g.selected; document.querySelector('#roster .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     this.set('visitors', this.visitorMenu());
     // sit just above the action bar, and keep the messages above this menu
     const list = document.getElementById('visitors'), actionsHeight = document.getElementById('actions').offsetHeight;
-    list.style.bottom = `${actionsHeight + 12}px`;
+    { const faces = document.getElementById('roster').getBoundingClientRect(); list.style.bottom = `${this.compact && faces.height && faces.top > innerHeight / 2 ? innerHeight - faces.top + 6 : actionsHeight + 12}px`; }
     document.getElementById('toasts').style.bottom = s.visitors.length ? `${actionsHeight + list.offsetHeight + 20}px` : '';
 
     // the baby button sits just left of the camera button, so neither covers the other
@@ -8330,8 +8464,12 @@ class HUD {
     const bars = document.getElementById('env').getBoundingClientRect();
     Object.assign(crib.style, covered
       ? { left: '8px', right: 'auto', alignItems: 'flex-start', bottom: `${Math.max(actionsHeight + 12, innerHeight - bars.bottom - 64)}px` }
-      : { left: 'auto', right: '62px', alignItems: 'flex-end', bottom: `${innerHeight - camera.top - 51}px` }); // its list opens upwards
+      : { left: 'auto', right: '62px', alignItems: 'flex-end', bottom: `${innerHeight - camera.top - 51}px` });
+    { const low = innerHeight - parseFloat(crib.style.bottom), down = low < innerHeight * 0.55, list = crib.querySelector('.card'); crib.style.zIndex = this.babyOpen ? 12 : '';
+      Object.assign(crib.style, down ? { top: `${low - 64}px`, bottom: 'auto', flexDirection: 'column-reverse', justifyContent: 'flex-end' } : { top: 'auto', flexDirection: 'column', justifyContent: '' });
+      if (list) list.style.maxHeight = `${Math.max(150, down ? Math.min(innerHeight * 0.6, innerHeight - low - 90) : low - 64 - 80)}px`; }
 
+    this.fitBar?.();
     for (const a of s.alerts.splice(0)) this.toast(a.text, a.kind);
   }
 
@@ -8410,17 +8548,17 @@ class HUD {
     if (!chosen) return this.say('Only adults can deal with strangers');
     if (n.chat || n.fight || n.going) return;
     T.endTask(s, chosen); const no = meetVisitor(s, n, chosen, why); if (no) return this.say(no);
-    this.target = null; this.panel = null; g.view.rig.follow = chosen.id; g.view.rig.goal.dist = Math.min(g.view.rig.goal.dist, 24);
+    this.target = null; this.panel = null; this.talkId = n.id; g.view.rig.follow = chosen.id; g.view.rig.goal.dist = Math.min(g.view.rig.goal.dist, 24);
     this.calm ??= g.speed; if (g.speed !== 1 && Math.hypot(chosen.x - n.x, chosen.z - n.z) < 12) g.speed = 1;
   }
   ways(n) { return [['talk', '💬 Talk'], ['invite', '🏡 Invite'], ['trade', '🔁 Trade'], ['hotel', '🏨 Hotel']].map(([k, l]) => `<button data-a="meet" data-v="${n.id} ${k}">${l}</button>`).join(''); }
-  talking() { return this.s.visitors.find(n => n.chat && n.chat.step !== 'coming'); }
+  talking() { return this.s.visitors.find(n => n.id === this.talkId && n.chat && n.chat.step !== 'coming'); }
 
   // the camera comes down beside the two of them while they talk, and goes back afterwards
   frameTalk() {
-    const s = this.s, g = this.game, rig = g.view.rig, n = this.talking() || s.visitors.find(n => n.fight), id = n && (n.chat || n.fight).by, p = n && byId(s, id), low = this.compact;
+    const s = this.s, g = this.game, rig = g.view.rig, n = this.talking() || s.visitors.find(n => n.fight && n.id === this.talkId), id = n && (n.chat || n.fight).by, p = n && byId(s, id), low = this.compact;
     if (!n || !p) {
-      if (this.calm !== undefined && !s.visitors.some(v => v.chat)) { if (p === undefined && living(s).some(q => q.knock)) return; g.speed = this.calm || 1; this.calm = undefined; }
+      if (this.calm !== undefined && !s.visitors.some(v => v.chat && v.id === this.talkId)) { g.speed = this.calm || 1; this.calm = undefined; }
       if (this.scene !== undefined) { this.scene = undefined; rig.sink = 0; Object.assign(rig.goal, { dist: 24, pitch: 0.7 }); }
       g.view.staged = false; return;
     }
@@ -8437,7 +8575,7 @@ class HUD {
     const hearts = Math.round(Math.max(0, Math.min(5, (a + 40) / 20))), face = a >= 45 ? '😍' : a >= 18 ? '😊' : a >= -8 ? '🙂' : a >= -26 ? '😠' : '🤬';
     const hope = k => { const o = odds(n, k); return o >= 0.85 ? '😊' : o >= 0.4 ? '🙂' : '😕'; };
     const act = (k, icon, en, por, mark = '') => `<button data-a="ask" data-v="${k}" class="${open ? '' : 'off'} ${c.why === k ? 'want' : ''}">${icon}<span>${pt ? por : en}</span>${mark}</button>`;
-    return `<div class="card talk" translate="no"><header><img src="${portrait(n, 56)}" alt=""><div><b>${esc(n.name)}</b><small>${pt ? 'Viajante' : 'Traveller'}${n.talk.n > 1 ? ' · ' + say(kind.label) : ''}</small></div><span class="mood" title="${Math.round(a)}"><i>${face}</i>${Array.from({ length: 5 }, (_, i) => `<em class="${i < hearts ? '' : 'no'}">❤️</em>`).join('')}</span></header>
+    return `<div class="card talk" translate="no"><header><img src="${portrait(n, 56)}" alt=""><div><b>${esc(n.name)}</b><small>${pt ? 'Viajante' : 'Traveller'}${n.talk.n > 1 ? ' · ' + say(kind.label) : ''}</small></div><span class="mood" title="${Math.round(a)}"><i>${face}</i>${Array.from({ length: 5 }, (_, i) => `<em class="${i < hearts ? '' : 'no'}">❤️</em>`).join('')}</span><button class="x" data-a="talkLater" aria-label="${pt ? 'Continuar depois' : 'Continue later'}">✕</button></header>
       <p class="said ${c.who === 'p' && !open ? 'mine' : ''}"><small>${esc(c.who === 'p' && !open ? me?.name || '' : n.name)}</small>${say(c.line)}</p>
       ${c.replies?.length ? `<div class="replies">${c.replies.map((k, i) => `<button data-a="reply" data-v="${i}">${say(TOPICS[c.topic][1][k])}</button>`).join('')}</div>` : ''}
       ${!open ? '' : `<div class="asks">${act('invite', '🏡', 'Invite to live here', 'Convidar a viver aqui', hope('invite'))}${act('hotel', '🏨', 'Suggest the hotel', 'Sugerir o hotel', hope('hotel'))}${act('trade', '🔁', 'Trade 6 wood', 'Trocar 6 de lenha', hope('trade'))}${act('food', '🍲', 'Share food', 'Dar comida')}${act('bye', '👋', 'Goodbye', 'Adeus')}</div>`}</div>`;
@@ -8463,7 +8601,7 @@ class HUD {
   visitorMenu() {
     const list = this.s.visitors;
     if (!list.length) return '';
-    return `<div class="card vis"><button class="vishead" data-a="visitorsMenu">👋 Visitors (${list.length}) ${this.visitorsClosed ? '▸' : '▾'}</button>${this.visitorsClosed ? '' : list.map(v => `<div class="visrow"><img src="${portrait(v, 32)}" alt=""><b>${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button>${v.going || v.chat || v.fight ? '' : `<button data-a="meet" data-v="${v.id} talk" aria-label="Talk">💬</button><button data-a="meet" data-v="${v.id} invite" aria-label="Invite">🏡</button><button data-a="meet" data-v="${v.id} trade" aria-label="Trade">🔁</button>`}</div>`).join('')}</div>`;
+    return `<div class="card vis"><button class="vishead" data-a="visitorsMenu">👋 Visitors (${list.length}) ${this.visitorsClosed ? '▸' : '▾'}</button>${this.visitorsClosed ? '' : list.map(v => `<div class="visrow"><img src="${portrait(v, 32)}" alt=""><b>${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}">👀 See</button>${v.chat && v.chat.step !== 'coming' ? `<button data-a="talkOn" data-v="${v.id}" class="primary">💬 Continue</button>` : ''}${v.going || v.chat || v.fight ? '' : `<button data-a="meet" data-v="${v.id} talk" aria-label="Talk">💬</button><button data-a="meet" data-v="${v.id} invite" aria-label="Invite">🏡</button><button data-a="meet" data-v="${v.id} trade" aria-label="Trade">🔁</button>`}</div>`).join('')}</div>`;
   }
 
   banner() {
@@ -8478,6 +8616,10 @@ class HUD {
     if (fire) out.push(`<div class="alert">🔥 ${fire} tree${fire > 1 ? 's' : ''} burning<button data-a="fightAll">🚒 Everyone fight it</button></div>`);
     if (built(s, 'campfire').some(f => f.lit && !isHall(f)) && !living(s).some(q => q.task && ['campfire', 'cook', 'boil', 'stories'].includes(q.task.id))) out.push('<div class="alert soft">🔥 Campfire left burning<button data-a="douse">🧯 Put it out</button></div>');
     for (const v of s.raid?.seen && s.raid.phase === 'here' ? [] : s.visitors.filter(v => !v.noticed)) out.push(`<div class="alert arrival"><b>👋 A traveller has arrived: ${esc(v.name)}</b><button data-a="seeVisitor" data-v="${v.id}" class="eye" aria-label="See">👀</button>${v.going ? '' : `<span class="ways">${this.ways(v)}</span>`}</div>`);
+    for (const v of s.visitors) if (v.chat && v.chat.step !== 'coming' && v.id !== this.talkId) out.push(`<div class="alert soft waiting"><img src="${portrait(v, 32)}" alt=""><b><span translate="no">${esc(v.name)}</span></b><small>is waiting for your answer</small><button data-a="talkOn" data-v="${v.id}">💬 Continue</button></div>`);
+    // wolves and bears without a watchtower: say what would have helped
+    { const r = s.raid, tower = s.buildings.some(b => b.type === 'palisade'); if (r?.seen && !r.warned && !tower && s.towerTip !== 'no') s.towerTip = r.start; else if (tower) delete s.towerTip;
+      if (s.towerTip !== undefined && s.towerTip !== 'no' && s.time - s.towerTip < 1440) out.push(`<div class="alert tip"><b>👀 Nobody saw them coming</b><small>Build a watchtower to be warned an hour before the next attack.</small><span class="ways"><button data-a="build" data-v="palisade">🔨 Build a watchtower</button><button data-a="noTower" class="x" aria-label="Close">✕</button></span></div>`); }
     return out.join('');
   }
 
