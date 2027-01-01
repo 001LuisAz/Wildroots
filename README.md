@@ -18,3 +18,6 @@ Play as a guest (progress stays in your browser), or create an account to save p
 Every world has a mansion across the river, reached by a Roman bridge that villagers do not use.
 
 [God mode](https://001luisaz.github.io/Wildroots/godmode/) is a free-roaming character on an empty map. The game master can also see which signed-in players are online and ask to visit. The player decides whether to let them in, can ask them to leave, and the visitor sees the camp while there.
+
+## Visitors, wild animals and the watchtower
+Talk to travellers before inviting them: what you say decides how they answer. Wolves and bears come without warning; villagers can drive them off with bows, and the wounded rest for a day at the healer's house. A manned watchtower gives an hour's notice.
